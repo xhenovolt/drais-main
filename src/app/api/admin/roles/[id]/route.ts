@@ -11,13 +11,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission, withErrorHandling } from '@/lib/rbac';
-import { refuseGrant, refuseRoleAssignment, refuseRoleChange, refuseRoleName } from '@/lib/rbac/role-guard';
+import { refuseRoleAssignment, requireSuperAdmin } from '@/lib/rbac/role-guard';
+import { roleKey } from '@/lib/rbac/role-access';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { archiveEntity, TrashError } from '@/lib/trash/service';
 
 function getIp(r: NextRequest) {
   return r.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? null;
 }
+
+const isSuperRole = (r: any) => Number(r.is_super_admin) === 1 || [roleKey(r.name), roleKey(r.slug)].includes('superadmin');
 
 async function fetchRole(roleId: number, schoolId: number) {
   const rows = await query(
@@ -64,13 +67,19 @@ export const GET = withErrorHandling(async function GET(req: NextRequest, { para
     ),
   ]);
 
-  return NextResponse.json({ success: true, data: { ...role, permissions, staff } });
+  // Whom the super admin can still give it to.
+  const users = !session.isSuperAdmin ? [] : ((await query(
+    `SELECT u.id, TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))) AS name, u.email
+       FROM users u WHERE u.school_id = ? AND u.deleted_at IS NULL ORDER BY name`, [session.schoolId])) as any[]);
+
+  return NextResponse.json({ success: true, data: { ...role, permissions, staff, users } });
 });
 
 export const PATCH = withErrorHandling(async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionSchoolId(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  await requirePermission(session.userId, session.schoolId, 'roles.manage', session.isSuperAdmin);
+  const denied = requireSuperAdmin(session);
+  if (denied) return denied;
 
   const { id } = await params;
   const roleId = Number(id);
@@ -78,8 +87,9 @@ export const PATCH = withErrorHandling(async function PATCH(req: NextRequest, { 
   if (!role) return NextResponse.json({ error: 'Role not found' }, { status: 404 });
 
   const { name, description, hierarchy_level, is_active } = await req.json();
-  const refused = refuseRoleName(session, name) ?? (await refuseRoleChange(session, roleId));
-  if (refused) return refused;
+  if (isSuperRole(role) && (is_active === false || is_active === 0 || (name && roleKey(name) !== 'superadmin'))) {
+    return NextResponse.json({ error: 'The super admin role cannot be renamed or switched off.' }, { status: 400 });
+  }
 
   await query(
     `UPDATE roles
@@ -104,15 +114,15 @@ export const PATCH = withErrorHandling(async function PATCH(req: NextRequest, { 
 export const DELETE = withErrorHandling(async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionSchoolId(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  await requirePermission(session.userId, session.schoolId, 'roles.manage', session.isSuperAdmin);
+  const denied = requireSuperAdmin(session);
+  if (denied) return denied;
 
   const { id } = await params;
   const roleId = Number(id);
   const role   = await fetchRole(roleId, session.schoolId);
   if (!role) return NextResponse.json({ error: 'Role not found' }, { status: 404 });
   if (role.is_system_role) return NextResponse.json({ error: 'System roles cannot be archived' }, { status: 403 });
-  const refused = await refuseRoleChange(session, roleId);
-  if (refused) return refused;
+  if (isSuperRole(role)) return NextResponse.json({ error: 'The super admin role cannot be deleted.' }, { status: 400 });
 
   try {
     // Deactivate all user_role assignments first so active sessions lose
@@ -142,6 +152,8 @@ export const DELETE = withErrorHandling(async function DELETE(req: NextRequest, 
 export const POST = withErrorHandling(async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionSchoolId(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  const denied = requireSuperAdmin(session);
+  if (denied) return denied;
 
   const { id } = await params;
   const roleId = Number(id);
@@ -154,15 +166,10 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
 
   // ── set_permissions ──────────────────────────────────────────────────────
   if (action === 'set_permissions') {
-    await requirePermission(session.userId, session.schoolId, 'permissions.manage', session.isSuperAdmin);
-
     const { permission_ids }: { permission_ids: number[] } = await req.json();
     if (!Array.isArray(permission_ids)) {
       return NextResponse.json({ error: 'permission_ids must be an array' }, { status: 400 });
     }
-
-    const refused = (await refuseRoleChange(session, roleId)) ?? (await refuseGrant(session, roleId, permission_ids));
-    if (refused) return refused;
 
     await withTransaction(async (conn) => {
       // Remove all existing
@@ -187,8 +194,6 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
 
   // ── assign_staff ──────────────────────────────────────────────────────────
   if (action === 'assign_staff') {
-    await requirePermission(session.userId, session.schoolId, 'roles.manage', session.isSuperAdmin);
-
     const { user_id }: { user_id: number } = await req.json();
     if (!user_id) return NextResponse.json({ error: 'user_id is required' }, { status: 400 });
 
@@ -200,8 +205,8 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
     // Someone who had this role before still has the row, switched off: switch it on, or INSERT IGNORE would do nothing.
     await query('UPDATE user_roles SET is_active = TRUE WHERE user_id = ? AND role_id = ? AND school_id = ?', [user_id, roleId, session.schoolId]);
     await query(
-      `INSERT IGNORE INTO user_roles (user_id, role_id, school_id, assigned_by)
-       SELECT ?, ?, ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ? AND school_id = ?)`,
+      `INSERT IGNORE INTO user_roles (user_id, role_id, school_id, assigned_by, is_active)
+       SELECT ?, ?, ?, ?, TRUE FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ? AND school_id = ?)`,
       [user_id, roleId, session.schoolId, session.userId, user_id, roleId, session.schoolId],
     );
 
@@ -216,12 +221,11 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
 
   // ── remove_staff ──────────────────────────────────────────────────────────
   if (action === 'remove_staff') {
-    await requirePermission(session.userId, session.schoolId, 'roles.manage', session.isSuperAdmin);
-
     const { user_id }: { user_id: number } = await req.json();
     if (!user_id) return NextResponse.json({ error: 'user_id is required' }, { status: 400 });
-    const refused = await refuseRoleChange(session, roleId);
-    if (refused) return refused;
+    if (isSuperRole(role) && Number(user_id) === session.userId) {
+      return NextResponse.json({ error: 'You cannot take the super admin role from yourself.' }, { status: 400 });
+    }
 
     await query(
       `UPDATE user_roles SET is_active = FALSE WHERE user_id = ? AND role_id = ? AND school_id = ?`,

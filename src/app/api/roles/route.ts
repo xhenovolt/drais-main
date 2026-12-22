@@ -5,8 +5,7 @@ import { createSuccessResponse, createErrorResponse, ApiErrorCode } from '@/lib/
 import { logAudit, AuditAction } from '@/lib/audit';
 import { logSystemError, logSystemEvent, LogLevel } from '@/lib/systemLogger';
 import { notifyRoleAssigned } from '@/lib/notificationTrigger';
-import { checkAnyPermission } from '@/lib/rbac';
-import { refuseRoleName } from '@/lib/rbac/role-guard';
+import { requireSuperAdmin } from '@/lib/rbac/role-guard';
 
 /**
  * POST /api/roles
@@ -27,7 +26,7 @@ export async function POST(req: NextRequest) {
         401
       );
     }
-    const denied = await checkAnyPermission(session.userId, session.schoolId, ['roles.role.create', 'roles.manage'], session.isSuperAdmin);
+    const denied = requireSuperAdmin(session);
     if (denied) return denied;
     const { schoolId, userId: sessionUserId } = session;
 
@@ -42,9 +41,6 @@ export async function POST(req: NextRequest) {
         400
       );
     }
-
-    const reserved = refuseRoleName(session, name);
-    if (reserved) return reserved;
 
     connection = await getConnection();
 

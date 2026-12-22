@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSubscriptionInfo } from '@/lib/subscription';
+import { roleKey } from '@/lib/rbac/role-access';
 import { getDbMode } from '@/lib/db/db-mode';
 
 const SESSION_COOKIE_NAME = 'drais_session';
@@ -179,7 +180,7 @@ export async function GET(request: NextRequest) {
       [session.user_id, session.schoolId]
     ).catch(() => []);
 
-    const isSuperAdmin = roles.some((r: any) => r.is_super_admin);
+    const isSuperAdmin = roles.some((r: any) => Number(r.is_super_admin) === 1 || roleKey(r.slug) === 'superadmin' || roleKey(r.name) === 'superadmin'); // as in src/lib/auth.ts
 
     // Get permissions
     let permissions: string[] = [];

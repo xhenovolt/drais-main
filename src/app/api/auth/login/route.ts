@@ -6,6 +6,7 @@ import { getSubscriptionInfo } from '@/lib/subscription';
 import { randomBytes } from 'crypto';
 import { shouldEnforceForcedPasswordReset } from '@/lib/auth/password-reset-policy';
 import { getLockState, registerFailedAttempt, clearFailedAttempts } from '@/lib/auth/login-lockout';
+import { roleKey } from '@/lib/rbac/role-access';
 import { getDbMode } from '@/lib/db/db-mode';
 
 // Session configuration
@@ -291,7 +292,7 @@ export async function POST(request: NextRequest) {
 
     // Get user roles and permissions
     const roles = await query(
-      `SELECT r.id, r.name
+      `SELECT r.id, r.name, r.slug, r.is_super_admin
        FROM user_roles ur
        JOIN roles r ON ur.role_id = r.id
        WHERE ur.user_id = ?
@@ -300,9 +301,9 @@ export async function POST(request: NextRequest) {
       [user.id, user.schoolId]
     ).catch(() => []);
 
-    // Determine if super admin based on role name
-    const isSuperAdmin = Array.isArray(roles) && roles.some((r: any) => 
-      r.name?.toLowerCase().includes('admin') || r.name?.toLowerCase().includes('super')
+    // Same rule as src/lib/auth.ts. An ordinary "Admin" is not a super admin.
+    const isSuperAdmin = Array.isArray(roles) && roles.some((r: any) =>
+      Number(r.is_super_admin) === 1 || roleKey(r.slug) === 'superadmin' || roleKey(r.name) === 'superadmin'
     );
     
     let permissions: string[] = [];

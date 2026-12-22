@@ -71,8 +71,8 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
     // Assign roles if provided
     for (const roleId of role_ids) {
       await conn.execute(
-        `INSERT IGNORE INTO user_roles (user_id, role_id, school_id, assigned_by)
-         VALUES (?, ?, ?, ?)`,
+        `INSERT IGNORE INTO user_roles (user_id, role_id, school_id, assigned_by, is_active)
+         VALUES (?, ?, ?, ?, TRUE)`,
         [userId, roleId, session.schoolId, session.userId],
       );
     }

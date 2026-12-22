@@ -1,7 +1,6 @@
-/** Stops anyone but a super admin from making a super admin, directly or by handing out more than they hold. */
+/** Who may change roles, and who may not make or take over a super admin. */
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { userCan } from '@/lib/rbac';
 import { roleKey } from './role-access';
 
 interface Who { userId: number; schoolId: number; isSuperAdmin: boolean }
@@ -19,26 +18,9 @@ export async function refuseRoleAssignment(who: Who, roleIds: unknown[]): Promis
   return null;
 }
 
-/** The name alone makes a role a super admin (see userCan), so naming one is reserved too. */
-export function refuseRoleName(who: Who, name: unknown): NextResponse | null {
-  return !who.isSuperAdmin && roleKey(name) === 'superadmin' ? no('Only a super admin can use this role name.') : null;
-}
-
-/** A super admin role is changed by super admins only. */
-export async function refuseRoleChange(who: Who, roleId: number): Promise<NextResponse | null> {
-  if (who.isSuperAdmin) return null;
-  const [role] = (await query('SELECT name, slug, is_super_admin FROM roles WHERE id = ? AND school_id = ? LIMIT 1', [roleId, who.schoolId])) as any[];
-  return role && isSuper(role) ? no('Only a super admin can change the super admin role.') : null;
-}
-
-/** Nobody hands out a permission they do not hold. Permissions the role already has are left alone. */
-export async function refuseGrant(who: Who, roleId: number, permissionIds: number[]): Promise<NextResponse | null> {
-  if (who.isSuperAdmin) return null;
-  const had = new Set(((await query('SELECT permission_id FROM role_permissions WHERE role_id = ?', [roleId])) as any[]).map((r) => Number(r.permission_id)));
-  const added = permissionIds.map(Number).filter((id) => !had.has(id));
-  if (!added.length) return null;
-  const codes = (await query(`SELECT code FROM permissions WHERE id IN (${added.map(() => '?').join(',')})`, added)) as any[];
-  for (const { code } of codes) if (!(await userCan(who.userId, who.schoolId, code))) return no(`You cannot give a permission you do not have: ${code}`);
+/** Roles, what they may do and who holds them are set by the school's super admin alone. */
+export function requireSuperAdmin(who: Who): NextResponse | null {
+  if (!who.isSuperAdmin) return no("Only the school's super admin can change roles.");
   return null;
 }
 

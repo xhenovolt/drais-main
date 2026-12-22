@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { syncPermissionCatalog } from '@/lib/rbac/sync';
 import { authorize } from '@/lib/rbac/authorize';
-import { checkAnyPermission } from '@/lib/rbac';
+import { requireSuperAdmin } from '@/lib/rbac/role-guard';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 /**
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
-  const denied = await checkAnyPermission(session.userId, session.schoolId, ['roles.permission.sync', 'roles.manage'], session.isSuperAdmin);
+  const denied = requireSuperAdmin(session);
   if (denied) return denied;
 
   const auth = await authorize(session, 'roles.permission.sync');

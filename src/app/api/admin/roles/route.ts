@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission, withErrorHandling } from '@/lib/rbac';
-import { refuseRoleName } from '@/lib/rbac/role-guard';
+import { requireSuperAdmin } from '@/lib/rbac/role-guard';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 function getIp(r: NextRequest) {
@@ -34,7 +34,7 @@ export const GET = withErrorHandling(async function GET(req: NextRequest) {
      FROM roles r
      LEFT JOIN user_roles ur ON ur.role_id = r.id AND ur.school_id = r.school_id AND ur.is_active = TRUE
      LEFT JOIN role_permissions rp ON rp.role_id = r.id
-     WHERE r.school_id = ?
+     WHERE r.school_id = ? AND r.deleted_at IS NULL
      GROUP BY r.id, r.name, r.slug, r.description, r.is_system_role, r.is_super_admin,
               r.hierarchy_level, r.is_active, r.created_at
      ORDER BY r.hierarchy_level DESC, r.name`,
@@ -47,12 +47,11 @@ export const GET = withErrorHandling(async function GET(req: NextRequest) {
 export const POST = withErrorHandling(async function POST(req: NextRequest) {
   const session = await getSessionSchoolId(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  await requirePermission(session.userId, session.schoolId, 'roles.manage', session.isSuperAdmin);
+  const denied = requireSuperAdmin(session);
+  if (denied) return denied;
 
   const { name, description = null, hierarchy_level = 10 } = await req.json();
   if (!name?.trim()) return NextResponse.json({ error: 'name is required' }, { status: 400 });
-  const reserved = refuseRoleName(session, name);
-  if (reserved) return reserved;
 
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
 

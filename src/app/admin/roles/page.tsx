@@ -14,6 +14,7 @@ import { showToast, confirmAction, uiIsArabic, isEnglishText } from '@/lib/toast
 import { roleLabel } from '@/lib/i18n/roles';
 import { apiFetch } from '@/lib/apiClient';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Role {
   id: number;
@@ -22,6 +23,7 @@ interface Role {
   description: string | null;
   is_system_role: boolean | number;
   is_super_admin?: boolean | number;
+  is_active?: boolean | number;
   user_count: number;
   permission_count: number;
 }
@@ -32,6 +34,8 @@ function isSuperAdminRole(r: { slug?: string; is_super_admin?: boolean | number 
   const slug = (r.slug ?? '').toLowerCase();
   return slug === 'super_admin' || slug === 'superadmin';
 }
+
+const isOff = (r: { is_active?: boolean | number }) => r.is_active != null && Number(r.is_active) !== 1;
 
 interface Permission {
   id: number;
@@ -45,7 +49,8 @@ interface Permission {
 
 interface RoleDetail extends Role {
   permissions: Permission[];
-  staff: { user_id: number; staff_name: string }[];
+  staff: { user_id: number; staff_name: string; email?: string }[];
+  users?: { id: number; name: string; email?: string }[];
 }
 
 const MODULE_COLORS: Record<string, string> = {
@@ -61,6 +66,7 @@ const MODULE_COLORS: Record<string, string> = {
 
 export default function AdminRolesPage() {
   const { t, rich, lang, digits } = useI18n();
+  const canEdit = !!useAuth()?.user?.isSuperAdmin; // the server refuses everyone else too
   const modName = (m: string) => t(`staffPages.roles.mod.${m}`, m);
   const [roles,    setRoles]    = useState<Role[]>([]);
   const [allPerms, setAllPerms] = useState<Record<string, Permission[]>>({});
@@ -71,6 +77,7 @@ export default function AdminRolesPage() {
   const [selected, setSelected] = useState<RoleDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [savingPerms, setSavingPerms] = useState(false);
   const [pendingPerms, setPendingPerms] = useState<Set<number>>(new Set());
   const [permsDirty, setPermsDirty] = useState(false);
@@ -143,7 +150,7 @@ export default function AdminRolesPage() {
   // (admin, staff, etc.) are now editable — the previous blanket
   // is_system_role lock made every checkbox a no-op.
   function isReadOnly(role: typeof selected): boolean {
-    return isSuperAdminRole(role);
+    return !canEdit || isSuperAdminRole(role);
   }
 
   function togglePerm(permId: number) {
@@ -200,10 +207,10 @@ export default function AdminRolesPage() {
               className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 transition-colors">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
-            <button onClick={() => setShowCreate(true)} title={t('staffPages.roles.newRole', "New role")} aria-label={t('staffPages.roles.newRole', "New role")}
+            {canEdit && <button onClick={() => setShowCreate(true)} title={t('staffPages.roles.newRole', "New role")} aria-label={t('staffPages.roles.newRole', "New role")}
               className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 transition-colors">
               <Plus className="w-3.5 h-3.5" />
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -218,11 +225,11 @@ export default function AdminRolesPage() {
               className={`w-full text-start px-4 py-3 hover:bg-white dark:hover:bg-slate-800 transition-colors group ${selected?.id === role.id ? 'bg-white dark:bg-slate-800 border-e-2 border-indigo-500' : ''}`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-800 dark:text-white">{roleLabel(t, lang, role.name)}</span>
+                <span className="text-sm font-medium text-slate-800 dark:text-white">{roleLabel(t, lang, role.name)}{isOff(role) && <span className="ms-2 text-xs font-normal text-red-600 dark:text-red-400">{t('roleAccess.off')}</span>}</span>
                 {role.is_system_role ? (
                   <span className="text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400">{t('staffPages.roles.system', "system")}</span>
-                ) : (
-                  <button onClick={e => { e.stopPropagation(); deleteRole(role); }}
+                ) : canEdit && !isSuperAdminRole(role) && (
+                  <button aria-label={t('staffPages.roles.delete', "Delete")} onClick={e => { e.stopPropagation(); deleteRole(role); }}
                     className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-400 transition-all">
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -276,6 +283,9 @@ export default function AdminRolesPage() {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
               {!isReadOnly(selected) && (
+                <button onClick={() => setEditing(true)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"><Pencil className="h-4 w-4" />{t('roleAccess.edit')}</button>
+              )}
+              {!isReadOnly(selected) && (
                 <Link href={`/admin/roles/${selected.id}`} className="rounded-lg border border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-900/20">{t('roleAccess.manage')}</Link>
               )}
               {!isReadOnly(selected) && permsDirty && (
@@ -299,6 +309,8 @@ export default function AdminRolesPage() {
 
             {error && <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-700 text-sm">{error}</div>}
 
+            <RolePeople role={selected} canEdit={canEdit} onChanged={() => { selectRole(selected); loadRoles(); }} />
+
             {/* Permission toolbar — search + sync (admin/super-admin only) */}
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -308,7 +320,7 @@ export default function AdminRolesPage() {
                 placeholder={t('staffPages.roles.searchPh', "Search permissions (code, name, description)…")}
                 className="flex-1 min-w-[16rem] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
-              <button
+              {canEdit && <button
                 onClick={runSync}
                 disabled={syncing}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs rounded-lg border border-indigo-300 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 disabled:opacity-50"
@@ -316,7 +328,7 @@ export default function AdminRolesPage() {
               >
                 {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 {t('staffPages.roles.syncCatalog', "Sync catalog")}
-              </button>
+              </button>}
               <span className="text-xs text-slate-400">
                 {t('staffPages.roles.grantedTotal', { granted: pendingPerms.size, total: Object.values(allPerms).reduce((n, arr) => n + arr.length, 0) })}
               </span>
@@ -438,42 +450,88 @@ export default function AdminRolesPage() {
               );
             })}
 
-            {/* Assigned staff */}
-            {selected.staff && selected.staff.length > 0 && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700">
-                <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 flex items-center gap-2">
-                  <UsersIcon className="w-4 h-4 text-slate-500" />
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('staffPages.roles.assigned', { n: selected.staff.length })}</span>
-                </div>
-                <div className="p-3 flex flex-wrap gap-2">
-                  {selected.staff.map(su => (
-                    <span key={su.user_id} className="px-2.5 py-1 rounded-full text-xs bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                      {su.staff_name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
 
       {/* Create Role Modal */}
       {showCreate && (
-        <CreateRoleModal
+        <RoleModal
           onClose={() => setShowCreate(false)}
-          onCreate={() => { setShowCreate(false); loadRoles(); }}
+          onSaved={() => { setShowCreate(false); loadRoles(); }}
         />
+      )}
+      {editing && selected && (
+        <RoleModal role={selected} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); selectRole(selected); loadRoles(); }} />
       )}
     </div>
   );
 }
 
-function CreateRoleModal({ onClose, onCreate }: { onClose: () => void; onCreate: () => void }) {
+/** Who holds the role: add or remove anyone who has an account at the school. */
+function RolePeople({ role, canEdit, onChanged }: { role: RoleDetail; canEdit: boolean; onChanged: () => void }) {
+  const { t } = useI18n();
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const has = new Set((role.staff ?? []).map((s) => Number(s.user_id)));
+  async function change(action: 'assign_staff' | 'remove_staff', userId: number) {
+    setBusy(true); setErr(null);
+    try {
+      await apiFetch(`/api/admin/roles/${role.id}?action=${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId }), silent: true,
+      });
+      showToast('success', action === 'assign_staff' ? t('roleAccess.given') : t('roleAccess.taken'));
+      setPick(''); onChanged();
+    } catch (e: any) { setErr(e?.message || t('roleAccess.saveFailed')); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+      <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 flex items-center gap-2 rounded-t-xl">
+        <UsersIcon className="w-4 h-4 text-slate-500" />
+        <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('staffPages.roles.assigned', { n: has.size })}</span>
+      </div>
+      <div className="p-3 space-y-3">
+        {has.size > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {role.staff.map(su => (
+              <span key={su.user_id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                {su.staff_name || su.email}
+                {canEdit && (
+                  <button disabled={busy} aria-label={t('roleAccess.remove', { name: su.staff_name || su.email || '' })} className="text-slate-500 hover:text-red-600 disabled:opacity-50"
+                    onClick={async () => { if (await confirmAction(t('roleAccess.removeAsk', { name: su.staff_name || su.email || '' }), t('roleAccess.removeText'), t('roleAccess.removeYes'))) change('remove_staff', su.user_id); }}>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        ) : <p className="text-sm text-slate-500">{t('roleAccess.nobody')}</p>}
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <select value={pick} onChange={e => setPick(e.target.value)} aria-label={t('roleAccess.pick')} className="min-w-0 flex-1 px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
+              <option value="">{t('roleAccess.pick')}</option>
+              {(role.users ?? []).filter(u => !has.has(Number(u.id))).map(u => <option key={u.id} value={u.id}>{[u.name, u.email && `(${u.email})`].filter(Boolean).join(' ')}</option>)}
+            </select>
+            <button disabled={!pick || busy} onClick={() => change('assign_staff', Number(pick))} className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">{t('roleAccess.giveRole')}</button>
+          </div>
+        )}
+        {err && <p className="text-sm text-red-600">{err}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Creates a role, or edits the one given. */
+function RoleModal({ role, onClose, onSaved }: { role?: Role; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n();
   const P = 'staffPages.roles';
-  const [name,  setName]  = useState('');
-  const [desc,  setDesc]  = useState('');
+  const [name,  setName]  = useState(role?.name ?? '');
+  const [desc,  setDesc]  = useState(role?.description ?? '');
+  const [active, setActive] = useState(!role || !isOff(role));
   const [saving, setSaving] = useState(false);
   const [err,   setErr]   = useState<string | null>(null);
 
@@ -481,14 +539,14 @@ function CreateRoleModal({ onClose, onCreate }: { onClose: () => void; onCreate:
     setSaving(true);
     setErr(null);
     try {
-      await apiFetch('/api/admin/roles', {
-        method: 'POST',
+      await apiFetch(role ? `/api/admin/roles/${role.id}` : '/api/admin/roles', {
+        method: role ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, description: desc || null }),
-        successMessage: t('staffPages.roles.created', "Role created"),
+        body: JSON.stringify(role ? { name: name.trim(), description: desc, is_active: active ? 1 : 0 } : { name, description: desc || null }),
+        successMessage: role ? t('roleAccess.saved') : t('staffPages.roles.created', "Role created"),
       });
-      onCreate();
-    } catch (e: any) { setErr((e?.message && !(uiIsArabic() && isEnglishText(e.message)) ? e.message : t('staffPages.roles.createFailed', "Could not create the role."))); }
+      onSaved();
+    } catch (e: any) { setErr((e?.message && !(uiIsArabic() && isEnglishText(e.message)) ? e.message : role ? t('roleAccess.saveFailed') : t('staffPages.roles.createFailed', "Could not create the role."))); }
     finally { setSaving(false); }
   }
 
@@ -496,7 +554,7 @@ function CreateRoleModal({ onClose, onCreate }: { onClose: () => void; onCreate:
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-slate-800 dark:text-white">{`${t('actions.create')} — ${t('identity.role')}`}</h2>
+          <h2 className="font-bold text-slate-800 dark:text-white">{role ? t('roleAccess.edit') : `${t('actions.create')} — ${t('identity.role')}`}</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><X className="w-4 h-4" /></button>
         </div>
         {err && <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-700 text-sm">{err}</div>}
@@ -511,12 +569,18 @@ function CreateRoleModal({ onClose, onCreate }: { onClose: () => void; onCreate:
             <textarea rows={2} value={desc} onChange={e => setDesc(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
           </div>
+          {role && (
+            <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} className="mt-0.5 h-4 w-4 accent-indigo-600" />
+              <span>{t('roleAccess.active')}<span className="block text-xs text-slate-500 dark:text-slate-400">{t('roleAccess.activeHelp')}</span></span>
+            </label>
+          )}
         </div>
         <div className="flex gap-3 pt-2">
           <button onClick={onClose} className="flex-1 px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t('staffPages.roles.cancel', "Cancel")}</button>
           <button onClick={submit} disabled={saving || !name.trim()}
             className="flex-1 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors disabled:opacity-50">
-            {saving ? t('staffPages.roles.creating', "Creating…") : t('staffPages.roles.createRole', "Create Role")}
+            {role ? (saving ? t('roleAccess.saving') : t('roleAccess.save')) : saving ? t('staffPages.roles.creating', "Creating…") : t('staffPages.roles.createRole', "Create Role")}
           </button>
         </div>
       </div>

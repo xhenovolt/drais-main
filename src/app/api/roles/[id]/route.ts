@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
-import { checkAnyPermission } from '@/lib/rbac';
-import { refuseRoleChange, refuseRoleName } from '@/lib/rbac/role-guard';
+import { requireSuperAdmin } from '@/lib/rbac/role-guard';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 /**
@@ -16,7 +15,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!session) {
       return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
     }
-    const denied = await checkAnyPermission(session.userId, session.schoolId, ['roles.role.update', 'roles.manage'], session.isSuperAdmin);
+    const denied = requireSuperAdmin(session);
     if (denied) return denied;
     const schoolId = session.schoolId;
 
@@ -30,9 +29,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         error: 'Role name is required'
       }, { status: 400 });
     }
-
-    const refused = refuseRoleName(session, name) ?? (await refuseRoleChange(session, Number(roleId)));
-    if (refused) return refused;
 
     connection = await getConnection();
 
@@ -75,13 +71,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (!session) {
       return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
     }
-    const denied = await checkAnyPermission(session.userId, session.schoolId, ['roles.role.archive', 'roles.manage'], session.isSuperAdmin);
+    const denied = requireSuperAdmin(session);
     if (denied) return denied;
     const schoolId = session.schoolId;
 
     const { id: roleId } = await params;
-    const refused = await refuseRoleChange(session, Number(roleId));
-    if (refused) return refused;
     connection = await getConnection();
 
     // Check if role is in use by any staff
