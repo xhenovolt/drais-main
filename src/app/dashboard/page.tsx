@@ -22,6 +22,7 @@ import Link from 'next/link';
 import DashboardKPIs from '@/components/dashboard/DashboardKPIs';
 import ClockHealthBadges from '@/components/attendance/ClockHealthBadges';
 import IntelligenceStrip from '@/components/attendance/IntelligenceStrip';
+import HolidayBanner from '@/components/attendance/HolidayBanner';
 import ClassAttendanceCounts from '@/components/attendance/ClassAttendanceCounts';
 import DeviceStatusWidget from '@/components/dashboard/DeviceStatusWidget';
 import SmsBalanceCard from '@/components/dashboard/SmsBalanceCard';
@@ -267,6 +268,9 @@ const DashboardPage: React.FC = () => {
 
       {/* ── Main content ─────────────────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-4 py-5 space-y-5">
+
+        {/* Shown only while school is on holiday */}
+        <HolidayBanner />
 
         {/* KPIs — always visible */}
         <DashboardKPIs data={overview?.kpis} attendance={(overview as any)?.attendance} />

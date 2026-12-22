@@ -10885,5 +10885,30 @@
     "noDepartment": "No department",
     "noPosition": "No position",
     "unknownGenderStaff": "Staff with no gender on file: {{n}}. They are not in the Men or Women columns."
+  },
+  "holidayBanner": {
+    "christmas": "Merry Christmas!",
+    "newYear": "Happy New Year!",
+    "easter": "Happy Easter!",
+    "eid": "Eid Mubarak!",
+    "independence": "Happy Independence Day!",
+    "general": "Happy Holidays!",
+    "messageBreak": "School is closed for the holidays. Rest well, stay safe, and enjoy the time with your families.",
+    "messageDay": "Today is a holiday: {{name}}. Enjoy your day!",
+    "reopens": "School reopens on {{date}}",
+    "reopenUnknown": "The reopening date has not been set yet.",
+    "setDates": "Add next term's dates",
+    "daysToGo": "days to go",
+    "tomorrow": "School reopens tomorrow",
+    "recapTitle": "Last term in numbers: {{term}}",
+    "schoolRate": "Attendance",
+    "myRate": "Attendance in my classes",
+    "basedOn": "Over {{n}} school days",
+    "bestClasses": "Best attendance by class",
+    "improvedLearners": "Most improved learners",
+    "improvedStaff": "Most improved staff",
+    "change": "{{from}} to {{to}}",
+    "none": "No big changes",
+    "howImproved": "Improved means attendance rose by at least 5 points from the first half of the term to the second."
   }
 }

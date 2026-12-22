@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-22T10:55:57.319Z",
-  "last_commit": "bb2ebb111984886c1f230a8eb787e140dce4129b",
+  "generated_at": "2026-12-22T12:57:04.558Z",
+  "last_commit": "0d388d0363dac18cff223561b30f4c16df154b02",
   "releases": [
     {
       "version": "0.0.0049",
@@ -10905,7 +10905,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.50.176",
+      "date": "2026-12-22",
+      "release_type": "patch",
+      "title": "Holiday banner: greeting, reopening date, countdown and last term's attendance highlights",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Holiday banner: greeting, reopening date, countdown and last term's attendance highlights"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.175"
+  "app_version": "2.50.176"
 }

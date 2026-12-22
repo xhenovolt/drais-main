@@ -25,12 +25,16 @@ export async function classesOfStaff(schoolId: number, staffId: number | null): 
   return rows.map((r) => Number(r.id));
 }
 
-export type ClassScope = { allowed: false } | { allowed: true; classIds?: number[] };
+export type ClassScope = { allowed: false } | {
+  allowed: true; classIds?: number[];
+  /** may see named people (within classIds when set), not only counts */
+  individuals: boolean;
+};
 
 export async function classScopeFor(s: GateSession, staffId: number | null): Promise<ClassScope> {
-  if (await canAny(s, ['attendance.lessons.configure'], ['admin', 'director_of_studies'])) return { allowed: true };
+  if (await canAny(s, ['attendance.lessons.configure'], ['admin', 'director_of_studies'])) return { allowed: true, individuals: true };
   if (!(await canAny(s, ['attendance.view', 'attendance.record.view']))) return { allowed: false };
   const own = await classesOfStaff(s.schoolId, staffId);
-  if (own.length || (await userHasRole(s.userId, s.schoolId, 'teacher'))) return { allowed: true, classIds: own };
-  return { allowed: true };
+  if (own.length || (await userHasRole(s.userId, s.schoolId, 'teacher'))) return { allowed: true, classIds: own, individuals: true };
+  return { allowed: true, individuals: false };
 }
