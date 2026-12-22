@@ -65,6 +65,9 @@ const nextConfig = {
     // The developer-docs index is read with fs at run time (several MB, kept out of the
     // JS bundle on purpose) — written by scripts/devdocs/generate.mjs in "prebuild".
     '/api/control-center/docs/*': ['./src/generated/devdocs/**'],
+
+    // The Migrations page reads the migration files with fs at run time.
+    '/api/control-center/migrations': ['./database/migrations/tidb/*', './migrations/*.sql'],
   },
   
   // Turbopack configuration

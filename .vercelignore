@@ -82,6 +82,9 @@ database/*.sql
 # for this to even target.
 /mysql/
 
+# Read at run time by Control Center > Migrations; FIX_* above would drop some.
+!/migrations/*.sql
+
 # Test files
 test-*.sh
 crontab.example

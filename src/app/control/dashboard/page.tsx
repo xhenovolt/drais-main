@@ -4,18 +4,20 @@
 import React, { useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
+import { useControlAccess } from '@/components/control/ControlAccess';
 import { School, Users, Briefcase, HardDrive, MessageSquare, Activity, AlertTriangle, CheckCircle, UserCog, Ban, WifiOff, Archive, ChevronRight } from 'lucide-react';
 
 const fetcher = (u: string) => fetch(u, { cache: 'no-store' }).then(r => r.json());
 
 export default function ControlDashboard() {
-  const { data } = useSWR<any>('/api/control-center/overview', fetcher, { refreshInterval: 60_000 });
+  const { data, mutate } = useSWR<any>('/api/control-center/overview', fetcher, { refreshInterval: 60_000 });
+  const { isSuperAdmin } = useControlAccess();
 
   const dv = data?.devices;
   // Every card opens the list behind its number, with the matching filter already applied.
   const tiles = [
     { label: 'Schools', value: data?.schools?.total, sub: `${data?.schools?.active ?? 0} active · ${data?.schools?.suspended ?? 0} suspended`, icon: School, href: '/control/schools' },
-    { label: 'Active Learners', value: data?.learners, sub: 'across all schools', icon: Users, href: '/control/bi' },
+    { label: 'Active Learners', value: data?.learners, sub: data?.learners_real != null ? `Real total: ${data.learners_real.toLocaleString()}` : data?.learners_demo ? 'sample number' : 'across all schools', icon: Users, href: '/control/bi', demo: !!data?.learners_demo },
     { label: 'Active Staff', value: data?.staff, sub: 'across all schools', icon: Briefcase, href: '/control/bi' },
     { label: 'Devices Online', value: dv ? `${dv.online ?? 0}/${dv.total ?? 0}` : undefined,
       sub: dv ? `${dv.total} active · ${dv.retired} retired` : 'biometric devices', icon: HardDrive, href: '/control/devices?status=online' },
@@ -31,11 +33,11 @@ export default function ControlDashboard() {
     <div className="space-y-5">
       <ImpersonationsPanel />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {tiles.map(({ label, value, sub, icon: Icon, href, alert }) => (
+        {tiles.map(({ label, value, sub, icon: Icon, href, alert, demo }) => (
           <Link key={label} href={href}
             className={`group block bg-slate-900 border rounded-xl p-4 transition-colors hover:border-indigo-500 hover:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${alert ? 'border-amber-700' : 'border-slate-800'}`}>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs text-slate-400 group-hover:text-slate-200">{label}</span>
+              <span className="text-xs text-slate-400 group-hover:text-slate-200">{label}{demo && <span className="ms-1.5 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">Demo data</span>}</span>
               <Icon className={`w-4 h-4 ${alert ? 'text-amber-400' : 'text-indigo-400'}`} />
             </div>
             <div className="text-2xl font-bold text-slate-100 tabular-nums">{value == null ? '—' : typeof value === 'number' ? value.toLocaleString() : value}</div>
@@ -46,6 +48,7 @@ export default function ControlDashboard() {
           </Link>
         ))}
       </div>
+      {isSuperAdmin && data?.success && <DemoTotal current={data.learners_demo ? data.learners : null} onSaved={() => mutate()} />}
 
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
         <p className="text-sm font-semibold text-slate-200 mb-2 flex items-center gap-1.5">
@@ -64,6 +67,33 @@ export default function ControlDashboard() {
         {data?.app_version && <p className="text-[11px] text-slate-500 mt-3">Platform version: v{data.app_version}</p>}
       </div>
     </div>
+  );
+}
+
+/** Super admin only: show a sample learner total to everyone in the Control Center. */
+function DemoTotal({ current, onSaved }: { current: number | null; onSaved: () => void }) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const save = async (total: number | null) => {
+    setBusy(true); setError('');
+    try {
+      const r = await fetch('/api/control-center/demo-students', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ total }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { setValue(''); onSaved(); } else setError(j.error || 'Could not save');
+    } catch { setError('Could not save'); } finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void save(Number(value)); }} className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+      <p className="text-sm font-semibold text-slate-200">Demo learner total: {current == null ? 'off' : current.toLocaleString()}</p>
+      <p className="text-xs text-slate-400">Everyone in the Control Center sees this number under Active Learners, marked &quot;Demo data&quot;. Only super admins also see the real total. Schools never see it.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="number" min={1} max={10000000} step={1} required value={value} onChange={(e) => setValue(e.target.value)} aria-label="Demo learner total" placeholder="e.g. 5000" className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500" />
+        <button type="submit" disabled={busy || !value} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">Show demo total</button>
+        {current != null && <button type="button" disabled={busy} onClick={() => save(null)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-50">Switch off</button>}
+      </div>
+      {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+    </form>
   );
 }
 
