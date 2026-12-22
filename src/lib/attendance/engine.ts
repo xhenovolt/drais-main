@@ -33,6 +33,7 @@
  * Phase 3 cutover commit (per blueprint week 6); Phase 3 ships only
  * the additive side here.
  */
+import { isClosedByEnteredHoliday } from '@/lib/attendance/insights/school-days';
 import { query } from '@/lib/db';
 import {
   evaluate,
@@ -665,14 +666,7 @@ async function loadStaffShiftAsRule(
 
 async function isHolidayForSchool(schoolId: number, date: Date): Promise<boolean> {
   try {
-    const rows = (await query(
-      `SELECT 1 FROM holidays
-        WHERE holiday_date = ?
-          AND (school_id = ? OR school_id IS NULL)
-        LIMIT 1`,
-      [formatDate(date), schoolId],
-    )) as unknown[];
-    return rows.length > 0;
+    return await isClosedByEnteredHoliday(schoolId, formatDate(date));
   } catch {
     return false;
   }

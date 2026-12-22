@@ -8,6 +8,7 @@ import {
   AlertCircle, Loader, ArrowLeft, CheckCircle2, Edit, Trash2,
   BookOpen, School, Star, Award, Plus, X, Camera, Clock, History as HistoryIcon,
 } from 'lucide-react';
+import PersonAttendance from '@/components/attendance/PersonAttendance';
 import StaffPhotoModal from '@/components/staff/StaffPhotoModal';
 import { toast } from 'react-hot-toast';
 import { useI18n } from '@/components/i18n/I18nProvider';
@@ -199,6 +200,8 @@ export default function StaffDetailPage() {
       <Link href="/staff/list" className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-700 dark:hover:text-indigo-400">
         <ArrowLeft className="w-3.5 h-3.5" /> Back to staff list
       </Link>
+
+      {staff.person_id && <PersonAttendance personId={Number(staff.person_id)} role="staff" />}
 
       {/* Sections */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -9,6 +9,7 @@ import {
   ArrowLeft, CheckCircle2, Camera,
 } from 'lucide-react';
 import EnrollmentTimeline from '@/components/students/EnrollmentTimeline';
+import PersonAttendance from '@/components/attendance/PersonAttendance';
 import LearnerOverview from '@/components/students/LearnerOverview';
 import PhotoEditorModal from '@/components/students/PhotoEditorModal';
 import ExtendedProfileModal from '@/components/students/ExtendedProfileModal';
@@ -161,6 +162,8 @@ export default function StudentDetailPage() {
 
       {/* Command Center snapshot — performance, attendance, fees, subjects, trend */}
       <LearnerOverview studentId={id} />
+
+      {s.person_id && <PersonAttendance personId={Number(s.person_id)} role="student" />}
 
       <div className="grid gap-5 md:grid-cols-3">
         {/* Main column */}

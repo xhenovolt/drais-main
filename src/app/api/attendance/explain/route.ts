@@ -5,6 +5,7 @@
  * policy/rule/shift, plain-language reason. Read-only.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { isClosedByEnteredHoliday } from '@/lib/attendance/insights/school-days';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { resolveTimePolicy } from '@/lib/attendance/device-clock';
@@ -72,10 +73,7 @@ export async function GET(req: NextRequest) {
       ruleLabel = 'assigned staff shift';
     }
 
-    const holidayRows = (await query(
-      `SELECT 1 FROM holidays WHERE holiday_date = ? AND (school_id = ? OR school_id IS NULL) LIMIT 1`,
-      [date, session.schoolId],
-    ).catch(() => [])) as any[];
+    const isHoliday = await isClosedByEnteredHoliday(session.schoolId, date).catch(() => false);
 
     const explanation = explainVerdict({
       status: rec.status,
@@ -85,7 +83,7 @@ export async function GET(req: NextRequest) {
       graceMinutes: grace,
       lateMinutes: Number(rec.late_minutes || 0),
       ruleLabel, ruleId, isShift, hadWeekdayOverride: hadOverride,
-      isHoliday: holidayRows.length > 0,
+      isHoliday,
     });
 
     return NextResponse.json({ success: true, date, status: rec.status, explanation });

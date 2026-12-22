@@ -22,7 +22,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { query } from '@/lib/db';
-import { loadHolidays } from '@/lib/attendance/insights/school-days';
+import { listHolidays } from '@/lib/attendance/insights/school-days';
 import { ensureAttendanceEngineSchema } from '@/lib/attendance/migrations/attendance-tables-schema';
 
 export const runtime = 'nodejs';
@@ -54,10 +54,15 @@ export async function GET(req: NextRequest) {
     [targetSchoolId, year],
   );
 
-  // Uganda's public holidays the school has not entered itself: calculated, not stored.
-  const publicHolidays = (await loadHolidays(targetSchoolId, `${year}-01-01`, `${year}-12-31`)).filter((h) => h.key);
+  // Uganda's public holidays the school has not entered itself are calculated, not stored.
+  const all = await listHolidays(targetSchoolId, `${year}-01-01`, `${year}-12-31`);
+  const byId = new Map(all.filter((h) => h.id != null).map((h) => [h.id, h]));
+  const entered = (rows as Array<{ id: number }>).map((r) => {
+    const h = byId.get(Number(r.id));
+    return { ...r, token: h?.token ?? null, open: h?.open ?? false };
+  });
 
-  return NextResponse.json({ success: true, year, holidays: rows, public_holidays: publicHolidays });
+  return NextResponse.json({ success: true, year, holidays: entered, public_holidays: all.filter((h) => h.id == null) });
 }
 
 export async function POST(req: NextRequest) {

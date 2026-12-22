@@ -4,6 +4,7 @@ import {
   addDays, buildRecap, holidayState, mostImproved,
   type HolidayState, type Improved, type PersonTerm, type Recap, type TermSpan,
 } from './holiday';
+import { loadOpenHolidays } from './open-holidays';
 import { loadActivity, loadHolidays, loadTerms, loadWorkingMask, openDayThreshold, usesUgandaHolidays } from './school-days';
 import { likelyReopening } from './school-calendar';
 
@@ -12,11 +13,9 @@ export async function loadHolidayState(schoolId: number, today: string): Promise
     loadTerms(schoolId), loadHolidays(schoolId, today, addDays(today, 200)), loadWorkingMask(schoolId), usesUgandaHolidays(schoolId),
   ]);
   const state = holidayState(today, terms, holidays, mask, (termEnd) => likelyReopening(termEnd, terms, uganda));
-  // Learners are clearly attending: the term dates are out of date, or the school works through this public
-  // holiday. A holiday the school entered itself is always believed.
-  const since = state.kind === 'break' && state.lastTerm ? [addDays(state.lastTerm.end, 1), addDays(today, -3)].sort()[1]
-    : state.kind === 'holiday' && state.publicKey ? today : null;
-  if (since) {
+  // Learners are clearly attending after the recorded end of term: the term dates are out of date.
+  if (state.kind === 'break' && state.lastTerm) {
+    const since = [addDays(state.lastTerm.end, 1), addDays(today, -3)].sort()[1];
     const [activity, min] = await Promise.all([loadActivity(schoolId, since, today), openDayThreshold(schoolId)]);
     if ([...activity.values()].some((a) => a.learners >= min)) return { ...state, kind: 'none', reopens: null, reopenSource: null, daysLeft: null };
   }
@@ -26,10 +25,10 @@ export async function loadHolidayState(schoolId: number, today: string): Promise
 /* ── last term ──────────────────────────────────────────────────────── */
 /** Days school really ran: 3+ people used a device (same limit as finalize-day), and not a holiday. */
 async function schoolDays(schoolId: number, term: TermSpan): Promise<string[]> {
-  const [activity, holidays, min] = await Promise.all([
-    loadActivity(schoolId, term.start, term.end), loadHolidays(schoolId, term.start, term.end), openDayThreshold(schoolId),
+  const [activity, holidays] = await Promise.all([
+    loadActivity(schoolId, term.start, term.end), loadHolidays(schoolId, term.start, term.end),
   ]);
-  const off = new Set(holidays.filter((h) => !h.key || (activity.get(h.date)?.learners ?? 0) < min).map((h) => h.date));
+  const off = new Set(holidays.map((h) => h.date));
   return [...activity].filter(([d, a]) => a.people >= 3 && !off.has(d)).map(([d]) => d).sort();
 }
 
@@ -89,8 +88,9 @@ async function computeRecap(schoolId: number, term: TermSpan, classIds?: number[
 /** A finished term barely changes, so its recap is kept for an hour per school, term and set of classes. */
 const TTL = 3_600_000;
 const cache = new Map<string, { until: number; value: Promise<TermRecap | null> }>();
-export function loadRecap(schoolId: number, term: TermSpan, classIds?: number[]): Promise<TermRecap | null> {
-  const key = [schoolId, term.id, term.start, term.end, classIds ? [...classIds].sort().join(',') : 'all'].join('|');
+export async function loadRecap(schoolId: number, term: TermSpan, classIds?: number[]): Promise<TermRecap | null> {
+  const open = [...await loadOpenHolidays(schoolId)].sort().join(','); // a changed choice must show at once
+  const key = [open, schoolId, term.id, term.start, term.end, classIds ? [...classIds].sort().join(',') : 'all'].join('|');
   const hit = cache.get(key);
   if (hit && hit.until > Date.now()) return hit.value;
   if (cache.size > 200) cache.clear();

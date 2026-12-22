@@ -8,6 +8,7 @@
  */
 import React, { useState, useCallback } from 'react';
 import useSWR from 'swr';
+import Link from 'next/link';
 import { Users, AlertTriangle, TrendingDown, Clock, UserCheck, Loader2, Eye, UserX, Wrench } from 'lucide-react';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
@@ -24,7 +25,7 @@ const BEHAVIOUR_STYLE: Record<string, { chip: string; icon: React.ReactNode }> =
 };
 const pct = (r: number) => `${Math.round((r || 0) * 100)}%`;
 
-function Row({ p }: { p: any }) {
+function Row({ p, role }: { p: any; role: 'staff' | 'student' }) {
   const st = BEHAVIOUR_STYLE[p.behaviour] || BEHAVIOUR_STYLE.reliable;
   const { t, rich, lang, digits } = useI18n();
   const P = (r: number) => (lang === 'ar' ? `${digits(Math.round((r || 0) * 100))}٪` : pct(r));
@@ -43,7 +44,7 @@ function Row({ p }: { p: any }) {
     <div className="flex items-start justify-between gap-3 py-2.5 border-b border-gray-100 dark:border-gray-700/50 last:border-0">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-gray-800 dark:text-gray-100 truncate">{p.name || `#${digits(p.person_id)}`}</span>
+          <Link href={`/attendance/person/${p.person_id}?role=${role}`} className="text-sm font-medium text-gray-800 dark:text-gray-100 truncate hover:text-indigo-600 hover:underline">{p.name || `#${digits(p.person_id)}`}</Link>
           <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-semibold ${st.chip}`}>{st.icon} {label}</span>
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{note}</p>
@@ -111,7 +112,7 @@ export default function AttendanceProfiles() {
         <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-1 flex items-center gap-1.5"><Eye className="w-4 h-4 text-rose-500" /> {t('attendancePages.profiles.watchList')}</p>
         {watchlist.length === 0
           ? <p className="text-sm text-gray-400 py-3">{t('attendancePages.profiles.noneWatch')}</p>
-          : watchlist.map((p: any) => <Row key={p.person_id} p={p} />)}
+          : watchlist.map((p: any) => <Row key={p.person_id} p={p} role={role} />)}
       </div>
 
       {/* Roster review — never-present people, kept OUT of behaviour on purpose */}
@@ -128,7 +129,7 @@ export default function AttendanceProfiles() {
           <button onClick={() => setShowAll(v => !v)} className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
             {showAll ? t('attendancePages.profiles.hideAll', { n: all.length }) : t('attendancePages.profiles.showAll', { n: all.length })}
           </button>
-          {showAll && <div className="mt-2">{all.map((p: any) => <Row key={p.person_id} p={p} />)}</div>}
+          {showAll && <div className="mt-2">{all.map((p: any) => <Row key={p.person_id} p={p} role={role} />)}</div>}
         </div>
       )}
     </div>

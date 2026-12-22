@@ -63,6 +63,14 @@ export function publicHolidays(year: number): PublicHoliday[] {
 export interface NamedDate { date: string; name: string }
 const isEid = (name: string) => /\b(eid|idd|id[- ]ul|id al)\b|عيد الفطر|عيد الأضحى/i.test(name);
 
+/** The public holiday a school's own entry stands for: same date, or a confirmed Eid within 3 days of the expected one. */
+export function publicKeyOf(own: NamedDate): PublicHolidayKey | null {
+  const y = Number(own.date.slice(0, 4)), eid = isEid(own.name);
+  const near = [y - 1, y, y + 1].flatMap(publicHolidays);
+  return near.find((h) => h.date === own.date)?.key
+    ?? near.find((h) => eid && h.expected && Math.abs(Date.parse(h.date) - Date.parse(own.date)) <= 3 * DAY)?.key ?? null;
+}
+
 /** Public holidays between two dates, minus those the school has entered itself (same day, or the confirmed Eid). */
 export function publicHolidaysBetween(from: string, to: string, own: NamedDate[]): PublicHoliday[] {
   const taken = new Set(own.map((h) => h.date));

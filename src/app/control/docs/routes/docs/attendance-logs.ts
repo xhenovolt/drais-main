@@ -413,7 +413,7 @@ The status cell shows the derived badge only when the engine has stamped \`deriv
       'GET.ruleLabel': 'Rule name, "rule #n" or "assigned staff shift".',
       'GET.hadOverride': 'A weekday override changed the cutoff/grace.',
       'GET.guard#4': 'Normal rule: read the rule, then the weekday override for that date\'s weekday (overriding cutoff and grace where set). Shift: label only — no cutoff is shown for shift verdicts.',
-      'GET.holidayRows': 'Was the date a holiday (school or global)?',
+      'GET.isHoliday': 'Was the school closed for an entered holiday (school or global)? Holidays the school chose to stay open on do not count.',
       'GET.explanation': 'explainVerdict over status, arrival/departure minutes, cutoff, grace, late minutes, rule, shift, override, holiday.',
       'GET.return#1': '{success, date, status, explanation}.',
       'GET.catch#1': '500 with the message.',

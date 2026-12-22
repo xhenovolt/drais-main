@@ -28,6 +28,8 @@ interface Holiday {
   created_at: string;
   /** Set for a built-in public holiday: calculated, so it cannot be removed. */
   publicKey?: PublicHolidayKey; expected?: boolean;
+  /** What the "school open" choice is saved under; missing for class-only holidays. */
+  token?: string | null; open?: boolean;
 }
 
 interface FormState {
@@ -44,7 +46,7 @@ const todayIso = (): string => {
 export default function HolidaysPage() {
   const { t, lang, digits, formatDate } = useI18n();
   const [year, setYear] = useState<number>(new Date().getFullYear());
-  const { data, mutate, isLoading } = useSWR<{ holidays: Holiday[]; public_holidays?: Array<{ date: string; name: string; key: PublicHolidayKey; expected: boolean }> }>(
+  const { data, mutate, isLoading } = useSWR<{ holidays: Holiday[]; public_holidays?: Array<{ date: string; name: string; key: PublicHolidayKey; expected: boolean; token: string; open: boolean }> }>(
     `/api/admin/holidays?year=${year}`,
     fetcher,
   );
@@ -53,7 +55,7 @@ export default function HolidaysPage() {
     ...(data?.holidays ?? []),
     ...(data?.public_holidays ?? []).map((h, i) => ({
       id: -1 - i, school_id: null, holiday_date: h.date, name: h.name, scope: 'national' as const,
-      applies_to_classes: null, created_at: '', publicKey: h.key, expected: h.expected,
+      applies_to_classes: null, created_at: '', publicKey: h.key, expected: h.expected, token: h.token, open: h.open,
     })),
   ].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)), [data]);
 
@@ -64,6 +66,7 @@ export default function HolidaysPage() {
     scope: 'school',
   });
   const [saving, setSaving] = useState(false);
+  const [switching, setSwitching] = useState<string | null>(null);
 
   // Group by month for tidy display.
   const grouped = useMemo(() => {
@@ -102,6 +105,21 @@ export default function HolidaysPage() {
       toast.error(err instanceof Error ? err.message : t('attendancePages.holidays.createFailed'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const setOpen = async (h: Holiday, open: boolean) => {
+    setSwitching(h.token ?? null);
+    try {
+      const r = await fetch('/api/admin/holidays/open', {
+        method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: h.token, open }),
+      });
+      if (!r.ok) throw new Error();
+      await mutate();
+    } catch {
+      toast.error(t('publicHolidays.openFailed'));
+    } finally {
+      setSwitching(null);
     }
   };
 
@@ -206,6 +224,8 @@ export default function HolidaysPage() {
         </form>
       )}
 
+      <p className="mb-4 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-950 dark:bg-indigo-950/50 dark:text-indigo-100">{t('publicHolidays.openHelp')}</p>
+
       {isLoading ? (
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <Loader2 className="w-4 h-4 animate-spin" /> {t('attendancePages.holidays.loading')}
@@ -248,6 +268,17 @@ export default function HolidaysPage() {
                           : <><School className="w-3 h-3" /> {h.scope === 'class' ? t('attendancePages.holidays.classesList', { list: h.applies_to_classes ?? '—' }) : t('attendancePages.holidays.schoolWide')}</>}
                       </div>
                     </div>
+                    {h.token && (
+                      <button
+                        type="button" role="switch" aria-checked={!!h.open} disabled={switching !== null}
+                        aria-label={`${holidayName(h.publicKey, h.name)}: ${t('publicHolidays.open')}`}
+                        onClick={() => setOpen(h, !h.open)}
+                        className="flex shrink-0 items-center gap-2 text-xs text-gray-700 dark:text-gray-300 disabled:opacity-60"
+                      >
+                        <span className={h.open ? 'font-semibold text-emerald-700 dark:text-emerald-400' : ''}>{h.open ? t('publicHolidays.open') : t('publicHolidays.closed')}</span>
+                        <span className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${h.open ? 'justify-end bg-emerald-600' : 'justify-start bg-gray-300 dark:bg-gray-600'}`}><span className="h-4 w-4 rounded-full bg-white shadow" /></span>
+                      </button>
+                    )}
                     {!h.publicKey && <button
                       onClick={() => remove(h)}
                       className="text-gray-400 hover:text-red-600"

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { publicHolidays, publicHolidaysBetween } from '../insights/public-holidays.ts';
+import { parseOpenHolidays } from '../insights/open-holidays.ts';
+import { publicHolidays, publicHolidaysBetween, publicKeyOf } from '../insights/public-holidays.ts';
 import { holidayState, isBetweenTerms } from '../insights/holiday.ts';
 
 const on = (y, key) => publicHolidays(y).find((h) => h.key === key);
@@ -37,5 +38,18 @@ describe('Uganda public holidays', () => {
   it('knows a break between terms from a term, and from badly kept dates', () => {
     const t = [{ id: 1, name: '', start: '2026-05-25', end: '2026-08-21' }, { id: 2, name: '', start: '2026-09-14', end: '2026-12-04' }];
     assert.deepEqual(['2026-08-30', '2026-09-14', '2026-12-10', '2026-05-01'].map((d) => isBetweenTerms(d, t)), [true, false, false, false]);
+  });
+});
+
+describe('staying open on a holiday', () => {
+  it("links a school's own entry to the public holiday it stands for", () => {
+    assert.equal(publicKeyOf({ date: '2026-03-21', name: 'Idd el-Fitr' }), 'eidFitr');
+    assert.equal(publicKeyOf({ date: '2026-05-28', name: 'Eid' }), 'eidAdha');
+    assert.equal(publicKeyOf({ date: '2026-10-09', name: 'Uhuru' }), 'independence');
+    assert.equal(publicKeyOf({ date: '2026-03-21', name: 'Sports day' }), null);
+  });
+  it('reads the saved list, and treats anything broken as "closed on every holiday"', () => {
+    assert.deepEqual([...parseOpenHolidays('["eidFitr","id:4",7]')], ['eidFitr', 'id:4']);
+    for (const bad of [null, '', '{}', 'oops']) assert.equal(parseOpenHolidays(bad).size, 0);
   });
 });
