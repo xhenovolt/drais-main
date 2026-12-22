@@ -7,6 +7,8 @@ import { logAudit, AuditAction } from '@/lib/audit';
 import { logSystemError, logSystemEvent, LogLevel } from '@/lib/systemLogger';
 import { notifyStaffCreated, notifyErrorOccurred } from '@/lib/notificationTrigger';
 import bcrypt from 'bcryptjs';
+import { canAny } from '@/lib/rbac/fallback';
+import { refuseRoleAssignment } from '@/lib/rbac/role-guard';
 import { storeImage } from '@/lib/media/upload';
 
 export async function POST(req: NextRequest) {
@@ -24,6 +26,9 @@ export async function POST(req: NextRequest) {
       );
     }
     const { schoolId: sessionSchoolId, userId: sessionUserId } = session;
+    if (!(await canAny(session, ['staff.create', 'staff.profile.create'], ['admin']))) {
+      return NextResponse.json({ success: false, message: 'You are not allowed to add staff', code: 'FORBIDDEN' }, { status: 403 });
+    }
 
     // Plan-limit enforcement (safe by default — off unless enabled).
     const { enforcePlanLimit } = await import('@/lib/control/plan-enforcement');
@@ -76,6 +81,11 @@ export async function POST(req: NextRequest) {
       username: (formData.get('username') as string)?.trim() || null,
       password: formData.get('password') as string || null
     };
+
+    if (staffData.role_id) {
+      const refused = await refuseRoleAssignment(session, [staffData.role_id]);
+      if (refused) return refused;
+    }
 
     // VALIDATION: Ensure required fields are present
     const validationErrors: string[] = [];

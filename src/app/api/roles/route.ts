@@ -6,6 +6,7 @@ import { logAudit, AuditAction } from '@/lib/audit';
 import { logSystemError, logSystemEvent, LogLevel } from '@/lib/systemLogger';
 import { notifyRoleAssigned } from '@/lib/notificationTrigger';
 import { checkAnyPermission } from '@/lib/rbac';
+import { refuseRoleName } from '@/lib/rbac/role-guard';
 
 /**
  * POST /api/roles
@@ -41,6 +42,9 @@ export async function POST(req: NextRequest) {
         400
       );
     }
+
+    const reserved = refuseRoleName(session, name);
+    if (reserved) return reserved;
 
     connection = await getConnection();
 

@@ -12,6 +12,7 @@
 import useSWR from 'swr';
 import { useCallback, useMemo } from 'react';
 import { OPEN_ACCESS, decideAccess, type SchoolAccess } from '@/lib/modules/access';
+import type { RoleAccess } from '@/lib/rbac/role-access';
 import { MODULE_CODES, type ModuleCode } from '@/lib/school-modules-codes';
 import type { ModuleDescriptor } from '@/lib/school-modules';
 
@@ -28,6 +29,7 @@ interface ModuleApiResponse {
   catalog:  ModuleDescriptor[];
   modules:  ModuleApiRow[];
   access:   SchoolAccess;
+  role?:    RoleAccess;
 }
 
 const fetcher = (url: string) =>
@@ -43,8 +45,10 @@ export interface UseEnabledModulesResult {
   catalog:     ModuleDescriptor[];
   /** Imperative check: is this module enabled? */
   isEnabled:   (code: ModuleCode) => boolean;
-  /** May this school open this page? True until the answer is known; the server decides for real. */
+  /** May this person open this page (school and roles)? True until the answer is known; the server decides for real. */
   canOpen:     (href: string) => boolean;
+  /** A page normally kept for other roles that this person was allowed. */
+  isShown:     (href: string) => boolean;
   /** Refetch — call after a toggle write. */
   refresh:     () => void;
 }
@@ -68,7 +72,12 @@ export function useEnabledModules(): UseEnabledModulesResult {
   }, [data]);
 
   const access = data?.access ?? OPEN_ACCESS;
-  const canOpen = useCallback((href: string) => decideAccess(href, access).allowed, [access]);
+  const role = data?.role;
+  const page = (href: string) => 'PAGE ' + href.split(/[?#]/)[0];
+  const refused = useMemo(() => new Set(role?.refused), [role]);
+  const shown = useMemo(() => new Set(role?.shown), [role]);
+  const canOpen = useCallback((href: string) => !refused.has(page(href)) && decideAccess(href, access).allowed, [access, refused]);
+  const isShown = useCallback((href: string) => shown.has(page(href)), [shown]);
 
   return {
     isLoading,
@@ -78,6 +87,7 @@ export function useEnabledModules(): UseEnabledModulesResult {
     catalog:   data?.catalog ?? [],
     isEnabled: (code: ModuleCode) => enabled.has(code),
     canOpen,
+    isShown,
     refresh:   () => { mutate(); },
   };
 }

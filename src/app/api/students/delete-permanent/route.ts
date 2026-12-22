@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { canAny } from '@/lib/rbac/fallback';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 /**
@@ -17,6 +18,9 @@ export async function DELETE(req: NextRequest) {
   const session = await getSessionSchoolId(req);
   if (!session) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  }
+  if (!(await canAny(session, ['learners.profile.archive', 'students.manage'], ['admin']))) {
+    return NextResponse.json({ error: 'You are not allowed to delete learners this way', code: 'FORBIDDEN' }, { status: 403 });
   }
   const { schoolId } = session;
 

@@ -6,12 +6,12 @@
     "name": "DRAIS",
     "email": "info@drais.pro"
   },
-  "version": "2.50.184",
+  "version": "2.50.185",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/generate-route-catalog.mjs && node scripts/devdocs/generate.mjs || node -e \"console.warn('[devdocs] index NOT generated — the build continues; Control Center route docs will say so')\"",
+    "prebuild": "node scripts/generate-route-catalog.mjs && node scripts/generate-role-catalog.mjs && node scripts/devdocs/generate.mjs || node -e \"console.warn('[devdocs] index NOT generated — the build continues; Control Center route docs will say so')\"",
     "build": "next build --turbopack",
     "build:webpack": "next build",
     "start": "next start",
@@ -45,7 +45,7 @@
     "trash:verify": "npx tsx scripts/verify-trash-descriptors.mts",
     "vercel-build": "NODE_OPTIONS=--max_old_space_size=2560 npm run build",
     "vercel-api": "next start",
-    "prebuild:electron": "node scripts/generate-route-catalog.mjs && node scripts/devdocs/generate.mjs || node -e \"console.warn('[devdocs] index NOT generated — the build continues; Control Center route docs will say so')\"",
+    "prebuild:electron": "node scripts/generate-route-catalog.mjs && node scripts/generate-role-catalog.mjs && node scripts/devdocs/generate.mjs || node -e \"console.warn('[devdocs] index NOT generated — the build continues; Control Center route docs will say so')\"",
     "build:electron": "next build && node scripts/postbuild-electron.mjs",
     "electron:dev": "npm run build:electron && electron .",
     "prepare:drs-bundle": "tsx scripts/build/prepare-drs-bundle.mjs",
@@ -76,7 +76,7 @@
     "test:media": "npx tsx --test src/lib/media/__tests__/*.test.mjs",
     "docs:gen": "node scripts/devdocs/generate.mjs --stats",
     "test:devdocs": "npx tsx --test src/lib/devdocs/__tests__/*.test.mjs",
-    "test:modules": "npx tsx --test src/lib/modules/__tests__/*.test.mjs src/lib/auth/__tests__/*.test.mjs",
+    "test:modules": "npx tsx --test src/lib/modules/__tests__/*.test.mjs src/lib/auth/__tests__/*.test.mjs src/lib/rbac/__tests__/*.test.mjs",
     "test:desktop": "npx tsx --test src/lib/desktop/__tests__/*.test.mjs"
   },
   "dependencies": {

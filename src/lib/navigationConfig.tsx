@@ -132,17 +132,30 @@ export interface MenuItem {
  * Filter menu items by role AND by what the school's subscription allows.
  * Super-admin bypasses the role filter only: a page their school may not open is refused for them too.
  */
+const keepShown = (items: MenuItem[], isShown: (href: string) => boolean): MenuItem[] => items.flatMap((i) => {
+  if (!i.children) return i.href && isShown(i.href) ? [i] : [];
+  const children = keepShown(i.children, isShown);
+  return children.length ? [{ ...i, children }] : [];
+});
+
 export function filterMenuByRole(
   items: MenuItem[],
   hasRole: (slug: string) => boolean,
   isSuperAdmin: boolean,
   enabledModules?: Set<string>,
   canOpen: (href: string) => boolean = () => true,
+  isShown: (href: string) => boolean = () => false,
 ): MenuItem[] {
   return items.reduce<MenuItem[]>((acc, item) => {
-    // Role gate — super-admin bypasses
-    if (item.roles && item.roles.length > 0 && !isSuperAdmin) {
-      if (!item.roles.some(role => hasRole(role))) return acc;
+    // Role gate — super-admin bypasses. A page the school's super admin allowed for this person's role is shown
+    // wherever it sits, so a group they may not open still appears with just that page in it.
+    if (item.roles && item.roles.length > 0 && !isSuperAdmin && !item.roles.some(role => hasRole(role))) {
+      if (item.href) { if (!isShown(item.href)) return acc; }
+      else {
+        const only = keepShown(item.children ?? [], isShown);
+        if (!only.length) return acc;
+        item = { ...item, children: only };
+      }
     }
     if (item.href && !canOpen(item.href)) return acc;
     // Module gate — only applies when module list is loaded
@@ -151,7 +164,7 @@ export function filterMenuByRole(
     }
     // Recursively filter children
     if (item.children) {
-      const filteredChildren = filterMenuByRole(item.children, hasRole, isSuperAdmin, enabledModules, canOpen);
+      const filteredChildren = filterMenuByRole(item.children, hasRole, isSuperAdmin, enabledModules, canOpen, isShown);
       if (item.children.length && !filteredChildren.length && !item.href) return acc; // an empty group is no use
       acc.push({ ...item, children: filteredChildren });
     } else {

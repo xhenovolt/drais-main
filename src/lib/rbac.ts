@@ -72,6 +72,7 @@ export async function userCan(
     const row = db.prepare(
       `SELECT 1
        FROM user_roles ur
+       JOIN roles r ON r.id = ur.role_id AND COALESCE(r.is_active, 1) = 1
        JOIN role_permissions rp ON ur.role_id = rp.role_id
        JOIN permissions p       ON rp.permission_id = p.id
        WHERE ur.user_id   = ?
@@ -118,6 +119,7 @@ export async function userCan(
   const rows = await query(
     `SELECT 1
      FROM user_roles ur
+     JOIN roles r ON r.id = ur.role_id AND COALESCE(r.is_active, 1) = 1
      JOIN role_permissions rp ON ur.role_id = rp.role_id
      JOIN permissions p       ON rp.permission_id = p.id
      WHERE ur.user_id   = ?
@@ -147,6 +149,7 @@ export async function userCanMany(
     const rows = db.prepare(
       `SELECT p.code
        FROM user_roles ur
+       JOIN roles r ON r.id = ur.role_id AND COALESCE(r.is_active, 1) = 1
        JOIN role_permissions rp ON ur.role_id = rp.role_id
        JOIN permissions p       ON rp.permission_id = p.id
        WHERE ur.user_id   = ?
@@ -162,6 +165,7 @@ export async function userCanMany(
   const rows = await query(
     `SELECT p.code
      FROM user_roles ur
+     JOIN roles r ON r.id = ur.role_id AND COALESCE(r.is_active, 1) = 1
      JOIN role_permissions rp ON ur.role_id = rp.role_id
      JOIN permissions p       ON rp.permission_id = p.id
      WHERE ur.user_id   = ?
@@ -189,6 +193,7 @@ export async function getUserPermissions(
     const rows = db.prepare(
       `SELECT DISTINCT p.code
        FROM user_roles ur
+       JOIN roles r ON r.id = ur.role_id AND COALESCE(r.is_active, 1) = 1
        JOIN role_permissions rp ON ur.role_id = rp.role_id
        JOIN permissions p       ON rp.permission_id = p.id
        WHERE ur.user_id   = ?
@@ -202,6 +207,7 @@ export async function getUserPermissions(
   const rows = await query(
     `SELECT DISTINCT p.code
      FROM user_roles ur
+     JOIN roles r ON r.id = ur.role_id AND COALESCE(r.is_active, 1) = 1
      JOIN role_permissions rp ON ur.role_id = rp.role_id
      JOIN permissions p       ON rp.permission_id = p.id
      WHERE ur.user_id   = ?

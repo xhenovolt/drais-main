@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection, query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { canAny } from '@/lib/rbac/fallback';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { buildCsv, csvResponse } from '@/lib/export/serverCsv';
 import { checkCapacity } from '@/lib/entitlements/limits';
@@ -174,6 +175,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Not authenticated' }, { status: 401 });
     }
 
+    if (!(await canAny(session, ['staff.create', 'staff.profile.create'], ['admin']))) {
+      return NextResponse.json({ success: false, message: 'You are not allowed to add staff', code: 'FORBIDDEN' }, { status: 403 });
+    }
     const overCapacity = await checkCapacity(session.schoolId, 'staff');
     if (overCapacity) return overCapacity;
     const schoolId = session.schoolId;

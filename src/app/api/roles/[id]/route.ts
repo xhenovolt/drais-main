@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { checkAnyPermission } from '@/lib/rbac';
+import { refuseRoleChange, refuseRoleName } from '@/lib/rbac/role-guard';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 /**
@@ -29,6 +30,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         error: 'Role name is required'
       }, { status: 400 });
     }
+
+    const refused = refuseRoleName(session, name) ?? (await refuseRoleChange(session, Number(roleId)));
+    if (refused) return refused;
 
     connection = await getConnection();
 
@@ -76,6 +80,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const schoolId = session.schoolId;
 
     const { id: roleId } = await params;
+    const refused = await refuseRoleChange(session, Number(roleId));
+    if (refused) return refused;
     connection = await getConnection();
 
     // Check if role is in use by any staff

@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission, withErrorHandling } from '@/lib/rbac';
+import { refuseRoleName } from '@/lib/rbac/role-guard';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 function getIp(r: NextRequest) {
@@ -50,6 +51,8 @@ export const POST = withErrorHandling(async function POST(req: NextRequest) {
 
   const { name, description = null, hierarchy_level = 10 } = await req.json();
   if (!name?.trim()) return NextResponse.json({ error: 'name is required' }, { status: 400 });
+  const reserved = refuseRoleName(session, name);
+  if (reserved) return reserved;
 
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
 

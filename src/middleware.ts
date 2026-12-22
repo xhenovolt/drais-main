@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { NON_SCHOOL_AUTH_PREFIXES } from '@/lib/routes/auth-scope';
 import { OPEN_ACCESS, decideAccess, isAlwaysOpen, type SchoolAccess } from '@/lib/modules/access';
+import { actionFor, type RoleAccess } from '@/lib/rbac/role-access';
 import { shouldEnforceForcedPasswordReset } from '@/lib/auth/password-reset-policy';
 
 /**
@@ -76,7 +77,8 @@ const SESSION_COOKIE_NAME = 'drais_session';
 /**
  * Routes that require specific roles.
  *
- * ⚠️ THIS IS A UX GATE, NOT A SECURITY BOUNDARY. DO NOT TREAT IT AS ONE.
+ * ⚠️ A STAND-IN ONLY. The real decision is step 0 of the middleware, from the person's roles in the database
+ * (src/lib/rbac/role-access-server.ts). This list is used when that answer could not be had.
  *
  * The check below reads the `drais_role` cookie, which login sets with
  * `httpOnly: false` — deliberately, because middleware runs on the Edge runtime
@@ -181,19 +183,21 @@ function createApiError(message: string, code: string, status: number): NextResp
 }
 
 // ============================================
-// WHAT THE SCHOOL'S SUBSCRIPTION ALLOWS
+// WHAT THE SCHOOL'S SUBSCRIPTION AND THE PERSON'S ROLES ALLOW
 // ============================================
 
 /** How long one session's answer is reused. A change in the Control Center reaches every school within this time. */
 const ACCESS_TTL_MS = 20_000;
-const accessCache = new Map<string, { access: SchoolAccess; until: number }>();
+/** `role` is missing when the answer is unknown: then only the cookie guard below stands in for it. */
+type Access = SchoolAccess & { role?: RoleAccess; refused?: Set<string> };
+const accessCache = new Map<string, { access: Access; until: number }>();
 
 /**
  * The Edge runtime cannot open a database connection, so ask our own API, which resolves the school from the
  * real session (never from a cookie the browser can edit). If it cannot answer, the request continues: the
  * handlers still refuse disabled features themselves, and an outage here must not lock every school out.
  */
-async function schoolAccess(request: NextRequest, token: string): Promise<SchoolAccess> {
+async function accessFor(request: NextRequest, token: string): Promise<Access> {
   const hit = accessCache.get(token);
   if (hit && hit.until > Date.now()) return hit.access;
   try {
@@ -202,23 +206,35 @@ async function schoolAccess(request: NextRequest, token: string): Promise<School
     });
     if (res.status === 401) return OPEN_ACCESS; // no valid session: the handler answers 401 itself
     if (!res.ok) throw new Error(`status ${res.status}`);
-    const access = (await res.json()) as SchoolAccess;
+    const access = (await res.json()) as Access;
     if (!Array.isArray(access?.off) || !Array.isArray(access?.routes)) throw new Error('unexpected answer');
+    if (Array.isArray(access.role?.refused)) access.refused = new Set(access.role.refused);
     if (accessCache.size > 5000) accessCache.clear();
     accessCache.set(token, { access, until: Date.now() + ACCESS_TTL_MS });
     return access;
   } catch (e) {
-    console.error('[middleware] subscription check failed:', e instanceof Error ? e.message : e);
+    console.error('[middleware] access check failed:', e instanceof Error ? e.message : e);
     return hit?.access ?? OPEN_ACCESS; // the last known answer is better than none
   }
 }
 
-/** A refusal when the school may not open this path, else null. */
-async function refuseIfBlocked(request: NextRequest, token: string): Promise<NextResponse | null> {
+/** A refusal when the school, or this person's roles, may not open this path, else null. */
+function refuseIfBlocked(request: NextRequest, access: Access): NextResponse | null {
   const { pathname } = request.nextUrl;
-  if (isAlwaysOpen(pathname) || pathname.startsWith('/_next/')) return null;
-  const d = decideAccess(pathname, await schoolAccess(request, token));
-  if (d.allowed !== false) return null;
+  const d = decideAccess(pathname, access);
+  if (d.allowed !== false) {
+    if (!access.refused?.size) return null;
+    const action = actionFor(request.method, pathname);
+    if (!action || !access.refused.has(action)) return null;
+    if (pathname.startsWith('/api/')) {
+      const message = 'Your role is not allowed to do this';
+      return NextResponse.json({ success: false, error: message, message, code: 'ROLE_BLOCKED' }, { status: 403 });
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = '/feature-blocked';
+    url.search = '?why=role';
+    return NextResponse.redirect(url);
+  }
   if (pathname.startsWith('/api/')) {
     return NextResponse.json(
       { error: "This is not part of your school's subscription", code: d.module ? 'MODULE_DISABLED' : 'ROUTE_BLOCKED', module: d.module },
@@ -243,12 +259,15 @@ export async function middleware(request: NextRequest) {
   const isApiRoute = pathname.startsWith('/api/');
 
   // ========================================
-  // 0. SUBSCRIPTION
+  // 0. SUBSCRIPTION AND ROLES
   // Before the public check: that one lets any path containing a "." through, which must not open a blocked route.
   // ========================================
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  if (token) {
-    const refused = await refuseIfBlocked(request, token);
+  let rolesKnown = false;
+  if (token && !isAlwaysOpen(pathname) && !pathname.startsWith('/_next/')) {
+    const access = await accessFor(request, token);
+    rolesKnown = !!access.refused;
+    const refused = refuseIfBlocked(request, access);
     if (refused) return refused;
   }
 
@@ -311,7 +330,8 @@ export async function middleware(request: NextRequest) {
   // ========================================
   const userRole = request.cookies.get('drais_role')?.value ?? '';
 
-  for (const guard of ROLE_PROTECTED) {
+  // Step 0 has already decided from the real roles; the cookie is only the stand-in for when it could not.
+  for (const guard of rolesKnown || isAlwaysOpen(pathname) ? [] : ROLE_PROTECTED) {
     if (pathname.startsWith(guard.prefix)) {
       // Compare role IDENTITY, not spelling. The cookie carries the role's
       // NAME as the school typed it, while the guards are written in slug

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db';
+import { refuseRoleAssignment } from '@/lib/rbac/role-guard';
 import { getSessionSchoolId } from '@/lib/auth';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { buildCsv, csvResponse } from '@/lib/export/serverCsv';
@@ -165,6 +166,9 @@ export async function POST(request: NextRequest) {
   if (!first_name || !last_name || !email || !password || !role_id) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
   }
+
+  const refused = await refuseRoleAssignment(session, [role_id]);
+  if (refused) return refused;
 
   // Uniqueness check within school
   const existing = await query(

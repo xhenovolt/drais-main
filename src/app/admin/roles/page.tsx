@@ -2,6 +2,7 @@
 /**
  * /admin/roles — Roles list + Permission matrix + Staff assignment
  */
+import Link from 'next/link';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Shield, Plus, RefreshCw, ChevronRight, Users as UsersIcon,
@@ -273,6 +274,10 @@ export default function AdminRolesPage() {
                 </div>
                 {selected.description && !(lang === 'ar' && isEnglishText(selected.description)) && <p className="text-sm text-slate-500 mt-0.5">{selected.description}</p>}
               </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+              {!isReadOnly(selected) && (
+                <Link href={`/admin/roles/${selected.id}`} className="rounded-lg border border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-900/20">{t('roleAccess.manage')}</Link>
+              )}
               {!isReadOnly(selected) && permsDirty && (
                 <button onClick={savePermissions} disabled={savingPerms}
                   className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors disabled:opacity-50">
@@ -280,6 +285,7 @@ export default function AdminRolesPage() {
                   {t('staffPages.roles.savePerms', "Save Permissions")}
                 </button>
               )}
+              </div>
             </div>
 
             {isSuperAdminRole(selected) && (

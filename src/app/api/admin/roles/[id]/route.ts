@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission, withErrorHandling } from '@/lib/rbac';
+import { refuseGrant, refuseRoleAssignment, refuseRoleChange, refuseRoleName } from '@/lib/rbac/role-guard';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { archiveEntity, TrashError } from '@/lib/trash/service';
 
@@ -77,6 +78,8 @@ export const PATCH = withErrorHandling(async function PATCH(req: NextRequest, { 
   if (!role) return NextResponse.json({ error: 'Role not found' }, { status: 404 });
 
   const { name, description, hierarchy_level, is_active } = await req.json();
+  const refused = refuseRoleName(session, name) ?? (await refuseRoleChange(session, roleId));
+  if (refused) return refused;
 
   await query(
     `UPDATE roles
@@ -108,6 +111,8 @@ export const DELETE = withErrorHandling(async function DELETE(req: NextRequest, 
   const role   = await fetchRole(roleId, session.schoolId);
   if (!role) return NextResponse.json({ error: 'Role not found' }, { status: 404 });
   if (role.is_system_role) return NextResponse.json({ error: 'System roles cannot be archived' }, { status: 403 });
+  const refused = await refuseRoleChange(session, roleId);
+  if (refused) return refused;
 
   try {
     // Deactivate all user_role assignments first so active sessions lose
@@ -156,6 +161,9 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
       return NextResponse.json({ error: 'permission_ids must be an array' }, { status: 400 });
     }
 
+    const refused = (await refuseRoleChange(session, roleId)) ?? (await refuseGrant(session, roleId, permission_ids));
+    if (refused) return refused;
+
     await withTransaction(async (conn) => {
       // Remove all existing
       await conn.execute(`DELETE FROM role_permissions WHERE role_id = ?`, [roleId]);
@@ -184,10 +192,17 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
     const { user_id }: { user_id: number } = await req.json();
     if (!user_id) return NextResponse.json({ error: 'user_id is required' }, { status: 400 });
 
+    const refused = await refuseRoleAssignment(session, [roleId]);
+    if (refused) return refused;
+    const target = await query('SELECT id FROM users WHERE id = ? AND school_id = ? AND deleted_at IS NULL LIMIT 1', [user_id, session.schoolId]);
+    if (!target.length) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+
+    // Someone who had this role before still has the row, switched off: switch it on, or INSERT IGNORE would do nothing.
+    await query('UPDATE user_roles SET is_active = TRUE WHERE user_id = ? AND role_id = ? AND school_id = ?', [user_id, roleId, session.schoolId]);
     await query(
       `INSERT IGNORE INTO user_roles (user_id, role_id, school_id, assigned_by)
-       VALUES (?, ?, ?, ?)`,
-      [user_id, roleId, session.schoolId, session.userId],
+       SELECT ?, ?, ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ? AND school_id = ?)`,
+      [user_id, roleId, session.schoolId, session.userId, user_id, roleId, session.schoolId],
     );
 
     await logAudit({
@@ -205,6 +220,8 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
 
     const { user_id }: { user_id: number } = await req.json();
     if (!user_id) return NextResponse.json({ error: 'user_id is required' }, { status: 400 });
+    const refused = await refuseRoleChange(session, roleId);
+    if (refused) return refused;
 
     await query(
       `UPDATE user_roles SET is_active = FALSE WHERE user_id = ? AND role_id = ? AND school_id = ?`,

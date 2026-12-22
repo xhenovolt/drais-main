@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { query, withTransaction } from '@/lib/db';
+import { refuseRoleAssignment, refuseUserChange } from '@/lib/rbac/role-guard';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission, withErrorHandling } from '@/lib/rbac';
 import { logAudit, AuditAction } from '@/lib/audit';
@@ -48,6 +49,8 @@ export const POST = withErrorHandling(async function POST(req: NextRequest, { pa
   const body = await req.json();
   const { username, role_ids = [] } = body;
   if (!username?.trim()) return NextResponse.json({ error: 'username is required' }, { status: 400 });
+  const refused = await refuseRoleAssignment(session, Array.isArray(role_ids) ? role_ids : [role_ids]);
+  if (refused) return refused;
 
   const staff = (staffRows as any[])[0];
   const tempPassword = Math.random().toString(36).slice(2, 10) + '!A1';
@@ -122,6 +125,9 @@ export const PATCH = withErrorHandling(async function PATCH(req: NextRequest, { 
   if (!['enable', 'disable', 'reset_password'].includes(action)) {
     return NextResponse.json({ error: 'action must be enable | disable | reset_password' }, { status: 400 });
   }
+
+  const refused = await refuseUserChange(session, Number(userId));
+  if (refused) return refused;
 
   let auditAction: string;
   let tempPassword: string | undefined;

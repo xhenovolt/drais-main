@@ -326,6 +326,24 @@ const LEGACY_ENTRIES: Array<[string, PermissionDescriptor]> = [
   ['finance.payments.view',      { module: 'finance', resource: '_legacy', action: 'payments.view', description: 'Legacy: view payments' }],
   ['finance.reports.view',       { module: 'finance', resource: '_legacy', action: 'reports.view',  description: 'Legacy: view financial reports' }],
   ['analytics.view',             { module: 'analytics', resource: '_legacy', action: 'view',        description: 'Legacy: view analytics' }],
+  // Asked for by handlers but missing here until 2026-12, so no role could ever be given them
+  ['custom_fields.manage', { module: 'academics', resource: '_legacy', action: 'custom_fields.manage', description: 'Legacy: add and change custom fields' }],
+  ['students.manage', { module: 'learners', resource: '_legacy', action: 'students.manage', description: 'Legacy: manage learners and their guardians' }],
+  ['students.read', { module: 'learners', resource: '_legacy', action: 'students.read', description: 'Legacy: view learner records' }],
+  ['students.update', { module: 'learners', resource: '_legacy', action: 'students.update', description: 'Legacy: edit learner records' }],
+  ['settings.manage', { module: 'system', resource: '_legacy', action: 'settings.manage', description: 'Legacy: change system settings' }],
+  ['settings.offline_export', { module: 'system', resource: '_legacy', action: 'settings.offline_export', description: 'Legacy: download the offline copy of the school' }],
+  ['backup.manage', { module: 'system', resource: '_legacy', action: 'backup.manage', description: 'Legacy: run and download backups' }],
+  ['cafe.view', { module: 'academics', resource: '_legacy', action: 'cafe.view', description: 'Legacy: view assessment engine data' }],
+  ['cafe.manage', { module: 'academics', resource: '_legacy', action: 'cafe.manage', description: 'Legacy: change assessment engine data' }],
+  ['drce.view', { module: 'drce', resource: '_legacy', action: 'drce.view', description: 'Legacy: view report templates' }],
+  ['drce.edit', { module: 'drce', resource: '_legacy', action: 'drce.edit', description: 'Legacy: edit report templates' }],
+  ['drce.approve', { module: 'drce', resource: '_legacy', action: 'drce.approve', description: 'Legacy: approve report templates' }],
+  ['drce.publish', { module: 'drce', resource: '_legacy', action: 'drce.publish', description: 'Legacy: publish report templates' }],
+  ['drce.admin', { module: 'drce', resource: '_legacy', action: 'drce.admin', description: 'Legacy: administer report templates' }],
+  ['issuance.view', { module: 'issuance', resource: '_legacy', action: 'issuance.view', description: 'Legacy: view issued documents' }],
+  ['issuance.create', { module: 'issuance', resource: '_legacy', action: 'issuance.create', description: 'Legacy: issue documents' }],
+  ['issuance.print', { module: 'issuance', resource: '_legacy', action: 'issuance.print', description: 'Legacy: print issued documents' }],
 ];
 
 // Legacy codes merge into the canonical catalog with the same structure.

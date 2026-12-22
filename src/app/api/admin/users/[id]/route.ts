@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db';
+import { refuseUserChange } from '@/lib/rbac/role-guard';
 import { getSessionSchoolId } from '@/lib/auth';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { archiveEntity, TrashError } from '@/lib/trash/service';
@@ -50,6 +51,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
   const target = await getTargetUser(targetId, session.schoolId);
   if (!target) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+
+  const refused = await refuseUserChange(session, targetId);
+  if (refused) return refused;
 
   switch (action) {
     case 'suspend': {
@@ -117,6 +121,8 @@ export async function DELETE(request: NextRequest, { params }: Params) {
 
   const target = await getTargetUser(targetId, session.schoolId);
   if (!target) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  const refused = await refuseUserChange(session, targetId);
+  if (refused) return refused;
 
   try {
     await archiveEntity({

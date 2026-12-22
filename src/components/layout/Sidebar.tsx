@@ -21,7 +21,7 @@ export const Sidebar = () => {
   const { t, lang } = useI18n();
   const { user } = useAuth() || {};
   const { school } = useSchoolConfig();
-  const { enabled: enabledModules, canOpen } = useEnabledModules();
+  const { enabled: enabledModules, canOpen, isShown } = useEnabledModules();
 
   const navigationItems = useMemo(() => {
     // Forward the fallback into t() — the new I18nProvider signature uses
@@ -40,8 +40,8 @@ export const Sidebar = () => {
         ? (user.roles as string[]).some(r => r.toLowerCase() === slug.toLowerCase())
         : (user.roles as any[]).some((r: any) => (r.slug || r.name || '').toLowerCase() === slug.toLowerCase());
     };
-    return filterMenuByRole(items, hasRole, !!user.isSuperAdmin, enabledModules, canOpen);
-  }, [t, lang, user, enabledModules, canOpen]);
+    return filterMenuByRole(items, hasRole, !!user.isSuperAdmin, enabledModules, canOpen, isShown);
+  }, [t, lang, user, enabledModules, canOpen, isShown]);
 
   // Determine which groups should start expanded (ones that contain the current path)
   const defaultExpanded = useMemo(() => {
