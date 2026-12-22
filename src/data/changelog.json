@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-22T14:00:40.345Z",
-  "last_commit": "aa2402a49417a3d926593ab2a3598677154b98c4",
+  "generated_at": "2026-12-22T14:23:39.634Z",
+  "last_commit": "a4cf2d7d703e64a4c54c4834b5f78fde4e44d736",
   "releases": [
     {
       "version": "0.0.0049",
@@ -10983,7 +10983,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.50.182",
+      "date": "2026-12-22",
+      "release_type": "patch",
+      "title": "Attendance Guide: a short plain-language page for school staff on how every attendance number is worked out",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Attendance Guide: a short plain-language page for school staff on how every attendance number is worked out"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.181"
+  "app_version": "2.50.182"
 }

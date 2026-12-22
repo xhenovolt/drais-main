@@ -11256,5 +11256,81 @@
     "save": "Save",
     "saved": "Saved",
     "saveFailed": "Could not save. Please try again."
+  },
+  "attendanceGuide": {
+    "title": "How attendance numbers are worked out",
+    "subtitle": "A short guide for school staff.",
+    "open": "Open page",
+    "basics": {
+      "title": "The basics",
+      "p1": "Every number comes from the attendance records in DRAIS, mainly from the fingerprint or card devices. Nothing is made up or filled in.",
+      "p2": "Present means the person came on time. Late means they came after the time set in the attendance settings. Absent means they did not come.",
+      "p3": "Attendance (%) = days attended ÷ days counted × 100. A late day counts as attended. Example: 45 days attended out of 50 is 90%.",
+      "p4": "Weekends, holidays, term breaks and days before a person joined are never counted.",
+      "p5": "A change in points is one percentage minus the other. From 80% to 85% is up 5 points."
+    },
+    "daily": {
+      "title": "Attendance by class and by department",
+      "p1": "Shows how many learners were present, late and absent on one day, in each class: boys, girls, day, boarding and total. Late learners have their own column.",
+      "p2": "\"Not yet recorded\" appears for today only. It means nothing has been recorded for the person so far, not that they are absent.",
+      "p3": "Each learner is counted in one class only, even if they are in two programmes.",
+      "p4": "Staff are grouped by department. Staff without a department are grouped by position."
+    },
+    "person": {
+      "title": "One person's attendance",
+      "p1": "Shows a week, a month, a term or a year, compared with the period before. The same term last year appears once it is on record.",
+      "p2": "It says attendance rose or fell only when the change is 1 point or more. Both periods need at least 5 counted days, or 3 for a week.",
+      "p3": "A weekday is named only when there are at least 3 absences (or late days) and 40% or more of them fall on that weekday.",
+      "p4": "Average arrival uses only days with a recorded time."
+    },
+    "reports": {
+      "title": "Attendance reports",
+      "p1": "Frequent absence: missed 10% or more of their school days. 20% or more is marked severe. At least 10 recorded days are needed.",
+      "p2": "Sudden changes, for a person: absent (or late) on 3 or more of the last 5 school days, and at least 40 points above their own usual level in the 20 school days before.",
+      "p3": "Sudden changes, for a class of 10 or more: attendance at least 10 points below its own usual level.",
+      "p4": "Attendance and marks: compares attendance with each learner's average in the chosen exam. An average is shown only for 5 or more learners. It shows a link, not a cause.",
+      "p5": "Staff punctuality: the share of attended days on which the person was not late.",
+      "p6": "Lost learning time: a missed day counts as a whole school day, and a late arrival counts its minutes.",
+      "p7": "Certificates: \"perfect\" means never absent or late. \"Never absent\" may include late days. \"Most improved\" is the 10 biggest rises of 5 points or more. Records are needed on at least half of the school days, and never fewer than 10.",
+      "p8": "Reports include only current learners and staff."
+    },
+    "groups": {
+      "title": "Group analysis",
+      "p1": "Gives the same figures for the whole school, a class, a stream, boys or girls, and day or boarding learners.",
+      "p2": "The highest, lowest, most improved and most declined groups are named only when they have at least 5 learners.",
+      "p3": "Patterns show the share of learners absent on each weekday, in each month, around holidays, on exam days, and in the first and last week of term. A pattern is put into words only when the difference is 3 points or more.",
+      "p4": "Learners who have since left are included for the days they were here, so totals can differ a little from the reports."
+    },
+    "predictions": {
+      "title": "Predictions",
+      "p1": "A prediction is an estimate from past attendance. It is never a fact about a person.",
+      "p2": "It uses the last 8 school weeks. Recent days count more than old ones, and the same weekday counts extra. Someone who often misses Mondays gets a higher chance of absence on a Monday.",
+      "p3": "A person needs at least 20 recorded school days. With fewer, the page says \"Not enough data\".",
+      "p4": "People are listed as likely absent or likely late from a chance of 30%. Likely early means a chance of 50% or more of arriving at least 15 minutes before the deadline.",
+      "p5": "Improving: attendance rose by 10 points or more over the last 20 school days. At risk: attendance is below 80%, has fallen by 10 points or more, or the person has been absent 3 school days in a row.",
+      "p6": "Confidence is high, medium or low. It depends on how many school days are on record, not on how high the chance is.",
+      "p7": "These are the usual limits. A school admin can change them in the attendance settings, so your school's may differ."
+    },
+    "holidays": {
+      "title": "Holidays and opening day",
+      "p1": "The reopening date comes from the term dates your school entered. Without them, DRAIS shows the most likely date and says so.",
+      "p2": "Uganda's public holidays are already included. If your school stays open on one, an admin can switch it to \"School open\" and attendance is tracked as normal.",
+      "p3": "Most improved last term: attendance rose by 5 points or more from the first half of the term to the second, with at least 10 counted days in each half.",
+      "p4": "Opening day: a person who came on the first day in more than half of the earlier terms is likely to come on day one. Others are likely to report late. At least 2 earlier openings must be on record."
+    },
+    "access": {
+      "title": "Who can see what",
+      "p1": "Admins see all learners and all staff.",
+      "p2": "Directors of studies see all learners, but no named staff reports or staff predictions.",
+      "p3": "Teachers see only the classes they lead or teach.",
+      "p4": "Other staff with permission to view attendance see totals only, without names."
+    },
+    "trust": {
+      "title": "Before you act on a number",
+      "p1": "Classes marked by hand may be missing or incomplete, because these pages use the device records.",
+      "p2": "If a device was off or a person's fingerprint is not registered, the record can be wrong. Check first.",
+      "p3": "Excused absences, such as sickness, are not recorded separately. They count as absences.",
+      "p4": "Talk to the person or the family before deciding anything. A number shows what happened, not why."
+    }
   }
 }
