@@ -3,6 +3,8 @@ import React from 'react';
 import { Users, UserCheck, UserX, TrendingUp, AlertTriangle } from 'lucide-react';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { toArabicDigits } from '@/lib/i18n/format';
+import { useAttendanceCounts } from '@/hooks/useAttendanceCounts';
+import type { GroupCounts, Split } from '@/lib/attendance/insights/class-counts';
 
 /** Arabic-Indic digits when the interface is Arabic; unchanged in English. */
 const ad = (v: string | number, isAr: boolean) => (isAr ? toArabicDigits(v) : String(v));
@@ -78,7 +80,19 @@ function StatusDonut({ counts }: { counts: RoleCounts }) {
 }
 
 /** One row of role-labeled counts: "Staff — 116 present · 9 late · 86 absent". */
-function RoleAttendanceCard({ label, counts, isAr }: { label: string; counts: RoleCounts; isAr: boolean }) {
+function RoleAttendanceCard({ label, counts: overview, detail, staff, isAr }: {
+  label: string; counts: RoleCounts; detail?: GroupCounts; staff?: boolean; isAr: boolean;
+}) {
+  const { t, formatNumber } = useI18n();
+  // The overview figure for "absent" includes people nobody has recorded yet. When the detailed
+  // counts are available, use them: absent means absent, and the rest is shown as not yet recorded.
+  const counts: RoleCounts = detail
+    ? { total: detail.people.total, present: detail.present.total, late: detail.late.total, absent: detail.absent.total }
+    : overview;
+  const parts: Array<[keyof Split, string]> = [
+    ['boys', staff ? t('classCounts.men') : t('classCounts.boys')], ['girls', staff ? t('classCounts.women') : t('classCounts.girls')],
+    ...(detail && detail.people.boarding > 0 ? [['day', t('classCounts.day')], ['boarding', t('classCounts.boarding')]] as Array<[keyof Split, string]> : []),
+  ];
   const pct = counts.total > 0 ? Math.round((counts.present / counts.total) * 100) : 0;
   const barColor = pct >= 80 ? 'bg-emerald-500' : pct >= 60 ? 'bg-amber-500' : 'bg-red-500';
   const cells: Array<{ v: number; label: string; cls: string }> = [
@@ -110,12 +124,28 @@ function RoleAttendanceCard({ label, counts, isAr }: { label: string; counts: Ro
       <div className="w-full h-1 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden mt-2">
         <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.min(100, pct)}%` }} />
       </div>
+      {detail && (
+        <div className="mt-3 space-y-1 text-xs">
+          {parts.map(([k, name]) => (
+            <div key={k} className="flex items-center justify-between gap-2 tabular-nums">
+              <span className="text-slate-600 dark:text-slate-300">{name}</span>
+              <span className="flex gap-3">
+                {(['present', 'late', 'absent'] as const).map((b, i) => (
+                  <span key={b} className={cells[i].cls}><b>{formatNumber(detail[b][k])}</b> {cells[i].label}</span>
+                ))}
+              </span>
+            </div>
+          ))}
+          {detail.waiting.total > 0 && <p className="text-slate-500 dark:text-slate-400">{t('classCounts.waitingN', { n: formatNumber(detail.waiting.total) })}</p>}
+        </div>
+      )}
     </div>
   );
 }
 
 const DashboardKPIs: React.FC<DashboardKPIsProps> = ({ data, attendance }) => {
   const { t, lang } = useI18n();
+  const { data: detail } = useAttendanceCounts(attendance?.date ?? null);
   if (!data) return <KPISkeleton />;
 
   const attendancePct = data.attendancePercentage || 0;
@@ -188,11 +218,14 @@ const DashboardKPIs: React.FC<DashboardKPIsProps> = ({ data, attendance }) => {
           <RoleAttendanceCard
             label={isAr ? toArabicDigits(`حضور الموظفين اليوم (${attendance.date})`) : `Staff Attendance Today (${attendance.date})`}
             counts={attendance.staff}
+            staff
+            detail={detail?.staff?.totals}
             isAr={isAr}
           />
           <RoleAttendanceCard
             label={isAr ? toArabicDigits(`حضور الطلاب اليوم (${attendance.date})`) : `Learners Attendance Today (${attendance.date})`}
             counts={attendance.learners}
+            detail={detail?.ownClassesOnly ? undefined : detail?.learners?.totals}
             isAr={isAr}
           />
         </div>

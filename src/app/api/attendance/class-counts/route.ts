@@ -1,7 +1,7 @@
 /**
  * GET /api/attendance/class-counts?date=YYYY-MM-DD
- * Present / late / absent per class, split boys / girls / total. Read-only.
- * School comes from the session only; teachers receive their own classes only.
+ * Present / late / absent: learners per class, staff per department. Read-only.
+ * School comes from the session only; teachers receive their own classes only and no staff numbers.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -11,7 +11,7 @@ import { schoolLocalToday } from '@/lib/datetime/local-date';
 import { resolveTimePolicy } from '@/lib/attendance/device-clock';
 import { getBoardingPolicy, getPeriodFor, getTermForDate, modeForDate } from '@/lib/attendance/boarding-policy';
 import { classScopeFor } from '@/lib/attendance/insights/access';
-import { buildClassCounts, loadClassCountRows } from '@/lib/attendance/insights/class-counts';
+import { buildCounts, loadClassCountRows, loadStaffCountRows } from '@/lib/attendance/insights/class-counts';
 
 export const runtime = 'nodejs';
 
@@ -39,10 +39,17 @@ export async function GET(req: NextRequest) {
     const [term, policy] = await Promise.all([getTermForDate(schoolId, date), getBoardingPolicy(schoolId)]);
     const period = isToday && modeForDate(policy, date) === 'REPORTED_ONCE' ? await getPeriodFor(schoolId, policy, date) : null;
 
-    const rows = await loadClassCountRows({
-      schoolId, date, isToday, termId: term?.id ?? null, reportedPeriodKey: period?.key ?? null, classIds: scope.classIds,
+    const wholeSchool = !scope.classIds;
+    const [learners, staff] = await Promise.all([
+      loadClassCountRows({
+        schoolId, date, isToday, termId: term?.id ?? null, reportedPeriodKey: period?.key ?? null, classIds: scope.classIds,
+      }),
+      wholeSchool ? loadStaffCountRows(schoolId, date, isToday) : null,
+    ]);
+    return NextResponse.json({
+      success: true, date, isToday, ownClassesOnly: !wholeSchool,
+      learners: buildCounts(learners), staff: staff && buildCounts(staff),
     });
-    return NextResponse.json({ success: true, date, isToday, ownClassesOnly: !!scope.classIds, ...buildClassCounts(rows) });
   } catch (err) {
     console.error('[attendance/class-counts]', err);
     return NextResponse.json({ error: 'Failed to load class attendance' }, { status: 500 });

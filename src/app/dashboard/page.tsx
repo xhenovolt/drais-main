@@ -271,7 +271,7 @@ const DashboardPage: React.FC = () => {
         {/* KPIs — always visible */}
         <DashboardKPIs data={overview?.kpis} attendance={(overview as any)?.attendance} />
 
-        {/* Every class's present / absent / late counts for a chosen day */}
+        {/* Present / absent / late for a chosen day: every class, and staff by department */}
         <ClassAttendanceCounts />
 
         {/* Device clock health — trust indicator for today's attendance numbers */}

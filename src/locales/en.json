@@ -10867,11 +10867,23 @@
     "myClasses": "My classes",
     "noClass": "No class",
     "noStream": "No stream",
-    "unknownGender": "Learners with no gender on file: {{n}}. They are included in the totals only.",
+    "unknownGender": "Learners with no gender on file: {{n}}. They are not in the Boys or Girls columns.",
     "notSchoolDay": "This was not a school day.",
     "noData": "No attendance was recorded for this date.",
     "noOwnClasses": "No attendance to show for your classes on this date.",
     "offline": "Attendance by class needs an internet connection.",
-    "failed": "Could not load attendance by class. Try again shortly."
+    "failed": "Could not load attendance by class. Try again shortly.",
+    "staffTitle": "Staff attendance by department",
+    "department": "Department",
+    "day": "Day",
+    "boarding": "Boarding",
+    "men": "Men",
+    "women": "Women",
+    "staff": "Staff",
+    "allStaff": "All staff",
+    "staffN": "Staff: {{n}}",
+    "noDepartment": "No department",
+    "noPosition": "No position",
+    "unknownGenderStaff": "Staff with no gender on file: {{n}}. They are not in the Men or Women columns."
   }
 }
