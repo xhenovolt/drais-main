@@ -25,7 +25,7 @@ export interface ReportQuery {
  * Days school ran: 3+ people used a device, no holiday, no term break.
  * Today joins in only once absences have been recorded for this role; before that everyone would look present.
  */
-async function loadSchoolDays(q: ReportQuery, terms: TermSpan[], from: string, to: string): Promise<string[]> {
+export async function loadSchoolDays(q: Pick<ReportQuery, 'schoolId' | 'role' | 'today'>, terms: TermSpan[], from: string, to: string): Promise<string[]> {
   const [activity, holidays, isBreak, closed] = await Promise.all([
     loadActivity(q.schoolId, from, to), loadHolidays(q.schoolId, from, to), loadBreakTest(q.schoolId, q.today, terms),
     to < q.today ? true : (query(
