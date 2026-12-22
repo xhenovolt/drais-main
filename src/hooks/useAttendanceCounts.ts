@@ -3,7 +3,7 @@ import useSWR from 'swr';
 import type { CountsResult } from '@/lib/attendance/insights/class-counts';
 
 export interface AttendanceCounts {
-  success: boolean; offline?: boolean; date: string; isToday: boolean; ownClassesOnly: boolean;
+  success: boolean; offline?: boolean; date: string; isToday: boolean; holiday?: boolean; ownClassesOnly: boolean;
   learners?: CountsResult;
   /** null for teachers, who see their own classes only */
   staff?: CountsResult | null;

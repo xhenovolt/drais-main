@@ -19,6 +19,7 @@
  * 17:00 for everyone, which is why Nakifuma's "absent" SMS — configured for
  * 10:00 — went out in the evening.
  */
+import { isUnworkedPublicHoliday } from '@/lib/attendance/insights/school-days';
 import { query } from '@/lib/db';
 import { resolveTimePolicy } from '@/lib/attendance/device-clock';
 import { evaluateDay } from '@/lib/attendance/engine';
@@ -84,6 +85,8 @@ export async function finalizeDay(schoolId: number, dateStr?: string, opts: { mi
     [date, schoolId],
   ).catch(() => [])) as any[]).length > 0;
   if (holiday) return { date, staff: 0, students: 0, skipped: true };
+  // Built-in public holidays (Independence Day, Easter, Eid…): nobody is absent unless learners really came in.
+  if (await isUnworkedPublicHoliday(schoolId, date).catch(() => false)) return { date, staff: 0, students: 0, skipped: true };
 
   // Outage guard: if the WHOLE school produced (almost) no punches that day,
   // it is a device/ingest outage or a non-operating day — NOT everyone being

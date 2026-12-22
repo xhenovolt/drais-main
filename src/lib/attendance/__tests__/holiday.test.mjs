@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRecap, greetingFor, holidayState, mostImproved } from '../insights/holiday.ts';
+import { likelyReopening } from '../insights/school-calendar.ts';
 
 const T3 = { id: 3, name: 'Term 3', start: '2026-09-14', end: '2026-12-04' }; // Mon – Fri
 const T1 = { id: 4, name: 'Term 1', start: '2027-02-01', end: '2027-04-30' }; // Monday
@@ -63,4 +64,31 @@ describe('last term recap', () => {
     assert.deepEqual(r.bestClasses, [{ name: 'P.2', rate: 90 }, { name: 'P.1', rate: 80 }]);
   });
   it('gives nothing when there is no data', () => assert.equal(buildRecap([]), null));
+});
+
+describe('most likely reopening', () => {
+  const likely = (terms, ug = true) => (end) => likelyReopening(end, terms, ug);
+  it("uses the school's own date first", () => {
+    const own = { ...T1, start: '2027-02-08' };
+    const s = holidayState('2026-12-22', [T3, own], [], 31, likely([T3, own]));
+    assert.deepEqual([s.reopens, s.reopenSource], ['2027-02-08', 'system']);
+  });
+  it('then the published Ministry calendar', () => {
+    const s = holidayState('2026-12-22', [T3], [], 31, likely([T3]));
+    assert.deepEqual([s.reopens, s.reopenSource, s.daysLeft], ['2027-02-01', 'ministry', 41]);
+    assert.equal(likelyReopening('2027-04-30', [], true).date, '2027-05-24');
+    assert.equal(likelyReopening('2027-08-20', [], true).date, '2027-09-13');
+  });
+  it('then the usual pattern, which matches the 2025 and 2026 calendars', () => {
+    assert.deepEqual(['2025-05-02', '2025-08-22', '2025-12-05', '2026-05-01', '2026-08-21'].map((e) => likelyReopening(e, [], true).date),
+      ['2025-05-26', '2025-09-15', '2026-02-02', '2026-05-25', '2026-09-14']);
+  });
+  it("prefers this school's own habit over the general pattern when nothing is published", () => {
+    assert.deepEqual(likelyReopening('2027-12-03', [{ ...T1, start: '2027-02-08' }], true), { date: '2028-02-07', source: 'estimate' });
+  });
+  it('outside Uganda relies on past terms only', () => {
+    assert.equal(likelyReopening('2026-12-04', [T3], false), null);
+    assert.equal(likelyReopening('2026-12-04', [{ ...T1, start: '2026-01-12' }], false).date, '2027-01-11');
+  });
+  it('says nothing once the likely date has passed', () => assert.equal(holidayState('2027-02-05', [T3], [], 31, likely([T3])).reopens, null));
 });

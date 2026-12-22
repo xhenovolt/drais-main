@@ -22,6 +22,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { query } from '@/lib/db';
+import { loadHolidays } from '@/lib/attendance/insights/school-days';
 import { ensureAttendanceEngineSchema } from '@/lib/attendance/migrations/attendance-tables-schema';
 
 export const runtime = 'nodejs';
@@ -53,7 +54,10 @@ export async function GET(req: NextRequest) {
     [targetSchoolId, year],
   );
 
-  return NextResponse.json({ success: true, year, holidays: rows });
+  // Uganda's public holidays the school has not entered itself: calculated, not stored.
+  const publicHolidays = (await loadHolidays(targetSchoolId, `${year}-01-01`, `${year}-12-31`)).filter((h) => h.key);
+
+  return NextResponse.json({ success: true, year, holidays: rows, public_holidays: publicHolidays });
 }
 
 export async function POST(req: NextRequest) {

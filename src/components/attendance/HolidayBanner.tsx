@@ -8,6 +8,7 @@ import Link from 'next/link';
 import useSWR from 'swr';
 import { Award, CalendarDays, Flag, Gift, Moon, PartyPopper, Sun, TrendingUp, Users } from 'lucide-react';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { usePublicHolidayName } from '@/hooks/usePublicHolidayName';
 import type { Greeting, HolidayState, Improved } from '@/lib/attendance/insights/holiday';
 import type { TermRecap } from '@/lib/attendance/insights/holiday-data';
 
@@ -28,6 +29,7 @@ const fetcher = async (url: string): Promise<Data> => {
 
 export default function HolidayBanner() {
   const { t, formatDate, formatNumber, formatPercent } = useI18n();
+  const holidayName = usePublicHolidayName();
   const { data } = useSWR<Data>('/api/attendance/holiday-status', fetcher, { refreshInterval: 3_600_000, shouldRetryOnError: false });
   if (!data || data.kind === 'none') return null;
 
@@ -38,6 +40,7 @@ export default function HolidayBanner() {
   const Icon = ICON[data.greeting];
   const rate = (n: number) => formatPercent(n, false, 1);
   const date = data.reopens && formatDate(new Date(`${data.reopens}T00:00:00`), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const likely = data.reopenSource !== 'system'; // not a date this school has set
   const { recap } = data;
 
   const box = (icon: React.ReactNode, title: string, body: React.ReactNode) => (
@@ -65,18 +68,20 @@ export default function HolidayBanner() {
           <Icon className="mt-0.5 h-8 w-8 shrink-0" aria-hidden="true" />
           <div className="space-y-1">
             <h2 className="text-2xl font-bold">{greeting[data.greeting]}</h2>
-            <p className="text-sm text-indigo-50">{data.name ? t('holidayBanner.messageDay', { name: data.name }) : t('holidayBanner.messageBreak')}</p>
+            <p className="text-sm text-indigo-50">{data.name ? t('holidayBanner.messageDay', { name: holidayName(data.publicKey, data.name) }) : t('holidayBanner.messageBreak')}</p>
+            {data.expected && <p className="text-xs text-indigo-100">{t('publicHolidays.moon')}</p>}
             <p className="text-sm font-semibold">
               <CalendarDays className="me-1.5 inline h-4 w-4 align-[-3px]" aria-hidden="true" />
-              {date ? t('holidayBanner.reopens', { date }) : t('holidayBanner.reopenUnknown')}
-              {!date && data.canSetDates && <Link href="/terms/list" className="ms-1.5 underline">{t('holidayBanner.setDates')}</Link>}
+              {!date ? t('holidayBanner.reopenUnknown') : likely ? t('holidayBanner.likelyReopens', { date }) : t('holidayBanner.reopens', { date })}
+              {(!date || likely) && data.canSetDates && <Link href="/terms/list" className="ms-1.5 underline">{t('holidayBanner.setDates')}</Link>}
             </p>
+            {date && likely && <p className="text-xs text-indigo-100">{data.reopenSource === 'ministry' ? t('holidayBanner.fromMinistry') : t('holidayBanner.fromPattern')}</p>}
           </div>
         </div>
         {data.daysLeft != null && (
           <div className="shrink-0 rounded-xl bg-white/15 px-5 py-3 text-center">
-            {data.daysLeft === 1 ? <p className="font-bold">{t('holidayBanner.tomorrow')}</p> : (
-              <><p className="text-4xl font-bold leading-none tabular-nums">{formatNumber(data.daysLeft)}</p><p className="mt-1 text-xs">{t('holidayBanner.daysToGo')}</p></>
+            {data.daysLeft === 1 && !likely ? <p className="font-bold">{t('holidayBanner.tomorrow')}</p> : (
+              <><p className="text-4xl font-bold leading-none tabular-nums">{formatNumber(data.daysLeft)}</p><p className="mt-1 text-xs">{likely ? t('holidayBanner.daysLikely') : t('holidayBanner.daysToGo')}</p></>
             )}
           </div>
         )}

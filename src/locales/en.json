@@ -10868,6 +10868,7 @@
     "noClass": "No class",
     "noStream": "No stream",
     "unknownGender": "Learners with no gender on file: {{n}}. They are not in the Boys or Girls columns.",
+    "holidayToday": "Today is a holiday, so nobody is expected.",
     "notSchoolDay": "This was not a school day.",
     "noData": "No attendance was recorded for this date.",
     "noOwnClasses": "No attendance to show for your classes on this date.",
@@ -10896,6 +10897,10 @@
     "messageBreak": "School is closed for the holidays. Rest well, stay safe, and enjoy the time with your families.",
     "messageDay": "Today is a holiday: {{name}}. Enjoy your day!",
     "reopens": "School reopens on {{date}}",
+    "likelyReopens": "School will most likely reopen on {{date}}",
+    "fromMinistry": "Based on the Ministry of Education calendar. This school has not entered its own date yet.",
+    "fromPattern": "Based on previous terms. This school has not entered its own date yet.",
+    "daysLikely": "days, most likely",
     "reopenUnknown": "The reopening date has not been set yet.",
     "setDates": "Add next term's dates",
     "daysToGo": "days to go",
@@ -10910,5 +10915,24 @@
     "change": "{{from}} to {{to}}",
     "none": "No big changes",
     "howImproved": "Improved means attendance rose by at least 5 points from the first half of the term to the second."
+  },
+  "publicHolidays": {
+    "newYear": "New Year's Day",
+    "liberation": "NRM Liberation Day",
+    "luwum": "Archbishop Janani Luwum Day",
+    "women": "International Women's Day",
+    "goodFriday": "Good Friday",
+    "easterMonday": "Easter Monday",
+    "labour": "Labour Day",
+    "martyrs": "Uganda Martyrs' Day",
+    "heroes": "National Heroes' Day",
+    "independence": "Independence Day",
+    "christmas": "Christmas Day",
+    "boxing": "Boxing Day",
+    "eidFitr": "Eid al-Fitr",
+    "eidAdha": "Eid al-Adha",
+    "label": "Public holiday",
+    "moon": "Expected date. It depends on the moon and can move by a day.",
+    "intro": "Uganda's public holidays are already included. Add the confirmed Eid date or any special holiday yourself."
   }
 }

@@ -11,6 +11,7 @@ import { schoolLocalToday } from '@/lib/datetime/local-date';
 import { resolveTimePolicy } from '@/lib/attendance/device-clock';
 import { getBoardingPolicy, getPeriodFor, getTermForDate, modeForDate } from '@/lib/attendance/boarding-policy';
 import { classScopeFor } from '@/lib/attendance/insights/access';
+import { loadHolidayState } from '@/lib/attendance/insights/holiday-data';
 import { buildCounts, loadClassCountRows, loadStaffCountRows } from '@/lib/attendance/insights/class-counts';
 
 export const runtime = 'nodejs';
@@ -39,15 +40,17 @@ export async function GET(req: NextRequest) {
     const [term, policy] = await Promise.all([getTermForDate(schoolId, date), getBoardingPolicy(schoolId)]);
     const period = isToday && modeForDate(policy, date) === 'REPORTED_ONCE' ? await getPeriodFor(schoolId, policy, date) : null;
 
+    // On a holiday nobody is expected, so nobody is "not yet recorded". Whoever did come is still counted.
+    const holiday = isToday && (await loadHolidayState(schoolId, date)).kind !== 'none';
     const wholeSchool = !scope.classIds;
     const [learners, staff] = await Promise.all([
       loadClassCountRows({
-        schoolId, date, isToday, termId: term?.id ?? null, reportedPeriodKey: period?.key ?? null, classIds: scope.classIds,
+        schoolId, date, isToday: isToday && !holiday, termId: term?.id ?? null, reportedPeriodKey: period?.key ?? null, classIds: scope.classIds,
       }),
-      wholeSchool ? loadStaffCountRows(schoolId, date, isToday) : null,
+      wholeSchool ? loadStaffCountRows(schoolId, date, isToday && !holiday) : null,
     ]);
     return NextResponse.json({
-      success: true, date, isToday, ownClassesOnly: !wholeSchool,
+      success: true, date, isToday, holiday, ownClassesOnly: !wholeSchool,
       learners: buildCounts(learners), staff: staff && buildCounts(staff),
     });
   } catch (err) {

@@ -2,54 +2,23 @@
 import { query } from '@/lib/db';
 import {
   addDays, buildRecap, holidayState, mostImproved,
-  type HolidayRow, type HolidayState, type Improved, type PersonTerm, type Recap, type TermSpan,
+  type HolidayState, type Improved, type PersonTerm, type Recap, type TermSpan,
 } from './holiday';
-
-async function loadTerms(schoolId: number): Promise<TermSpan[]> {
-  const rows = (await query(
-    `SELECT id, name, DATE_FORMAT(start_date, '%Y-%m-%d') AS s, DATE_FORMAT(end_date, '%Y-%m-%d') AS e
-       FROM terms WHERE school_id = ? AND deleted_at IS NULL AND start_date IS NOT NULL AND end_date IS NOT NULL`, [schoolId],
-  )) as any[];
-  return rows.filter((r) => r.s && r.e && r.s <= r.e).map((r) => ({ id: Number(r.id), name: String(r.name ?? ''), start: r.s, end: r.e }));
-}
-
-/** Whole-school holidays. The school's own entry wins over a national one on the same date. */
-async function loadHolidays(schoolId: number, from: string, to: string): Promise<HolidayRow[]> {
-  const rows = (await query(
-    `SELECT DATE_FORMAT(holiday_date, '%Y-%m-%d') AS d, name FROM holidays
-      WHERE (school_id = ? OR school_id IS NULL) AND COALESCE(scope, 'school') <> 'class' AND holiday_date BETWEEN ? AND ?
-      ORDER BY school_id IS NOT NULL`, [schoolId, from, to],
-  )) as any[];
-  return rows.map((r) => ({ date: r.d, name: String(r.name) }));
-}
-
-/** Every weekday any active rule treats as a working day; Monday–Friday when no rule exists. */
-async function loadWorkingMask(schoolId: number): Promise<number> {
-  const r = (await query(
-    `SELECT weekday_mask AS m FROM attendance_rules WHERE school_id = ? AND is_active = 1`, [schoolId],
-  )) as any[];
-  return r.reduce((a, x) => a | Number(x.m ?? 0), 0) || 31;
-}
-
-/** Learners are clearly attending after the recorded end of term → the term dates are out of date. */
-async function schoolIsRunning(schoolId: number, termEnd: string, today: string): Promise<boolean> {
-  const r = ((await query(
-    `SELECT (SELECT COUNT(DISTINCT person_id) FROM attendance_records
-              WHERE school_id = ? AND role_type = 'student' AND raw_event_count > 0
-                AND attendance_date > ? AND attendance_date BETWEEN ? AND ?) AS seen,
-            (SELECT COUNT(*) FROM students WHERE school_id = ? AND status = 'active' AND deleted_at IS NULL) AS roster`,
-    [schoolId, termEnd, addDays(today, -3), today, schoolId],
-  )) as any[])[0];
-  return Number(r.seen) >= Math.max(10, Number(r.roster) * 0.1);
-}
+import { loadActivity, loadHolidays, loadTerms, loadWorkingMask, openDayThreshold, usesUgandaHolidays } from './school-days';
+import { likelyReopening } from './school-calendar';
 
 export async function loadHolidayState(schoolId: number, today: string): Promise<HolidayState> {
-  const [terms, holidays, mask] = await Promise.all([
-    loadTerms(schoolId), loadHolidays(schoolId, today, addDays(today, 200)), loadWorkingMask(schoolId),
+  const [terms, holidays, mask, uganda] = await Promise.all([
+    loadTerms(schoolId), loadHolidays(schoolId, today, addDays(today, 200)), loadWorkingMask(schoolId), usesUgandaHolidays(schoolId),
   ]);
-  const state = holidayState(today, terms, holidays, mask);
-  if (state.kind === 'break' && state.lastTerm && await schoolIsRunning(schoolId, state.lastTerm.end, today)) {
-    return { ...state, kind: 'none', reopens: null, daysLeft: null };
+  const state = holidayState(today, terms, holidays, mask, (termEnd) => likelyReopening(termEnd, terms, uganda));
+  // Learners are clearly attending: the term dates are out of date, or the school works through this public
+  // holiday. A holiday the school entered itself is always believed.
+  const since = state.kind === 'break' && state.lastTerm ? [addDays(state.lastTerm.end, 1), addDays(today, -3)].sort()[1]
+    : state.kind === 'holiday' && state.publicKey ? today : null;
+  if (since) {
+    const [activity, min] = await Promise.all([loadActivity(schoolId, since, today), openDayThreshold(schoolId)]);
+    if ([...activity.values()].some((a) => a.learners >= min)) return { ...state, kind: 'none', reopens: null, reopenSource: null, daysLeft: null };
   }
   return state;
 }
@@ -57,17 +26,11 @@ export async function loadHolidayState(schoolId: number, today: string): Promise
 /* ── last term ──────────────────────────────────────────────────────── */
 /** Days school really ran: 3+ people used a device (same limit as finalize-day), and not a holiday. */
 async function schoolDays(schoolId: number, term: TermSpan): Promise<string[]> {
-  const [rows, holidays] = await Promise.all([
-    query(
-      `SELECT DATE_FORMAT(attendance_date, '%Y-%m-%d') AS d FROM attendance_records
-        WHERE school_id = ? AND attendance_date BETWEEN ? AND ?
-        GROUP BY attendance_date HAVING SUM(raw_event_count > 0) >= 3 ORDER BY attendance_date`,
-      [schoolId, term.start, term.end],
-    ) as Promise<any[]>,
-    loadHolidays(schoolId, term.start, term.end),
+  const [activity, holidays, min] = await Promise.all([
+    loadActivity(schoolId, term.start, term.end), loadHolidays(schoolId, term.start, term.end), openDayThreshold(schoolId),
   ]);
-  const off = new Set(holidays.map((h) => h.date));
-  return rows.map((r) => String(r.d)).filter((d) => !off.has(d));
+  const off = new Set(holidays.filter((h) => !h.key || (activity.get(h.date)?.learners ?? 0) < min).map((h) => h.date));
+  return [...activity].filter(([d, a]) => a.people >= 3 && !off.has(d)).map(([d]) => d).sort();
 }
 
 const HALVES = `SUM(ar.attendance_date < ? AND ar.status <> 'absent') AS a1, SUM(ar.attendance_date < ?) AS n1,

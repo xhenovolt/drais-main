@@ -2,15 +2,26 @@
  * Holiday mode — PURE calculations (no database, no clock).
  * Decides whether school is on holiday, when it reopens, and how last term went.
  */
+import type { PublicHolidayKey } from './public-holidays';
+import type { LikelyReopening, ReopenSource } from './school-calendar';
+
 const DAY = 86_400_000;
 const toMs = (d: string) => Date.parse(`${d}T00:00:00Z`);
 export const addDays = (d: string, n: number) => new Date(toMs(d) + n * DAY).toISOString().slice(0, 10);
 export const daysBetween = (a: string, b: string) => Math.round((toMs(b) - toMs(a)) / DAY);
+/** Term break: a gap between two terms that is short enough to be real (see MAX_BREAK). */
+export function isBetweenTerms(date: string, terms: TermSpan[]): boolean {
+  if (terms.some((t) => t.start <= date && t.end >= date)) return false;
+  const before = terms.filter((t) => t.end < date).map((t) => t.end).sort().pop();
+  const after = terms.filter((t) => t.start > date).map((t) => t.start).sort()[0];
+  return !!before && !!after && daysBetween(before, after) <= MAX_BREAK;
+}
 /** Same bits as attendance_rules.weekday_mask: Mon=1 … Sun=64 */
-const maskBit = (d: string) => 1 << ((new Date(toMs(d)).getUTCDay() + 6) % 7);
+export const maskBit = (d: string) => 1 << ((new Date(toMs(d)).getUTCDay() + 6) % 7);
 
 export interface TermSpan { id: number; name: string; start: string; end: string }
-export interface HolidayRow { date: string; name: string }
+/** key is set for a built-in public holiday, and missing for one the school entered. */
+export interface HolidayRow { date: string; name: string; key?: PublicHolidayKey; expected?: boolean }
 export type Greeting = 'christmas' | 'newYear' | 'easter' | 'eid' | 'independence' | 'general';
 
 /** From the name the school itself gave the holiday; anything else gets the general greeting. */
@@ -31,34 +42,48 @@ const MAX_BREAK_WITHOUT_NEXT_TERM = 70;
 export interface HolidayState {
   /** holiday = a named day off during term; break = between two terms */
   kind: 'none' | 'holiday' | 'break';
-  name: string | null; greeting: Greeting;
-  /** First school day after the holiday; null when next term has no dates yet. */
-  reopens: string | null; daysLeft: number | null;
+  name: string | null; publicKey: PublicHolidayKey | null; expected: boolean; greeting: Greeting;
+  /** First school day after the holiday. Only source 'system' is a date the school set itself. */
+  reopens: string | null; reopenSource: ReopenSource | null; daysLeft: number | null;
   lastTerm: TermSpan | null;
 }
 
-export function holidayState(today: string, terms: TermSpan[], holidays: HolidayRow[], workingMask: number): HolidayState {
+export function holidayState(
+  today: string, terms: TermSpan[], holidays: HolidayRow[], workingMask: number,
+  /** most likely opening after a given end of term, used only when next term has no dates */
+  likely?: (termEnd: string) => LikelyReopening | null,
+): HolidayState {
   const sorted = [...terms].sort((a, b) => a.start.localeCompare(b.start));
   const inTerm = sorted.find((t) => t.start <= today && t.end >= today);
   const lastTerm = [...sorted].sort((a, b) => a.end.localeCompare(b.end)).filter((t) => t.end < today).pop() ?? null;
   const nextTerm = sorted.find((t) => t.start > today);
-  const names = new Map(holidays.map((h) => [h.date, h.name]));
-  const name = names.get(today) ?? null;
+  const names = new Map(holidays.map((h) => [h.date, h]));
+  const row = names.get(today);
+  const name = row?.name ?? null;
 
   const gap = lastTerm ? daysBetween(lastTerm.end, nextTerm?.start ?? today) : Infinity;
   const onBreak = !inTerm && gap <= (nextTerm ? MAX_BREAK : MAX_BREAK_WITHOUT_NEXT_TERM);
   const kind = onBreak ? 'break' : name ? 'holiday' : 'none';
-  const base = { kind, name, greeting: greetingFor(name), lastTerm } as const;
-  if (kind === 'none') return { ...base, reopens: null, daysLeft: null };
+  const base = {
+    kind, name, publicKey: row?.key ?? null, expected: !!row?.expected, greeting: greetingFor(name), lastTerm,
+  } as const;
+  if (kind === 'none') return { ...base, reopens: null, reopenSource: null, daysLeft: null };
 
   const firstSchoolDay = (from: string): string | null => {
     for (let d = from, i = 0; i < 60; d = addDays(d, 1), i++) if (!names.has(d) && workingMask & maskBit(d)) return d;
     return null;
   };
-  let reopens = kind === 'holiday' ? firstSchoolDay(addDays(today, 1)) : nextTerm ? firstSchoolDay(nextTerm.start) : null;
+  const nextOpening = (termEnd: string): { date: string | null; source: ReopenSource } => {
+    if (nextTerm) return { date: firstSchoolDay(nextTerm.start), source: 'system' };
+    const guess = likely?.(termEnd);
+    // A guess that has already passed was wrong; say nothing rather than guess again.
+    return guess && guess.date > today ? { date: firstSchoolDay(guess.date), source: guess.source } : { date: null, source: 'system' };
+  };
+  let open = kind === 'holiday' ? { date: firstSchoolDay(addDays(today, 1)), source: 'system' as ReopenSource } : nextOpening(lastTerm!.end);
   // The last days of term can be a holiday: school then reopens next term.
-  if (kind === 'holiday' && inTerm && reopens && reopens > inTerm.end) reopens = nextTerm ? firstSchoolDay(nextTerm.start) : null;
-  return { ...base, reopens, daysLeft: reopens ? daysBetween(today, reopens) : null };
+  if (kind === 'holiday' && inTerm && open.date && open.date > inTerm.end) open = nextOpening(inTerm.end);
+  const reopens = open.date;
+  return { ...base, reopens, reopenSource: reopens ? open.source : null, daysLeft: reopens ? daysBetween(today, reopens) : null };
 }
 
 /* ── last term in numbers ───────────────────────────────────────────── */

@@ -144,7 +144,7 @@ export default function ClassAttendanceCounts() {
   // Day / boarding columns only where the school has boarders.
   const residence: Array<[keyof Split, string]> = learners && learners.totals.people.boarding > 0
     ? [['day', t('classCounts.day')], ['boarding', t('classCounts.boarding')]] : [];
-  const emptyText = (r: CountsResult) => (r.offDay > 0 ? t('classCounts.notSchoolDay') : t('classCounts.noData'));
+  const emptyText = (r: CountsResult) => (data?.holiday ? t('classCounts.holidayToday') : r.offDay > 0 ? t('classCounts.notSchoolDay') : t('classCounts.noData'));
 
   return (
     <div className="space-y-3">
@@ -162,7 +162,7 @@ export default function ClassAttendanceCounts() {
         <CountsCard
           title={t('classCounts.title')} icon={<Users className="w-5 h-5 text-indigo-600" />} data={learners}
           parts={[['boys', t('classCounts.boys')], ['girls', t('classCounts.girls')], ...residence, total]}
-          empty={data.ownClassesOnly && !learners.offDay ? t('classCounts.noOwnClasses') : emptyText(learners)}
+          empty={data.ownClassesOnly && !learners.offDay && !data.holiday ? t('classCounts.noOwnClasses') : emptyText(learners)}
           text={{
             group: t('classCounts.class'), people: t('classCounts.learners'), peopleN: (n) => t('classCounts.learnersN', { n }),
             all: data.ownClassesOnly ? t('classCounts.myClasses') : t('classCounts.wholeSchool'),

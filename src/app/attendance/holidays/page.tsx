@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { usePublicHolidayName } from '@/hooks/usePublicHolidayName';
+import type { PublicHolidayKey } from '@/lib/attendance/insights/public-holidays';
 
 const fetcher = (u: string) => fetch(u).then(r => r.json());
 
@@ -24,6 +26,8 @@ interface Holiday {
   scope: 'national' | 'school' | 'class';
   applies_to_classes: string | null;
   created_at: string;
+  /** Set for a built-in public holiday: calculated, so it cannot be removed. */
+  publicKey?: PublicHolidayKey; expected?: boolean;
 }
 
 interface FormState {
@@ -40,11 +44,18 @@ const todayIso = (): string => {
 export default function HolidaysPage() {
   const { t, lang, digits, formatDate } = useI18n();
   const [year, setYear] = useState<number>(new Date().getFullYear());
-  const { data, mutate, isLoading } = useSWR<{ holidays: Holiday[] }>(
+  const { data, mutate, isLoading } = useSWR<{ holidays: Holiday[]; public_holidays?: Array<{ date: string; name: string; key: PublicHolidayKey; expected: boolean }> }>(
     `/api/admin/holidays?year=${year}`,
     fetcher,
   );
-  const holidays = data?.holidays ?? [];
+  const holidayName = usePublicHolidayName();
+  const holidays = useMemo<Holiday[]>(() => [
+    ...(data?.holidays ?? []),
+    ...(data?.public_holidays ?? []).map((h, i) => ({
+      id: -1 - i, school_id: null, holiday_date: h.date, name: h.name, scope: 'national' as const,
+      applies_to_classes: null, created_at: '', publicKey: h.key, expected: h.expected,
+    })),
+  ].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)), [data]);
 
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState<FormState>({
@@ -116,7 +127,7 @@ export default function HolidaysPage() {
             {t('attendancePages.holidays.title')}
           </h1>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-            {t('attendancePages.holidays.intro')}
+            {t('attendancePages.holidays.intro')} {(data?.public_holidays?.length ?? 0) > 0 && t('publicHolidays.intro')}
             
             
             
@@ -229,21 +240,21 @@ export default function HolidaysPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                        {h.name}
+                        {holidayName(h.publicKey, h.name)}
                       </div>
                       <div className="text-[11px] text-gray-500 flex items-center gap-1.5 mt-0.5">
-                        {h.school_id === null
+                        {h.publicKey ? <><Globe2 className="w-3 h-3" /> {h.expected ? t('publicHolidays.moon') : t('publicHolidays.label')}</> : h.school_id === null
                           ? <><Globe2 className="w-3 h-3" /> {t('attendancePages.holidays.national')}</>
                           : <><School className="w-3 h-3" /> {h.scope === 'class' ? t('attendancePages.holidays.classesList', { list: h.applies_to_classes ?? '—' }) : t('attendancePages.holidays.schoolWide')}</>}
                       </div>
                     </div>
-                    <button
+                    {!h.publicKey && <button
                       onClick={() => remove(h)}
                       className="text-gray-400 hover:text-red-600"
                       title={t('attendancePages.holidays.remove')}
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
+                    </button>}
                   </li>
                 ))}
               </ul>
