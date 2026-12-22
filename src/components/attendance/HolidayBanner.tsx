@@ -7,6 +7,7 @@ import React from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { Award, CalendarDays, Flag, Gift, Moon, PartyPopper, Sun, TrendingUp, Users } from 'lucide-react';
+import OpeningDayForecast from '@/components/attendance/OpeningDayForecast';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { usePublicHolidayName } from '@/hooks/usePublicHolidayName';
 import type { Greeting, HolidayState, Improved } from '@/lib/attendance/insights/holiday';
@@ -105,6 +106,7 @@ export default function HolidayBanner() {
             {recap.improvedStaff && !data.ownClassesOnly && box(<TrendingUp className="h-4 w-4 text-emerald-600" />, t('holidayBanner.improvedStaff'), people(recap.improvedStaff))}
           </div>
           {recap.improved && <p className="text-xs text-slate-500">{t('holidayBanner.howImproved')}</p>}
+          {recap.improved && <OpeningDayForecast />}
         </div>
       )}
     </section>

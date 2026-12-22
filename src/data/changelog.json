@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-22T13:44:01.312Z",
-  "last_commit": "ba98a78f8be8f907aa2d47303ffc69078d518fb3",
+  "generated_at": "2026-12-22T14:00:40.345Z",
+  "last_commit": "aa2402a49417a3d926593ab2a3598677154b98c4",
   "releases": [
     {
       "version": "0.0.0049",
@@ -10970,7 +10970,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.50.181",
+      "date": "2026-12-22",
+      "release_type": "patch",
+      "title": "Attendance Predictions: who may be absent, late or early on the next school day, who is improving or at risk, and who may report on opening day",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Attendance Predictions: who may be absent, late or early on the next school day, who is improving or at risk, and who may report on opening day"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.180"
+  "app_version": "2.50.181"
 }

@@ -10,6 +10,7 @@ import LessonAttendanceSettings from '@/components/attendance/LessonAttendanceSe
 import DeviceTimePolicySettings from '@/components/attendance/DeviceTimePolicySettings';
 import BoardingPolicySettings from '@/components/attendance/BoardingPolicySettings';
 import LogsDisplaySettings from '@/components/attendance/LogsDisplaySettings';
+import PredictionSettings from '@/components/attendance/PredictionSettings';
 
 interface AttendanceRule {
   id: number;
@@ -145,13 +146,14 @@ function formFromRule(rule: AttendanceRule | null, scope: AppliesTo, boardingSco
 
 const ruleKey = (scope: AppliesTo, boardingScope: BoardingScope) => `${scope}:${boardingScope}`;
 
-type SettingsTab = 'schedule' | 'boarding' | 'sms' | 'devices' | 'lessons' | 'display';
+type SettingsTab = 'schedule' | 'boarding' | 'sms' | 'devices' | 'lessons' | 'predictions' | 'display';
 const SETTINGS_TABS: Array<{ key: SettingsTab; label: string }> = [
   { key: 'schedule', label: 'Schedules & late rules' },
   { key: 'boarding', label: 'Day & boarding' },
   { key: 'sms', label: 'SMS notifications' },
   { key: 'devices', label: 'Devices & clock' },
   { key: 'lessons', label: 'Lessons' },
+  { key: 'predictions', label: 'Predictions' },
   { key: 'display', label: 'Logs display' },
 ];
 
@@ -742,6 +744,11 @@ export default function AttendanceSettingsPage() {
       <div hidden={tab !== 'lessons'} role="tabpanel" id="panel-lessons" aria-labelledby="tab-lessons" className="space-y-6">
         {/* Lesson (timetable) attendance policy + device scopes (own save) */}
         <LessonAttendanceSettings />
+      </div>
+
+      <div hidden={tab !== 'predictions'} role="tabpanel" id="panel-predictions" aria-labelledby="tab-predictions" className="space-y-6">
+        {/* Limits used by the attendance predictions (own save) */}
+        <PredictionSettings />
       </div>
 
       <div hidden={tab !== 'display'} role="tabpanel" id="panel-display" aria-labelledby="tab-display" className="space-y-6">
