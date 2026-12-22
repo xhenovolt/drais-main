@@ -14,6 +14,7 @@ import { localizeDigitsInText } from '@/lib/i18n/format';
 
 /** Numbers inside a display string, in Arabic-Indic digits (and ٪) when the interface is Arabic. */
 const arText = (v: unknown, lang: string) => (lang === 'ar' && v != null ? localizeDigitsInText(String(v), 'ar').replace(/%/g, '٪') : v);
+import AttendanceChangeAlert from '@/components/attendance/AttendanceChangeAlert';
 import HolidayBanner from '@/components/attendance/HolidayBanner';
 import IntelligenceStrip from '@/components/attendance/IntelligenceStrip';
 import AttendanceBreakdown from '@/components/attendance/AttendanceBreakdown';
@@ -124,6 +125,7 @@ export default function AttendanceDashboard() {
 
         {/* Shown only while school is on holiday */}
         <HolidayBanner />
+        <AttendanceChangeAlert />
 
         {/* ── Attendance Intelligence strip (health, behaviour, gaps, …) ── */}
         <IntelligenceStrip />

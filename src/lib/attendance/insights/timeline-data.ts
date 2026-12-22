@@ -1,7 +1,7 @@
 /** Database reads for one person's timeline. Existing tables only, read-only. Rules live in ./timeline.ts. */
 import { query } from '@/lib/db';
-import { isBetweenTerms, maskBit } from './holiday';
-import { loadHolidayState } from './holiday-data';
+import { maskBit } from './holiday';
+import { loadBreakTest } from './holiday-data';
 import { loadActivity, loadHolidays, loadTerms, loadWorkingMask } from './school-days';
 import {
   buildDays, describe, nextAnchor, periodFor, previousPeriod, sameTermLastYear, summarize,
@@ -55,12 +55,10 @@ async function loadRecords(schoolId: number, role: PersonRole, personId: number,
 export async function loadTimeline(o: {
   schoolId: number; role: PersonRole; personId: number; person: Person; kind: PeriodKind; date: string; today: string; offsetMin: number;
 }) {
-  const [terms, mask, state] = await Promise.all([
-    loadTerms(o.schoolId), loadWorkingMask(o.schoolId), loadHolidayState(o.schoolId, o.today),
-  ]);
+  const [terms, mask] = await Promise.all([loadTerms(o.schoolId), loadWorkingMask(o.schoolId)]);
   const period = periodFor(o.kind, o.date, terms);
   if (!period) return null; // no term dates entered
-  const onBreakSince = state.kind === 'break' ? state.lastTerm?.end ?? null : null;
+  const isBreak = await loadBreakTest(o.schoolId, o.today, terms);
 
   const load = async (p: Period) => {
     const [records, holidays, activity] = await Promise.all([
@@ -68,7 +66,7 @@ export async function loadTimeline(o: {
     ]);
     const ctx: DayContext = {
       today: o.today, joined: o.person.joined, holidays: new Map(holidays.map((h) => [h.date, h])),
-      isBreak: (d) => isBetweenTerms(d, terms) || (!!onBreakSince && d > onBreakSince && !terms.some((t) => t.start <= d && t.end >= d)),
+      isBreak,
       isWorkingDay: (d) => (mask & maskBit(d)) !== 0,
       ranOn: (d) => (activity.get(d)?.people ?? 0) >= 3,
     };

@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-22T13:16:13.019Z",
-  "last_commit": "504834da213aa7d24b2b7e9f20caeea70e72ac75",
+  "generated_at": "2026-12-22T13:32:32.304Z",
+  "last_commit": "9fa213f4a515124f39f2961eb72f07918263bb30",
   "releases": [
     {
       "version": "0.0.0049",
@@ -10944,7 +10944,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.50.179",
+      "date": "2026-12-22",
+      "release_type": "patch",
+      "title": "Attendance Reports: chronic absence, sudden changes, weekly class summary, marks, staff punctuality, lost learning time and certificates, with Excel, CSV and print",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Attendance Reports: chronic absence, sudden changes, weekly class summary, marks, staff punctuality, lost learning time and certificates, with Excel, CSV and print"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.178"
+  "app_version": "2.50.179"
 }

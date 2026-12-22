@@ -22,6 +22,7 @@ import Link from 'next/link';
 import DashboardKPIs from '@/components/dashboard/DashboardKPIs';
 import ClockHealthBadges from '@/components/attendance/ClockHealthBadges';
 import IntelligenceStrip from '@/components/attendance/IntelligenceStrip';
+import AttendanceChangeAlert from '@/components/attendance/AttendanceChangeAlert';
 import HolidayBanner from '@/components/attendance/HolidayBanner';
 import ClassAttendanceCounts from '@/components/attendance/ClassAttendanceCounts';
 import DeviceStatusWidget from '@/components/dashboard/DeviceStatusWidget';
@@ -271,6 +272,7 @@ const DashboardPage: React.FC = () => {
 
         {/* Shown only while school is on holiday */}
         <HolidayBanner />
+        <AttendanceChangeAlert />
 
         {/* KPIs — always visible */}
         <DashboardKPIs data={overview?.kpis} attendance={(overview as any)?.attendance} />

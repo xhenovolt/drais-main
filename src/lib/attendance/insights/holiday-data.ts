@@ -1,7 +1,7 @@
 /** Database reads for holiday mode. Existing tables only, read-only. Rules live in ./holiday.ts. */
 import { query } from '@/lib/db';
 import {
-  addDays, buildRecap, holidayState, mostImproved,
+  addDays, buildRecap, holidayState, isBetweenTerms, mostImproved,
   type HolidayState, type Improved, type PersonTerm, type Recap, type TermSpan,
 } from './holiday';
 import { loadOpenHolidays } from './open-holidays';
@@ -22,6 +22,13 @@ export async function loadHolidayState(schoolId: number, today: string): Promise
   return state;
 }
 
+/** Tells whether a date falls in a term break, including the one running now before next term's dates are known. */
+export async function loadBreakTest(schoolId: number, today: string, terms: TermSpan[]): Promise<(date: string) => boolean> {
+  const state = await loadHolidayState(schoolId, today);
+  const since = state.kind === 'break' ? state.lastTerm?.end ?? null : null;
+  return (d) => isBetweenTerms(d, terms) || (!!since && d > since && !terms.some((t) => t.start <= d && t.end >= d));
+}
+
 /* ── last term ──────────────────────────────────────────────────────── */
 /** Days school really ran: 3+ people used a device (same limit as finalize-day), and not a holiday. */
 async function schoolDays(schoolId: number, term: TermSpan): Promise<string[]> {
@@ -31,6 +38,18 @@ async function schoolDays(schoolId: number, term: TermSpan): Promise<string[]> {
   const off = new Set(holidays.map((h) => h.date));
   return [...activity].filter(([d, a]) => a.people >= 3 && !off.has(d)).map(([d]) => d).sort();
 }
+
+/** Each learner's one class for a term, as alias e. Parameters: term id, school id. */
+export const CLASS_OF_TERM = `LEFT JOIN (
+           SELECT e2.student_id, e2.class_id, e2.stream_id,
+                  ROW_NUMBER() OVER (PARTITION BY e2.student_id
+                    ORDER BY (e2.term_id IS NOT NULL AND e2.term_id = ?) DESC, (e2.status = 'active') DESC,
+                             COALESCE(pr.is_default, 0) DESC, e2.id DESC) AS rn
+             FROM enrollments e2
+             JOIN students s2 ON s2.id = e2.student_id AND s2.school_id = ?
+             LEFT JOIN programs pr ON pr.id = e2.program_id
+            WHERE e2.deleted_at IS NULL
+         ) e ON e.student_id = s.id AND e.rn = 1`;
 
 const HALVES = `SUM(ar.attendance_date < ? AND ar.status <> 'absent') AS a1, SUM(ar.attendance_date < ?) AS n1,
                 SUM(ar.attendance_date >= ? AND ar.status <> 'absent') AS a2, SUM(ar.attendance_date >= ?) AS n2`;
@@ -54,16 +73,7 @@ async function computeRecap(schoolId: number, term: TermSpan, classIds?: number[
          FROM attendance_records ar
          JOIN students s ON s.person_id = ar.person_id AND s.school_id = ar.school_id AND s.deleted_at IS NULL
          JOIN people p ON p.id = s.person_id
-         LEFT JOIN (
-           SELECT e2.student_id, e2.class_id,
-                  ROW_NUMBER() OVER (PARTITION BY e2.student_id
-                    ORDER BY (e2.term_id IS NOT NULL AND e2.term_id = ?) DESC, (e2.status = 'active') DESC,
-                             COALESCE(pr.is_default, 0) DESC, e2.id DESC) AS rn
-             FROM enrollments e2
-             JOIN students s2 ON s2.id = e2.student_id AND s2.school_id = ?
-             LEFT JOIN programs pr ON pr.id = e2.program_id
-            WHERE e2.deleted_at IS NULL
-         ) e ON e.student_id = s.id AND e.rn = 1
+         ${CLASS_OF_TERM}
          LEFT JOIN classes c ON c.id = e.class_id
         WHERE ar.school_id = ? AND ar.role_type = 'student' AND ${COUNTED} AND ar.attendance_date IN (${inDays})
           AND NOT (ar.status = 'absent' AND s.admission_date IS NOT NULL AND s.admission_date > ar.attendance_date)
