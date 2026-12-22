@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-23T14:20:13.021Z",
-  "last_commit": "c92fbfec41b739d70347cf2f0e2de230c1c5045e",
+  "generated_at": "2026-12-22T10:51:36.205Z",
+  "last_commit": "bd62ca962226c4550410dcaf5eb4dc5d5361405f",
   "releases": [
     {
       "version": "0.0.0049",
@@ -10866,7 +10866,33 @@
         }
       ],
       "commit": "c92fbfec41"
+    },
+    {
+      "version": "2.50.173",
+      "date": "2026-11-23",
+      "release_type": "patch",
+      "title": "Add standalone DRCE promotion status section",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Add standalone DRCE promotion status section"
+        }
+      ],
+      "commit": "bd62ca9622"
+    },
+    {
+      "version": "2.50.174",
+      "date": "2026-12-22",
+      "release_type": "patch",
+      "title": "Main dashboard shows every class's present, absent and late numbers for any day, split into boys, girls and total",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Main dashboard shows every class's present, absent and late numbers for any day, split into boys, girls and total"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.173"
+  "app_version": "2.50.174"
 }

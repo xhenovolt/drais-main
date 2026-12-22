@@ -22,6 +22,7 @@ import Link from 'next/link';
 import DashboardKPIs from '@/components/dashboard/DashboardKPIs';
 import ClockHealthBadges from '@/components/attendance/ClockHealthBadges';
 import IntelligenceStrip from '@/components/attendance/IntelligenceStrip';
+import ClassAttendanceCounts from '@/components/attendance/ClassAttendanceCounts';
 import DeviceStatusWidget from '@/components/dashboard/DeviceStatusWidget';
 import SmsBalanceCard from '@/components/dashboard/SmsBalanceCard';
 import { useAuth } from '@/contexts/AuthContext';
@@ -269,6 +270,9 @@ const DashboardPage: React.FC = () => {
 
         {/* KPIs — always visible */}
         <DashboardKPIs data={overview?.kpis} attendance={(overview as any)?.attendance} />
+
+        {/* Every class's present / absent / late counts for a chosen day */}
+        <ClassAttendanceCounts />
 
         {/* Device clock health — trust indicator for today's attendance numbers */}
         <ClockHealthBadges />

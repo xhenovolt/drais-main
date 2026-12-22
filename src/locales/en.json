@@ -10848,5 +10848,30 @@
       "not_readable": "DRAIS is not allowed to read that folder.",
       "not_configured": "Save a folder first."
     }
+  },
+  "classCounts": {
+    "title": "Attendance by class",
+    "date": "Date",
+    "class": "Class",
+    "present": "Present",
+    "absent": "Absent",
+    "late": "Late",
+    "boys": "Boys",
+    "girls": "Girls",
+    "total": "Total",
+    "waiting": "Not yet recorded",
+    "waitingN": "Not yet recorded: {{n}}",
+    "learners": "Learners",
+    "learnersN": "Learners: {{n}}",
+    "wholeSchool": "Whole school",
+    "myClasses": "My classes",
+    "noClass": "No class",
+    "noStream": "No stream",
+    "unknownGender": "Learners with no gender on file: {{n}}. They are included in the totals only.",
+    "notSchoolDay": "This was not a school day.",
+    "noData": "No attendance was recorded for this date.",
+    "noOwnClasses": "No attendance to show for your classes on this date.",
+    "offline": "Attendance by class needs an internet connection.",
+    "failed": "Could not load attendance by class. Try again shortly."
   }
 }
