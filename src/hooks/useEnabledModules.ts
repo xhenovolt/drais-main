@@ -10,7 +10,8 @@
  * Phase F wires the gate into every gated route.
  */
 import useSWR from 'swr';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import { OPEN_ACCESS, decideAccess, type SchoolAccess } from '@/lib/modules/access';
 import { MODULE_CODES, type ModuleCode } from '@/lib/school-modules-codes';
 import type { ModuleDescriptor } from '@/lib/school-modules';
 
@@ -26,6 +27,7 @@ interface ModuleApiResponse {
   schoolId: number;
   catalog:  ModuleDescriptor[];
   modules:  ModuleApiRow[];
+  access:   SchoolAccess;
 }
 
 const fetcher = (url: string) =>
@@ -41,6 +43,8 @@ export interface UseEnabledModulesResult {
   catalog:     ModuleDescriptor[];
   /** Imperative check: is this module enabled? */
   isEnabled:   (code: ModuleCode) => boolean;
+  /** May this school open this page? True until the answer is known; the server decides for real. */
+  canOpen:     (href: string) => boolean;
   /** Refetch — call after a toggle write. */
   refresh:     () => void;
 }
@@ -63,6 +67,9 @@ export function useEnabledModules(): UseEnabledModulesResult {
     return set;
   }, [data]);
 
+  const access = data?.access ?? OPEN_ACCESS;
+  const canOpen = useCallback((href: string) => decideAccess(href, access).allowed, [access]);
+
   return {
     isLoading,
     error:     error ? (error instanceof Error ? error : new Error(String(error))) : null,
@@ -70,6 +77,7 @@ export function useEnabledModules(): UseEnabledModulesResult {
     modules:   data?.modules ?? [],
     catalog:   data?.catalog ?? [],
     isEnabled: (code: ModuleCode) => enabled.has(code),
+    canOpen,
     refresh:   () => { mutate(); },
   };
 }

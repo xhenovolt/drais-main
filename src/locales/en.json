@@ -9041,11 +9041,10 @@
         "analytics": "Analytics",
         "spiritual": "Spiritual"
       },
-      "toggleFailed": "Toggle failed",
-      "enabled": "{{module}}: enabled",
-      "disabled": "{{module}}: disabled",
-      "subtitle": "Toggle features for this school. Super-admin only.",
-      "warning": "Disabling a module hides its sidebar entries and blocks its API routes with HTTP 403. Existing data is preserved — re-enabling restores access.",
+      "subtitle": "What your school's subscription includes.",
+      "on": "Included",
+      "off": "Not included",
+      "warning": "Features follow your subscription and are changed by DRAIS support. A feature that is not included is closed, but its data is kept.",
       "expires": "Expires: {{date}}"
     },
     "parents": {
@@ -11332,5 +11331,11 @@
       "p3": "Excused absences, such as sickness, are not recorded separately. They count as absences.",
       "p4": "Talk to the person or the family before deciding anything. A number shows what happened, not why."
     }
+  },
+  "featureBlocked": {
+    "title": "This page is not in your school's package",
+    "titleFeature": "{{feature}} is not in your school's package",
+    "text": "Your data is safe and nothing was deleted. To use it, ask your school's administrator to contact DRAIS support.",
+    "back": "Back to the dashboard"
   }
 }

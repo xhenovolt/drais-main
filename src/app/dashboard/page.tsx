@@ -16,6 +16,7 @@ import {
   Fingerprint,
 } from 'lucide-react';
 import useSWR from 'swr';
+import { useEnabledModules } from '@/hooks/useEnabledModules';
 import dynamic from 'next/dynamic';
 import { fetcher } from '@/utils/fetcher';
 import Link from 'next/link';
@@ -231,6 +232,9 @@ const DashboardPage: React.FC = () => {
   const { t } = useI18n();
   const { user } = useAuth();
   const schoolId = user?.schoolId ?? null;
+  // Leave out what the school's subscription does not include; an empty card would read as "all clear".
+  const { canOpen } = useEnabledModules();
+  const hasAttendance = canOpen('/attendance'), hasIntelligence = canOpen('/intelligence');
 
   // Overview KPIs
   const { data: overviewData, isLoading } = useSWR(
@@ -249,13 +253,13 @@ const DashboardPage: React.FC = () => {
             <span className="text-xl font-bold text-slate-900 dark:text-white">{t('nav.dashboard')}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Link
+            {hasIntelligence && <Link
               href="/intelligence"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-sm font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
             >
               <Brain className="w-3.5 h-3.5" />
               {t('modules.intelligence')}
-            </Link>
+            </Link>}
             <Link
               href="/students/list"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
@@ -271,33 +275,33 @@ const DashboardPage: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 py-5 space-y-5">
 
         {/* Shown only while school is on holiday */}
-        <HolidayBanner />
-        <AttendanceChangeAlert />
+        {hasAttendance && <HolidayBanner />}
+        {hasAttendance && <AttendanceChangeAlert />}
 
         {/* KPIs — always visible */}
         <DashboardKPIs data={overview?.kpis} attendance={(overview as any)?.attendance} />
 
         {/* Present / absent / late for a chosen day: every class, and staff by department */}
-        <ClassAttendanceCounts />
+        {hasAttendance && <ClassAttendanceCounts />}
 
         {/* Device clock health — trust indicator for today's attendance numbers */}
-        <ClockHealthBadges />
+        {hasAttendance && <ClockHealthBadges />}
 
         {/* Attendance is infrastructure, not a logbook: the full intelligence
             layer (health, behaviour watch-list, gaps, clock, identity, devices)
             summarised with links, right on the main dashboard. */}
-        <IntelligenceStrip />
+        {hasAttendance && <IntelligenceStrip />}
 
         {/* Attendance intelligence — pie distribution + most absent/late/best */}
-        <AttendanceInsights />
+        {hasAttendance && <AttendanceInsights />}
 
         {/* Two-column grid: signals left, widgets right */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
           {/* Intelligence signals — spans 1 col on md, 2 on lg */}
           <div className="md:col-span-1 lg:col-span-2 space-y-4">
-            <IntelligenceSummary schoolId={schoolId} />
-            <AttendanceInsightCard schoolId={schoolId} />
+            {hasIntelligence && <IntelligenceSummary schoolId={schoolId} />}
+            {hasIntelligence && <AttendanceInsightCard schoolId={schoolId} />}
           </div>
 
           {/* Right column: device status. (AttendanceToday widget removed —
@@ -318,7 +322,7 @@ const DashboardPage: React.FC = () => {
             { href: '/intelligence?tab=subjects', icon: <BookOpen className="w-4 h-4" />, label: `${t('academic.subjects')} — ${t('common.summary')}`, color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20' },
             { href: '/intelligence?tab=trends', icon: <TrendingUp className="w-4 h-4" />, label: `${t('academicTime.term')} — ${t('common.details')}`, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' },
             { href: '/intelligence?tab=attendance', icon: <Activity className="w-4 h-4" />, label: `${t('academic.attendance')} — ${t('common.warning')}`, color: 'text-violet-600 bg-violet-50 dark:bg-violet-900/20' },
-          ].map(({ href, icon, label, color }) => (
+          ].filter((l) => canOpen(l.href)).map(({ href, icon, label, color }) => (
             <Link
               key={href}
               href={href}

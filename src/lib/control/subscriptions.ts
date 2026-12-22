@@ -40,6 +40,10 @@ export function invoiceAmounts(installationFee: number, subscriptionPrice: numbe
 
 export interface SubscriptionPlan extends PlanBilling {
   code: string; name: string; tier: number; limits: PlanLimits; features: string[]; is_active: boolean;
+  /** true: schools on this plan can open only the features listed on it. */
+  enforce_features: boolean;
+  /** Exact pages and APIs blocked on this plan, each with everything below it. */
+  blocked_routes: string[];
 }
 
 export const LIMIT_KEYS = ['learners', 'staff', 'devices', 'sms_monthly', 'storage_mb'] as const;
@@ -68,7 +72,7 @@ export function installmentAmount(price: number, installments: number): number {
 const b = (installation: number, price: number, cycle: BillingCycle, installments: number, deliverables: string[]): PlanBilling =>
   ({ installation_fee: installation, price, currency: 'UGX', billing_cycle: cycle, installments, deliverables });
 
-const PRESETS: SubscriptionPlan[] = [
+const PRESETS: Array<Omit<SubscriptionPlan, 'enforce_features' | 'blocked_routes'>> = [
   { code: 'starter', name: 'Starter', tier: 1, is_active: true,
     limits: { learners: 300, staff: 30, devices: 1, sms_monthly: 500, storage_mb: 2000 },
     features: ['attendance'],
@@ -142,6 +146,9 @@ export function ensureSubscriptionPlansSchema(): Promise<void> {
       `ADD COLUMN billing_cycle VARCHAR(16) NOT NULL DEFAULT 'annual'`,
       `ADD COLUMN installments INT NOT NULL DEFAULT 1`,
       `ADD COLUMN deliverables JSON`,
+      // What a school on this plan may open (migration 062). Off by default: turning it on is a deliberate act.
+      `ADD COLUMN enforce_features TINYINT NOT NULL DEFAULT 0`,
+      `ADD COLUMN blocked_routes JSON`,
     ]) {
       await query(`ALTER TABLE subscription_plans ${ddl}`, []).catch(() => {});
     }
@@ -186,6 +193,7 @@ const rowToPlan = (r: any): SubscriptionPlan => ({
   price: Number(r.price || 0), installation_fee: Number(r.installation_fee || 0), currency: r.currency || 'UGX',
   billing_cycle: (BILLING_CYCLES as readonly string[]).includes(r.billing_cycle) ? r.billing_cycle : 'annual',
   installments: Math.max(1, Number(r.installments || 1)), deliverables: parse(r.deliverables, []),
+  enforce_features: Number(r.enforce_features) === 1, blocked_routes: parse(r.blocked_routes, []),
 });
 
 export async function listPlans(): Promise<SubscriptionPlan[]> {
@@ -223,6 +231,16 @@ export async function upsertPlan(input: {
   );
   await untombstonePlanCode(code); // operator explicitly (re)created it — lift any tombstone
   return (await getPlanByCode(code))!;
+}
+
+/** Save what schools on a plan may open. Returns null when the plan does not exist. */
+export async function setPlanAccess(code: string, input: { features: string[]; enforce: boolean; blockedRoutes: string[] }): Promise<SubscriptionPlan | null> {
+  if (!(await getPlanByCode(code))) return null;
+  await query(
+    `UPDATE subscription_plans SET features = ?, enforce_features = ?, blocked_routes = ? WHERE code = ?`,
+    [JSON.stringify(input.features), input.enforce ? 1 : 0, JSON.stringify(input.blockedRoutes), code],
+  );
+  return getPlanByCode(code);
 }
 
 /** How many (non-deleted) schools are currently on a plan code. */

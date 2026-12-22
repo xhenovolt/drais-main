@@ -37,6 +37,7 @@
  * working screen away from a school.
  */
 import type { ModuleCode } from '@/lib/school-modules-codes';
+import { routeMatches } from './route-match';
 
 export interface ModuleRoute {
   /** Matched against the pathname as an exact segment prefix. */
@@ -45,6 +46,41 @@ export interface ModuleRoute {
 }
 
 export const MODULE_ROUTES: readonly ModuleRoute[] = [
+  // ── Exceptions first: a page or API that lives inside another feature's folder.
+  { prefix: '/academics/tahfiz',        module: 'tahfiz' },
+  { prefix: '/api/reports/tahfiz-list', module: 'tahfiz' },
+  { prefix: '/academics/exams',         module: 'examinations' },
+  { prefix: '/dashboard/analytics',     module: 'analytics' },
+  { prefix: '/students/[id]/fees',      module: 'finance' },
+  { prefix: '/api/students/fee_items',  module: 'finance' },
+  { prefix: '/api/students/attendence', module: 'attendance' },
+  { prefix: '/staff/attendence',        module: 'attendance' },
+  { prefix: '/api/staff/attendance',    module: 'attendance' },
+  { prefix: '/students/promote',        module: 'academics' },
+
+  // ── Pages. Without these a disabled feature still opened, just with failing requests.
+  { prefix: '/finance',            module: 'finance' },
+  { prefix: '/payroll',            module: 'payroll' },
+  { prefix: '/academics',          module: 'academics' },
+  { prefix: '/results',            module: 'academics' },
+  { prefix: '/promotions',         module: 'academics' },
+  { prefix: '/drce',               module: 'academics' },
+  { prefix: '/reports/kitchen',    module: 'academics' },
+  { prefix: '/reports/northgate',  module: 'academics' },
+  { prefix: '/admin/cafe',         module: 'academics' },
+  { prefix: '/terms',              module: 'academics' },
+  { prefix: '/deadlines',          module: 'examinations' },
+  { prefix: '/examinations',       module: 'examinations' },
+  { prefix: '/attendance',         module: 'attendance' },
+  { prefix: '/fingerprint-auth',   module: 'fingerprint_auth' },
+  { prefix: '/tahfiz',             module: 'tahfiz' },
+  { prefix: '/inventory',          module: 'inventory' },
+  { prefix: '/issuance',           module: 'inventory' },
+  { prefix: '/work-plans',         module: 'work_plans' },
+  { prefix: '/workplans',          module: 'work_plans' },
+  { prefix: '/intelligence',       module: 'intelligence' },
+  { prefix: '/analytics',          module: 'analytics' },
+
   // ── Finance. The largest ungated surface before Phase 3.
   { prefix: '/api/finance',        module: 'finance' },
   // NOTE: /api/payroll does not exist. The payroll SCREENS talk to a PHP
@@ -54,6 +90,9 @@ export const MODULE_ROUTES: readonly ModuleRoute[] = [
   // declaration of intent: the day payroll gets real API routes they inherit
   // the gate instead of shipping ungated. See the Phase 1 report.
   { prefix: '/api/payroll',        module: 'payroll' },
+  { prefix: '/api/payroll_definitions', module: 'payroll' },
+  { prefix: '/api/salary_payments',     module: 'payroll' },
+  { prefix: '/api/staff_salaries',      module: 'payroll' },
 
   // ── Academics. The module with a real, live disable that was not honoured.
   { prefix: '/api/academics',      module: 'academics' },
@@ -67,6 +106,23 @@ export const MODULE_ROUTES: readonly ModuleRoute[] = [
   { prefix: '/api/snapshots',      module: 'academics' },
   { prefix: '/api/promotions',     module: 'academics' },
   { prefix: '/api/result_types',   module: 'academics' },
+  { prefix: '/api/reports/classresults', module: 'academics' },
+  { prefix: '/api/reports/northgate',    module: 'academics' },
+  { prefix: '/api/marks-migration', module: 'academics' },
+  { prefix: '/api/cafe',           module: 'academics' },
+  // These already refused inside their own handlers; listed so the map says so too.
+  { prefix: '/api/academic_years', module: 'academics' },
+  { prefix: '/api/terms',          module: 'academics' },
+  { prefix: '/api/timetable-entries',  module: 'academics' },
+  { prefix: '/api/timetable-generate', module: 'academics' },
+  { prefix: '/api/timetable-metadata', module: 'academics' },
+  { prefix: '/api/exams',          module: 'examinations' },
+  { prefix: '/api/result-deadlines', module: 'examinations' },
+
+  // ── Attendance. Devices push without a school session, so this never touches ingestion.
+  { prefix: '/api/attendance',     module: 'attendance' },
+  { prefix: '/api/intelligence',   module: 'intelligence' },
+  { prefix: '/api/analytics',      module: 'analytics' },
 
   // ── Operations.
   { prefix: '/api/tahfiz',         module: 'tahfiz' },
@@ -118,11 +174,8 @@ export const UNGATED_BY_DESIGN: Readonly<Record<string, string>> = {
  * `/api/finance`.
  */
 export function moduleForPath(pathname: string): ModuleCode | null {
-  const path = (pathname || '').split('?')[0].replace(/\/+$/, '');
   for (const entry of MODULE_ROUTES) {
-    if (path === entry.prefix || path.startsWith(entry.prefix + '/')) {
-      return entry.module;
-    }
+    if (routeMatches(entry.prefix, pathname)) return entry.module;
   }
   return null;
 }

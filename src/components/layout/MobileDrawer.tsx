@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { BrandLockup } from '@/components/brand/Logo';
+import { useEnabledModules } from '@/hooks/useEnabledModules';
 import { getNavigationItems, MenuItem, filterMenuByRole } from '@/lib/navigationConfig';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/components/theme/ThemeProvider';
@@ -33,6 +34,7 @@ export const MobileDrawer = ({ isOpen, onClose }: MobileDrawerProps) => {
   const { user, logout }       = useAuth() || {};
   const theme                  = useTheme();
   const { school }             = useSchoolConfig();
+  const { enabled: enabledModules, canOpen } = useEnabledModules();
   const [langOpen, setLangOpen] = useState(false);
 
   const navigationItems = useMemo(() => {
@@ -47,8 +49,8 @@ export const MobileDrawer = ({ isOpen, onClose }: MobileDrawerProps) => {
         ? (user.roles as string[]).some(r => r.toLowerCase() === slug.toLowerCase())
         : (user.roles as any[]).some((r: any) => (r.slug || r.name || '').toLowerCase() === slug.toLowerCase());
     };
-    return filterMenuByRole(items, hasRole, !!user.isSuperAdmin);
-  }, [t, lang, user]);
+    return filterMenuByRole(items, hasRole, !!user.isSuperAdmin, enabledModules, canOpen);
+  }, [t, lang, user, enabledModules, canOpen]);
 
   const defaultExpanded = useMemo(() => {
     const s = new Set<string>();

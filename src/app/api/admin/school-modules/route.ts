@@ -1,41 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
-import {
-  getSchoolModuleStatus,
-  setSchoolModule,
-  isModuleCode,
-  MODULE_CATALOG,
-} from '@/lib/school-modules';
+import { getSchoolAccess } from '@/lib/modules/school-access';
+import { getSchoolModuleStatus, MODULE_CATALOG } from '@/lib/school-modules';
 
 /**
- * Phase A — School-modules admin API.
+ * GET /api/admin/school-modules → what the caller's own school may open.
  *
- * GET  /api/admin/school-modules       → current school's module status
- * POST /api/admin/school-modules       → toggle a module (super-admin only)
- *                                         body: { module_code, is_enabled, expires_at? }
- *
- * Scope: always the caller's own school. Super-admin cross-school changes
- * happen through the school-selection flow that switches `session.schoolId`.
+ * Read-only on purpose. Until 2026-12 a school's own super admin could POST here and switch a feature back on
+ * after Xhenvolt had switched it off. Features follow the subscription, so they are set in the Control Center only
+ * (Schools → Features, Plans → Routes).
  */
-
 export async function GET(req: NextRequest) {
   const session = await getSessionSchoolId(req);
   if (!session) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
-  const modules = await getSchoolModuleStatus(session.schoolId);
+  const [modules, access] = await Promise.all([getSchoolModuleStatus(session.schoolId), getSchoolAccess(session.schoolId)]);
   return NextResponse.json({
     success: true,
     schoolId: session.schoolId,
     catalog: MODULE_CATALOG,
-    modules,
+    modules: modules.map((m) => ({ ...m, isEnabled: !access.off.some((o) => o.code === m.code) })),
+    access,
   });
-}
-
-interface ToggleBody {
-  module_code: string;
-  is_enabled:  boolean;
-  expires_at?: string | null;
 }
 
 export async function POST(req: NextRequest) {
@@ -43,45 +30,5 @@ export async function POST(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
-  if (!session.isSuperAdmin) {
-    return NextResponse.json(
-      { error: 'Forbidden — super-admin only' },
-      { status: 403 },
-    );
-  }
-
-  let body: ToggleBody;
-  try {
-    body = await req.json() as ToggleBody;
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
-
-  if (!isModuleCode(body.module_code)) {
-    return NextResponse.json(
-      { error: `Invalid module_code. Expected one of ${MODULE_CATALOG.map(m => m.code).join('|')}` },
-      { status: 400 },
-    );
-  }
-  if (typeof body.is_enabled !== 'boolean') {
-    return NextResponse.json({ error: 'is_enabled must be boolean' }, { status: 400 });
-  }
-
-  let expiresAt: Date | null = null;
-  if (body.expires_at !== undefined && body.expires_at !== null) {
-    const d = new Date(body.expires_at);
-    if (Number.isNaN(d.getTime())) {
-      return NextResponse.json({ error: 'Invalid expires_at' }, { status: 400 });
-    }
-    expiresAt = d;
-  }
-
-  await setSchoolModule({
-    schoolId:   session.schoolId,
-    moduleCode: body.module_code,
-    isEnabled:  body.is_enabled,
-    expiresAt,
-  });
-
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ error: "Features follow your school's subscription. Contact DRAIS support to change them." }, { status: 403 });
 }

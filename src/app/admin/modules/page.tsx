@@ -1,10 +1,8 @@
 'use client';
-import React, { useState } from 'react';
+import React from 'react';
 import useSWR from 'swr';
 import { Boxes, Loader2, BookOpen, Coins, Wrench, BarChart3, Star, Lock, AlertCircle } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import { useI18n } from '@/components/i18n/I18nProvider';
-import { uiIsArabic, isEnglishText } from '@/lib/toast';
 
 const fetcher = (u: string) => fetch(u).then(r => r.json());
 
@@ -41,8 +39,7 @@ const CATEGORY_META: Record<Category, { label: string; icon: React.ElementType; 
 export default function ModulesAdminPage() {
   const { t, formatDate } = useI18n();
   const modLabel = (d: ModuleDescriptor) => t(`staffPages.modules.m.${d.code}.label`, d.label);
-  const { data, mutate, isLoading } = useSWR<ApiResponse>('/api/admin/school-modules', fetcher);
-  const [pending, setPending] = useState<string | null>(null);
+  const { data, isLoading } = useSWR<ApiResponse>('/api/admin/school-modules', fetcher);
 
   const catalog = Array.isArray(data?.catalog) ? data!.catalog : [];
   const modules = Array.isArray(data?.modules) ? data!.modules : [];
@@ -55,37 +52,20 @@ export default function ModulesAdminPage() {
     return acc;
   }, {} as Record<Category, ModuleDescriptor[]>);
 
-  async function toggle(code: string, enable: boolean) {
-    setPending(code);
-    try {
-      const res = await fetch('/api/admin/school-modules', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ module_code: code, is_enabled: enable }),
-      });
-      const j = await res.json();
-      if (!res.ok || !j.success) throw new Error(j.error || 'Toggle failed');
-      const name = catalog.find(d => d.code === code); const label = name ? modLabel(name) : code;
-      toast.success(enable ? t('staffPages.modules.enabled', { module: label }) : t('staffPages.modules.disabled', { module: label }));
-      mutate();
-    } catch (e: any) { toast.error(e?.message && !(uiIsArabic() && isEnglishText(e.message)) ? e.message : t('staffPages.modules.toggleFailed', "Toggle failed")); }
-    finally { setPending(null); }
-  }
-
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <Boxes className="w-6 h-6 text-indigo-500" />
         <div>
           <h1 className="text-xl font-bold text-slate-800 dark:text-white">{t('nav.admin.schoolModules')}</h1>
-          <p className="text-xs text-slate-400">{t('staffPages.modules.subtitle', "Toggle features for this school. Super-admin only.")}</p>
+          <p className="text-xs text-slate-400">{t('staffPages.modules.subtitle')}</p>
         </div>
       </div>
 
       <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 flex items-start gap-2">
         <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
         <p className="text-xs text-amber-700 dark:text-amber-300">
-          {t('staffPages.modules.warning', "Disabling a module hides its sidebar entries and blocks its API routes with HTTP 403. Existing data is preserved — re-enabling restores access.")}
+          {t('staffPages.modules.warning')}
         </p>
       </div>
 
@@ -105,7 +85,6 @@ export default function ModulesAdminPage() {
                 {mods.map(d => {
                   const row = byCode.get(d.code);
                   const enabled = row?.isEnabled ?? false;
-                  const isPending = pending === d.code;
                   return (
                     <div key={d.code}
                       className={`p-4 rounded-2xl border transition ${
@@ -119,19 +98,9 @@ export default function ModulesAdminPage() {
                           <p className="text-xs text-slate-500 mt-1 line-clamp-2">{t(`staffPages.modules.m.${d.code}.desc`, d.description)}</p>
                           <p dir="ltr" className="text-[10px] font-mono text-slate-400 mt-2 text-start rtl:text-end">{d.code}</p>
                         </div>
-                        <label className="flex items-center cursor-pointer flex-shrink-0">
-                          <input type="checkbox" checked={enabled}
-                            onChange={() => toggle(d.code, !enabled)}
-                            disabled={isPending}
-                            className="sr-only peer" />
-                          <div className={`relative w-11 h-6 rounded-full transition ${
-                            enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
-                          } ${isPending ? 'opacity-50' : ''}`}>
-                            <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition shadow ${
-                              enabled ? 'start-[22px]' : 'start-0.5'
-                            }`} />
-                          </div>
-                        </label>
+                        <span className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>
+                          {enabled ? t('staffPages.modules.on') : t('staffPages.modules.off')}
+                        </span>
                       </div>
                       {row?.expiresAt && (
                         <p className="text-[10px] text-slate-400 mt-2">

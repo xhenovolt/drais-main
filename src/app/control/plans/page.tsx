@@ -7,6 +7,7 @@
  */
 import React, { useState } from 'react';
 import useSWR from 'swr';
+import Link from 'next/link';
 import { CreditCard, Loader2, Save, Plus, Copy, Trash2, X, Power } from 'lucide-react';
 import { ExportButtons } from '@/app/control/_components/ExportButtons';
 
@@ -89,8 +90,9 @@ export default function ControlPlans() {
               </div>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] text-slate-500 mr-1">{p.schools} school{p.schools === 1 ? '' : 's'}</span>
+                <Link href={`/control/plans/${encodeURIComponent(p.code)}/routes`} className="text-[11px] px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-medium">Routes</Link>
                 <button onClick={() => setDraft({ ...p, limits: { ...p.limits }, features: [...(p.features || [])] })} className="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Edit</button>
-                <button onClick={() => setDraft({ ...p, code: `${p.code}_copy`, name: `${p.name} (copy)`, limits: { ...p.limits }, features: [...(p.features || [])], _isNew: true })} title="Duplicate" className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400"><Copy className="w-3.5 h-3.5" /></button>
+                <button onClick={() => setDraft({ ...p, code: `${p.code}_copy`, name: `${p.name} (copy)`, limits: { ...p.limits }, features: [...(p.features || [])], _isNew: true, _copyOf: p.code })} title="Duplicate" className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400"><Copy className="w-3.5 h-3.5" /></button>
                 <button onClick={() => del(p.code, p.schools)} disabled={busy} title="Delete" className="p-1.5 rounded bg-slate-800 hover:bg-rose-600/40 text-rose-400 disabled:opacity-50"><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
             </div>
@@ -133,6 +135,10 @@ export default function ControlPlans() {
                 {p.deliverables.map((d: string, i: number) => <li key={i} className="text-[11px] text-slate-400 flex gap-1.5"><span className="text-emerald-400">✓</span> {d}</li>)}
               </ul>
             )}
+            <p className={`mt-3 text-[11px] ${p.enforce_features ? 'text-emerald-300' : 'text-amber-300'}`}>
+              {p.enforce_features ? 'Only these features are open to schools' : 'Features are not enforced: schools can also open the others'}
+              {p.blocked_routes?.length > 0 && ` · ${p.blocked_routes.length} route${p.blocked_routes.length === 1 ? '' : 's'} blocked`}
+            </p>
             {p.features?.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
                 {p.features.map((f: string) => <span key={f} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">{f}</span>)}
@@ -230,6 +236,7 @@ export default function ControlPlans() {
 
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Features / modules included</p>
+              {draft.enforce_features && !draft._isNew && <p className="text-[11px] text-amber-300 mb-1">Enforced: unticking a feature closes it for every school on this plan.</p>}
               <div className="grid grid-cols-2 gap-1">
                 {modules.map((m: any) => {
                   const on = draft.features.includes(m.code);

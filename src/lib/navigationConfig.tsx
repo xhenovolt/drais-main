@@ -119,7 +119,7 @@ export interface MenuItem {
   /**
    * Module codes (from school_modules) required to see this item.
    * ALL listed codes must be enabled for the school.
-   * Super-admin sees everything regardless.
+   * Applies to super-admins too.
    */
   requiredModules?: string[];
 }
@@ -129,27 +129,30 @@ export interface MenuItem {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Filter menu items by role AND enabled school modules.
- * Super-admin bypasses both filters — they can see everything.
+ * Filter menu items by role AND by what the school's subscription allows.
+ * Super-admin bypasses the role filter only: a page their school may not open is refused for them too.
  */
 export function filterMenuByRole(
   items: MenuItem[],
   hasRole: (slug: string) => boolean,
   isSuperAdmin: boolean,
   enabledModules?: Set<string>,
+  canOpen: (href: string) => boolean = () => true,
 ): MenuItem[] {
   return items.reduce<MenuItem[]>((acc, item) => {
     // Role gate — super-admin bypasses
     if (item.roles && item.roles.length > 0 && !isSuperAdmin) {
       if (!item.roles.some(role => hasRole(role))) return acc;
     }
-    // Module gate — super-admin bypasses; only applies when module list is loaded
-    if (item.requiredModules && item.requiredModules.length > 0 && !isSuperAdmin && enabledModules) {
+    if (item.href && !canOpen(item.href)) return acc;
+    // Module gate — only applies when module list is loaded
+    if (item.requiredModules && item.requiredModules.length > 0 && enabledModules) {
       if (!item.requiredModules.every(m => enabledModules.has(m))) return acc;
     }
     // Recursively filter children
     if (item.children) {
-      const filteredChildren = filterMenuByRole(item.children, hasRole, isSuperAdmin, enabledModules);
+      const filteredChildren = filterMenuByRole(item.children, hasRole, isSuperAdmin, enabledModules, canOpen);
+      if (item.children.length && !filteredChildren.length && !item.href) return acc; // an empty group is no use
       acc.push({ ...item, children: filteredChildren });
     } else {
       acc.push(item);

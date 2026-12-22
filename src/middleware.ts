@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { NON_SCHOOL_AUTH_PREFIXES } from '@/lib/routes/auth-scope';
+import { OPEN_ACCESS, decideAccess, isAlwaysOpen, type SchoolAccess } from '@/lib/modules/access';
 import { shouldEnforceForcedPasswordReset } from '@/lib/auth/password-reset-policy';
 
 /**
@@ -180,15 +181,76 @@ function createApiError(message: string, code: string, status: number): NextResp
 }
 
 // ============================================
+// WHAT THE SCHOOL'S SUBSCRIPTION ALLOWS
+// ============================================
+
+/** How long one session's answer is reused. A change in the Control Center reaches every school within this time. */
+const ACCESS_TTL_MS = 20_000;
+const accessCache = new Map<string, { access: SchoolAccess; until: number }>();
+
+/**
+ * The Edge runtime cannot open a database connection, so ask our own API, which resolves the school from the
+ * real session (never from a cookie the browser can edit). If it cannot answer, the request continues: the
+ * handlers still refuse disabled features themselves, and an outage here must not lock every school out.
+ */
+async function schoolAccess(request: NextRequest, token: string): Promise<SchoolAccess> {
+  const hit = accessCache.get(token);
+  if (hit && hit.until > Date.now()) return hit.access;
+  try {
+    const res = await fetch(new URL('/api/auth/access', request.nextUrl.origin), {
+      headers: { cookie: request.headers.get('cookie') ?? '' }, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(5000),
+    });
+    if (res.status === 401) return OPEN_ACCESS; // no valid session: the handler answers 401 itself
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    const access = (await res.json()) as SchoolAccess;
+    if (!Array.isArray(access?.off) || !Array.isArray(access?.routes)) throw new Error('unexpected answer');
+    if (accessCache.size > 5000) accessCache.clear();
+    accessCache.set(token, { access, until: Date.now() + ACCESS_TTL_MS });
+    return access;
+  } catch (e) {
+    console.error('[middleware] subscription check failed:', e instanceof Error ? e.message : e);
+    return hit?.access ?? OPEN_ACCESS; // the last known answer is better than none
+  }
+}
+
+/** A refusal when the school may not open this path, else null. */
+async function refuseIfBlocked(request: NextRequest, token: string): Promise<NextResponse | null> {
+  const { pathname } = request.nextUrl;
+  if (isAlwaysOpen(pathname) || pathname.startsWith('/_next/')) return null;
+  const d = decideAccess(pathname, await schoolAccess(request, token));
+  if (d.allowed !== false) return null;
+  if (pathname.startsWith('/api/')) {
+    return NextResponse.json(
+      { error: "This is not part of your school's subscription", code: d.module ? 'MODULE_DISABLED' : 'ROUTE_BLOCKED', module: d.module },
+      { status: 403 },
+    );
+  }
+  const url = request.nextUrl.clone();
+  url.pathname = '/feature-blocked';
+  url.search = d.module ? `?feature=${d.module}` : '';
+  return NextResponse.redirect(url);
+}
+
+// ============================================
 // MIDDLEWARE
 // ============================================
 
 /**
  * Main middleware function
  */
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isApiRoute = pathname.startsWith('/api/');
+
+  // ========================================
+  // 0. SUBSCRIPTION
+  // Before the public check: that one lets any path containing a "." through, which must not open a blocked route.
+  // ========================================
+  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  if (token) {
+    const refused = await refuseIfBlocked(request, token);
+    if (refused) return refused;
+  }
 
   // ========================================
   // 1. ALLOW PUBLIC ROUTES
@@ -200,7 +262,7 @@ export function middleware(request: NextRequest) {
   // ========================================
   // 2. CHECK SESSION
   // ========================================
-  const sessionToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const sessionToken = token;
 
   if (!sessionToken) {
     // No session - redirect to login or return 401 for API

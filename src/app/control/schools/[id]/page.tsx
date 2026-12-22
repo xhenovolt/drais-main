@@ -36,6 +36,7 @@ export default function ControlSchoolDetail({ params }: { params: Promise<{ id: 
   // Opt-out policy: a module with no row at all is ENABLED. Mirrors
   // getEnabledModules on the server — the UI must not invent a stricter rule.
   const isOn = (code: string) => moduleState.get(code)?.isEnabled ?? true;
+  const planOff = new Set<string>((data.entitlements?.access?.off || []).filter((o: any) => o.by === 'plan').map((o: any) => o.code));
   const att = data.attendance_today || [];
   const sum = (role: string, status: string) => att.filter((a: any) => a.role_type === role && a.status === status).reduce((x: number, a: any) => x + Number(a.n), 0);
 
@@ -166,6 +167,7 @@ export default function ControlSchoolDetail({ params }: { params: Promise<{ id: 
                 <span className="min-w-0">
                   <span className="block text-xs text-slate-200">{m.label}</span>
                   <span className="block text-[10px] text-slate-500 leading-snug">{m.description}</span>
+                  {on && planOff.has(m.code) && <span className="block text-[10px] font-semibold text-rose-300">Closed: not in this school&apos;s plan</span>}
                   {on && since && (
                     <span className="block text-[10px] text-slate-600 mt-0.5">
                       enabled {new Date(since).toLocaleDateString()}
@@ -180,9 +182,14 @@ export default function ControlSchoolDetail({ params }: { params: Promise<{ id: 
           })}
         </div>
         <p className="text-[10px] text-slate-500 mt-2">
-          Enforced server-side: a disabled module returns 403 <code>MODULE_DISABLED</code> from its APIs, not just a
-          hidden menu. Disabling never deletes data. Every change is audited with the operator and origin IP.
+          A feature switched off here closes its pages and its APIs for everyone at the school, including the
+          school&apos;s own super admin, within about 20 seconds. Disabling never deletes data. Every change is audited with the operator and origin IP.
         </p>
+        {data.entitlements?.access?.routes?.length > 0 && (
+          <div className="mt-2 text-[11px] text-slate-300">Routes blocked by the plan:
+            <ul>{data.entitlements.access.routes.map((r: string) => <li key={r}><code className="text-rose-300">{r}</code></li>)}</ul></div>
+        )}
+        {data.plan && <p className="text-[11px] mt-2"><a href={`/control/plans/${encodeURIComponent(data.plan.code)}/routes`} className="text-indigo-300 underline">See every page and API behind each feature</a></p>}
         <p className="text-[10px] text-slate-600 mt-1">
           Who changed what is in the <a href="/control/audit" className="underline hover:text-slate-400">audit log</a>.
         </p>
@@ -500,9 +507,9 @@ function PlanUsagePanel({ plan, usage, ent, act }: { plan: any; usage: any[] | n
         <div className="mt-3 px-2.5 py-2 rounded-lg bg-amber-500/10 border border-amber-500/25">
           <p className="text-[11px] text-amber-200 font-semibold">Enabled beyond the plan</p>
           <p className="text-[10px] text-amber-200/80 leading-snug mt-0.5">
-            {ent.featureGap.join(', ')} — in use but not included in {plan?.name ?? 'this plan'}.
-            <strong> Not enforced.</strong> Whether the school keeps this access is a commercial decision, so
-            nothing has been taken away; change the plan or disable the module deliberately.
+            {ent.featureGap.join(', ')}: open to this school but not included in {plan?.name ?? 'this plan'}, because
+            the plan does not enforce its features. Close them for every school on the plan under{' '}
+            {plan ? <a href={`/control/plans/${encodeURIComponent(plan.code)}/routes`} className="underline font-semibold">Routes</a> : 'Plans'}, or only here under Features below.
           </p>
         </div>
       )}

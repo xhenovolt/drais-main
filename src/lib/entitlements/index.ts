@@ -15,19 +15,13 @@
  * they are finally readable in one call — which is what the Control Center
  * needs to answer "what does this school have, and what are they near?".
  *
- * ── THE ONE THING THIS DOES NOT DO, ON PURPOSE ───────────────────────────
- * It does not enforce `subscription_plans.features` as a ceiling.
- *
- * Measured before writing this: doing so would immediately remove payroll,
- * inventory, intelligence, analytics and work_plans from three real schools —
- * ALBAYAN (785 learners), CITY PARENTS (851) and Hillside (768) — because
- * their plan's feature list is narrower than what they have been using.
- *
- * Whether those schools should keep that access is a COMMERCIAL decision, not
- * a technical one, and silently enforcing it during a hardening pass would be
- * making that decision on someone's behalf. So the gap is computed and
- * reported as `featureGap`, and the Control Center shows it. Enforcement, if
- * wanted, is a deliberate follow-up.
+ * ── ENFORCING THE PLAN'S FEATURES ───────────────────────────────────────
+ * `subscription_plans.features` closes the other features only when that plan's
+ * `enforce_features` is on (Control Center → Plans → Routes). It is off until
+ * someone turns it on, because the stock feature lists leave out things every
+ * school uses (Academics among them), so switching it on for all plans at once
+ * would close working screens at real schools. Until then the difference is
+ * reported here as `featureGap`.
  *
  * Two feature codes have no module at all — `parent_portal` and `hr` appear in
  * plan feature lists but are not in MODULE_CODES. They are reported as
@@ -37,6 +31,8 @@
 import { query } from '@/lib/db';
 import { MODULE_CATALOG, getSchoolModuleStatus, type ModuleCode, type SchoolModuleRow } from '@/lib/school-modules';
 import { MODULE_CODES } from '@/lib/school-modules-codes';
+import { getSchoolAccess } from '@/lib/modules/school-access';
+import type { SchoolAccess } from '@/lib/modules/access';
 import { getUsageSummary, severityFor, type LimitState, type LimitSeverity } from './limits';
 
 export interface SubscriptionSnapshot {
@@ -66,7 +62,9 @@ export interface SchoolEntitlements {
   subscription: SubscriptionSnapshot;
   limits:       Array<LimitState & { severity: LimitSeverity }>;
   modules:      ModuleSnapshot[];
-  /** Enabled today but NOT included in the plan — surfaced, never enforced. */
+  /** What is really closed for this school right now, as the middleware enforces it. */
+  access:       SchoolAccess;
+  /** Open today but NOT included in the plan, because the plan does not enforce its feature list. */
   featureGap:   ModuleCode[];
   /** Plan feature codes with no corresponding module in the system. */
   unmappedPlanFeatures: string[];
@@ -78,7 +76,7 @@ const iso = (v: unknown) =>
   v == null ? null : (typeof v === 'string' ? v : new Date(v as any).toISOString());
 
 export async function getSchoolEntitlements(schoolId: number): Promise<SchoolEntitlements> {
-  const [schoolRows, moduleRows, limitStates] = await Promise.all([
+  const [schoolRows, moduleRows, limitStates, access] = await Promise.all([
     query(
       `SELECT s.subscription_plan, s.subscription_status, s.subscription_type,
               s.subscription_start_date, s.subscription_end_date,
@@ -93,6 +91,7 @@ export async function getSchoolEntitlements(schoolId: number): Promise<SchoolEnt
     ).catch(() => []) as Promise<any[]>,
     getSchoolModuleStatus(schoolId).catch(() => [] as SchoolModuleRow[]),
     getUsageSummary(schoolId).catch(() => [] as LimitState[]),
+    getSchoolAccess(schoolId),
   ]);
 
   const row = schoolRows[0] ?? {};
@@ -135,7 +134,7 @@ export async function getSchoolEntitlements(schoolId: number): Promise<SchoolEnt
   });
 
   const featureGap = modules
-    .filter((m) => m.enabled && m.inPlan === false)
+    .filter((m) => m.inPlan === false && !access.off.some((o) => o.code === m.code))
     .map((m) => m.code);
 
   const unmappedPlanFeatures = (planFeatures ?? []).filter(
@@ -152,5 +151,5 @@ export async function getSchoolEntitlements(schoolId: number): Promise<SchoolEnt
     }))
     .sort((a, b) => b.percent - a.percent);
 
-  return { schoolId, subscription, limits, modules, featureGap, unmappedPlanFeatures, alerts };
+  return { schoolId, subscription, limits, modules, access, featureGap, unmappedPlanFeatures, alerts };
 }

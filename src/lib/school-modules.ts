@@ -10,6 +10,7 @@
  */
 import { query } from '@/lib/db';
 import { getDbMode } from '@/lib/db/db-mode';
+import { getSchoolAccess } from '@/lib/modules/school-access';
 
 // Pure code constants live in a client-safe module (no db import). Import for
 // internal use AND re-export so existing `@/lib/school-modules` imports work.
@@ -64,21 +65,10 @@ export const MODULE_CATALOG: readonly ModuleDescriptor[] = [
  * route gating).
  */
 export async function getEnabledModules(schoolId: number): Promise<Set<ModuleCode>> {
-  // OPT-OUT policy: every module is enabled for a school UNLESS Control has
-  // written an explicit disable (is_enabled = 0). So a school that has never
-  // been configured keeps everything — restricting is a deliberate action.
-  if (getDbMode() === 'local-sqlite') {
-    const db = await offlineSqliteDb();
-    const rows = db.prepare(`SELECT module_code FROM school_modules WHERE school_id = ? AND is_enabled = 0`).all(schoolId) as Array<{ module_code: ModuleCode }>;
-    const disabled = new Set(rows.map(r => r.module_code));
-    return new Set(MODULE_CODES.filter(c => !disabled.has(c)));
-  }
-  const rows = (await query(
-    `SELECT module_code FROM school_modules WHERE school_id = ? AND is_enabled = 0`,
-    [schoolId],
-  )) as Array<{ module_code: ModuleCode }>;
-  const disabled = new Set(rows.map(r => r.module_code));
-  return new Set(MODULE_CODES.filter(c => !disabled.has(c)));
+  // OPT-OUT policy: every module is enabled for a school UNLESS Control has written an explicit
+  // disable (is_enabled = 0) or the school's plan enforces a feature list that leaves it out.
+  const { off } = await getSchoolAccess(schoolId);
+  return new Set(MODULE_CODES.filter(c => !off.some(o => o.code === c)));
 }
 
 /**
@@ -90,18 +80,7 @@ export async function isModuleEnabled(
   schoolId: number,
   code:     ModuleCode,
 ): Promise<boolean> {
-  // OPT-OUT: enabled unless an explicit disable row exists for this module.
-  if (getDbMode() === 'local-sqlite') {
-    const db = await offlineSqliteDb();
-    const row = db.prepare(`SELECT 1 FROM school_modules WHERE school_id = ? AND module_code = ? AND is_enabled = 0 LIMIT 1`).get(schoolId, code);
-    return !row;
-  }
-  const rows = (await query(
-    `SELECT 1 FROM school_modules
-      WHERE school_id = ? AND module_code = ? AND is_enabled = 0 LIMIT 1`,
-    [schoolId, code],
-  )) as Array<{ '1': number }>;
-  return rows.length === 0;
+  return (await getEnabledModules(schoolId)).has(code);
 }
 
 /**
@@ -141,7 +120,7 @@ export async function getSchoolModuleStatus(schoolId: number): Promise<SchoolMod
   for (const r of rows) {
     byCode.set(r.module_code, {
       code:      r.module_code,
-      isEnabled: r.is_enabled === 1,
+      isEnabled: Number(r.is_enabled) === 1,
       enabledAt: toIso(r.enabled_at),
       expiresAt: toIso(r.expires_at),
     });

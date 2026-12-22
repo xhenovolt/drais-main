@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-22T14:37:23.979Z",
-  "last_commit": "b186c806c9d665b433345ce9a4227473de9ada04",
+  "generated_at": "2026-12-22T15:24:18.187Z",
+  "last_commit": "7c00e4e992b05d2556834cab86e364af40f3b596",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11009,7 +11009,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.50.184",
+      "date": "2026-12-22",
+      "release_type": "patch",
+      "title": "Forgot password by SMS code; plans and school features enforced on every page and API, with a route-by-route view in Control Center",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Forgot password by SMS code; plans and school features enforced on every page and API, with a route-by-route view in Control Center"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.183"
+  "app_version": "2.50.184"
 }

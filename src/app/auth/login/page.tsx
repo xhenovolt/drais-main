@@ -197,7 +197,7 @@ const LoginPage: React.FC = () => {
             {/* Forgot Password Link */}
             <div className="text-right">
               <Link
-                href="/auth/reset-request"
+                href="/forgot-password"
                 className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
               >
                 Forgot your password?
