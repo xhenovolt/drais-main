@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FORBIDDEN = [
-  [/(^|\/)(\.env(\.(?!example)[^/]*)?|env\.production|drais\.env)$/i, 'private settings file'],
+  [/(^|\/)(\.env(?![^/]*\.example$)(\.[^/]*)?|env\.production|drais\.env)$/i, 'private settings file'],
   [/(^|\/)standalone\/backup\//i, 'backup folder'],
   [/\.drs$/i, 'school data export'],
   [/(^|\/)public\/(admissions|uploads\/(students|letters))\/./i, "learners' files"],

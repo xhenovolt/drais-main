@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T18:36:57.902Z",
-  "last_commit": "2fe0a50d5f8008d55c70431a4d72795f2448da78",
+  "generated_at": "2026-12-30T18:46:38.167Z",
+  "last_commit": "1db949c7439302199b331a015917ea5f6583446a",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11230,7 +11230,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.7",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Release build: the Android check reads the screen",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Release build: the Android check reads the screen"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.6"
+  "app_version": "2.54.7"
 }

@@ -8,7 +8,7 @@ test('private files are refused by name', () => {
     'r/standalone/public/admissions/admission_1.pdf', 'r/standalone/public/uploads/students/a.jpg', 'r/k.jks', 'r/standalone/Promotion_Manifest_2026.json']) {
     assert.ok(problemIn(f, ''), f);
   }
-  for (const f of ['r/.env.example', 'r/standalone/database/migrations/tidb/071_staff_pay.sql', 'r/standalone/public/drais.png', 'r/standalone/public/uploads/logo.png', 'r/standalone/.next/server/app/api/backup/start/route.js']) {
+  for (const f of ['r/.env.example', 'r/standalone/build/.env.production.example', 'r/standalone/database/migrations/tidb/071_staff_pay.sql', 'r/standalone/public/drais.png', 'r/standalone/public/uploads/logo.png', 'r/standalone/.next/server/app/api/backup/start/route.js']) {
     assert.equal(problemIn(f, ''), null, f);
   }
 });
