@@ -35,6 +35,7 @@ import { recordSmsUsage } from '@/lib/sms/usage';
 import { sendViaSchoolRoute, providerPacingForSchool, KEY_REFUSED_PAUSE_SECONDS } from '@/lib/sms/school-routing';
 import { notifyDeliveryStatus } from '@/lib/sms/delivery-alerts';
 import { checkProviderKeys } from '@/lib/sms/key-health';
+import { watchBalances } from '@/lib/sms/balance-watch';
 
 const BATCH = 50;
 /** How long a message waits when the provider's per-minute budget is used up. */
@@ -309,7 +310,8 @@ export async function drainNotificationOutbox(): Promise<DrainResult> {
         // (dashboard + Control Center stay accurate) but never blocked by the allowance.
         await recordSmsUsage({ schoolId: row.school_id, source: 'attendance', body: row.body, ref: `ob:${row.id}` });
         result.delivered++;
-      } else if (row.attempts >= row.max_attempts) {
+      } else if (row.attempts >= row.max_attempts || routed?.response.maybeSent) {
+        // maybeSent: a retry could text the parent twice, so this one stops here.
         await markFailed(row.id, sendResult.error ?? 'Provider rejected');
         result.failed++;
         // The provider refused it for good: tell the school's delivery-alert number.
@@ -360,7 +362,8 @@ export function drainOutboxOpportunistically(): Promise<void> {
   return checkProviderKeys()
     .catch(() => undefined)
     .then(() => drainNotificationOutbox())
-    .then((r) => {
+    .then(async (r) => {
+      await watchBalances().catch((e) => console.warn('[sms] balance check failed:', e?.message));
       if (r.attempted > 0) {
         console.log(JSON.stringify({
           ts: new Date().toISOString(), type: 'NOTIFICATION_DRAIN',

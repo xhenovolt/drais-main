@@ -15,6 +15,7 @@
  */
 import { query } from '@/lib/db';
 import { decryptProviderConfig, sendWithAdapter, SMS_PROVIDER_ADAPTERS, type SmsProviderType } from '@/lib/sms/providers';
+import { smsSegments } from '@/lib/sms/usage';
 import { sendAfricasTalkingSMS, type SMSResponse } from '@/lib/africastalking';
 
 export type RouteMode = 'inherit' | 'central' | 'own' | 'same_as';
@@ -147,10 +148,12 @@ async function ownCreds(schoolId: number): Promise<{ username: string; apiKey: s
   return { username: String(r.provider_username), apiKey: String(r.provider_api_key), senderName: r.sender_name ?? null };
 }
 
-const cache = new Map<number, { exp: number; plan: RoutePlan }>();
+/** `platform`: the school follows the platform's main provider, so the platform's fallback applies to it too. */
+type SchoolPlan = RoutePlan & { platform?: boolean };
+const cache = new Map<number, { exp: number; plan: SchoolPlan }>();
 export function clearRouteCache() { cache.clear(); }
 
-export async function planForSchool(schoolId: number): Promise<RoutePlan> {
+export async function planForSchool(schoolId: number): Promise<SchoolPlan> {
   const c = cache.get(schoolId);
   if (c && c.exp > Date.now()) return c.plan;
   const routes = await loadRoutes();
@@ -159,7 +162,8 @@ export async function planForSchool(schoolId: number): Promise<RoutePlan> {
   // in that case now. A shortcut here used to jump straight to 'legacy'
   // without even checking activeCentralId, which silently defeated that
   // fallback for the (common) case of a school with no row at all.
-  const plan: RoutePlan = resolveRoutePlan(schoolId, routes, await hasCredsFn(), await getActiveCentralId());
+  const plan: SchoolPlan = resolveRoutePlan(schoolId, routes, await hasCredsFn(), await getActiveCentralId());
+  if (plan.kind === 'central') plan.platform = routes.get(plan.via[plan.via.length - 1])?.mode !== 'central';
   cache.set(schoolId, { exp: Date.now() + 30_000, plan });
   return plan;
 }
@@ -189,24 +193,67 @@ export async function sendViaSchoolRoute(
     const response = await sendAfricasTalkingSMS(msg.to, msg.body, msg.recipientName, msg.senderName ?? creds.senderName ?? undefined, { username: creds.username, apiKey: creds.apiKey });
     return { response, provider: 'africas_talking', routeLabel: plan.schoolId === schoolId ? 'own account' : `account of school ${plan.schoolId}` };
   }
-  const row = ((await query(`SELECT provider_type, encrypted_config, enabled FROM sms_provider_configs WHERE id = ? LIMIT 1`, [plan.providerId]).catch(() => [])) as any[])[0];
-  if (!row || Number(row.enabled) !== 1) {
-    return { response: { success: false, error: 'SMS route problem: the chosen provider is missing or disabled.' }, provider: 'none', routeLabel: 'misconfigured' };
-  }
-  let config: Record<string, any>;
-  try { config = decryptProviderConfig(String(row.encrypted_config)); }
-  catch { return { response: { success: false, error: 'SMS route problem: the chosen provider\'s secret could not be read.' }, provider: 'none', routeLabel: 'misconfigured' }; }
-  const type = row.provider_type as SmsProviderType;
-  // Sender ID precedence: the school's own (Communications → Settings), else the provider's
-  // (Control Center), else the adapter's account default. None of them is required.
-  const response = await sendWithAdapter(type, msg.to, msg.body, { ...config, senderId: msg.senderName || config.senderId });
-  await recordProviderSend(plan.providerId, type, msg.to, response, schoolId);
-  return { response, provider: type, routeLabel: `central ${SMS_PROVIDER_ADAPTERS[type]?.displayName ?? type}` };
+  return sendThroughProvider(plan.providerId, msg, { schoolId, useFallback: !!plan.platform });
 }
 
 /** After the provider refuses our key, wait this long before asking it again. One message is
  *  then allowed through as a probe; if it is accepted, everything that was held follows. */
 export const KEY_REFUSED_PAUSE_SECONDS = 180;
+
+const FALLBACK_KEY = 'sms_fallback_provider_id';
+/** The provider used when the main one refuses a message. Null = none chosen. */
+export async function fallbackId(): Promise<number | null> {
+  const { getSetting } = await import('@/lib/control/platform-settings');
+  return Number(await getSetting(FALLBACK_KEY).catch(() => null)) || null;
+}
+export async function saveFallbackId(id: number | null): Promise<void> {
+  const { setSetting } = await import('@/lib/control/platform-settings');
+  await setSetting(FALLBACK_KEY, id === null ? null : String(id));
+}
+
+interface ProviderRow { id: number; type: SmsProviderType; config: Record<string, any>; keyRefusedJustNow: boolean }
+async function loadProvider(id: number | null): Promise<ProviderRow | string> {
+  const row = id === null ? null : ((await query(
+    `SELECT provider_type, encrypted_config, enabled, status, TIMESTAMPDIFF(SECOND, last_failure_at, NOW()) AS since_failure FROM sms_provider_configs WHERE id = ? LIMIT 1`, [id]).catch(() => [])) as any[])[0];
+  if (!row || Number(row.enabled) !== 1) return 'SMS route problem: the chosen provider is missing or disabled.';
+  try {
+    return { id: id!, type: row.provider_type, config: decryptProviderConfig(String(row.encrypted_config)), keyRefusedJustNow: row.status === 'authentication_failed' && row.since_failure != null && Number(row.since_failure) < KEY_REFUSED_PAUSE_SECONDS };
+  } catch { return 'SMS route problem: the chosen provider\'s secret could not be read.'; }
+}
+export async function loadFallback(mainId: number): Promise<ProviderRow | null> {
+  const id = await fallbackId();
+  if (id === null || id === mainId) return null;
+  const p = await loadProvider(id);
+  return typeof p === 'string' ? null : p;
+}
+
+/**
+ * Send through one central provider and record it. With `useFallback`, a message the provider certainly did not take
+ * goes to the fallback. When it is unclear whether it was taken, it is never sent a second time.
+ */
+export async function sendThroughProvider(
+  providerId: number, msg: { to: string; body: string; senderName?: string | null }, opts: { schoolId?: number | null; useFallback: boolean; skipMain?: boolean },
+): Promise<RoutedSend> {
+  const main = await loadProvider(providerId);
+  if (typeof main === 'string') return { response: { success: false, error: main }, provider: 'none', routeLabel: 'misconfigured' };
+  // Sender ID precedence: the school's own (Communications → Settings), else the provider's
+  // (Control Center), else the adapter's account default. None of them is required.
+  const via = async (p: ProviderRow, fallbackFor?: number): Promise<RoutedSend> => {
+    const response = await sendWithAdapter(p.type, msg.to, msg.body, { ...p.config, senderId: msg.senderName || p.config.senderId, accountSenderId: p.config.senderId });
+    await recordProviderSend(p.id, p.type, msg.to, response, opts.schoolId, { body: msg.body, fallbackFor });
+    return { response, provider: p.type, routeLabel: `central ${SMS_PROVIDER_ADAPTERS[p.type]?.displayName ?? p.type}` };
+  };
+  const spare = opts.useFallback && (opts.skipMain || main.keyRefusedJustNow) ? await loadFallback(main.id) : null;
+  const first = spare ? null : await via(main);
+  if (first && (first.response.success || !first.response.refused || !opts.useFallback)) return first;
+  const other = spare ?? await loadFallback(main.id);
+  if (!other) return first!;
+  const second = await via(other, main.id);
+  if (second.response.success || second.response.maybeSent) return second;
+  // Neither took it. The main provider's answer decides what happens next (wait, retry or give up).
+  const held: RoutedSend = first ?? { ...second, provider: main.type, response: { success: false, authRejected: true, error: 'The main SMS provider is refusing the login' } };
+  return { ...held, response: { ...held.response, error: `${held.response.error} (fallback: ${second.response.error})` } };
+}
 
 export interface ProviderPacing {
   providerId: number; limit: number; used: number; remaining: number;
@@ -233,8 +280,9 @@ export async function providerPacingForSchool(schoolId: number): Promise<Provide
   if (!row) return null;
   // recordProviderSend() sets 'authentication_failed' on a 401/403 and clears it on the next success.
   const since = row.since_failure == null ? null : Number(row.since_failure);
-  const holdSeconds = row.status === 'authentication_failed' && since != null && since >= 0 && since < KEY_REFUSED_PAUSE_SECONDS
-    ? KEY_REFUSED_PAUSE_SECONDS - since : 0;
+  const refusing = row.status === 'authentication_failed' && since != null && since >= 0 && since < KEY_REFUSED_PAUSE_SECONDS;
+  // With a fallback there is no need to wait: messages go through that one meanwhile.
+  const holdSeconds = refusing && !(plan.platform && await loadFallback(plan.providerId)) ? KEY_REFUSED_PAUSE_SECONDS - since! : 0;
   let configured = NaN;
   try { configured = Number(decryptProviderConfig(String(row.encrypted_config)).rateLimitPerMinute); } catch { /* use the adapter default */ }
   const limit = Number.isFinite(configured) && configured > 0 ? Math.floor(configured) : SMS_PROVIDER_ADAPTERS[row.provider_type as SmsProviderType]?.defaultRateLimitPerMinute;
@@ -248,7 +296,7 @@ export async function providerPacingForSchool(schoolId: number): Promise<Provide
 /** Keep Control Center's provider health truthful for routed sends too (last success/failure +
  *  the operations log) — previously only the platform-default path recorded these, so a revoked
  *  key on a school-routed provider still showed "connected". Best-effort, never blocks a send. */
-export async function recordProviderSend(providerId: number, type: string, phone: string, result: SMSResponse, schoolId?: number | null): Promise<void> {
+export async function recordProviderSend(providerId: number, type: string, phone: string, result: SMSResponse, schoolId?: number | null, more: { body?: string; fallbackFor?: number; batchOf?: number; userId?: number } = {}): Promise<void> {
   const ok = result.success ? 1 : 0;
   await query(
     `UPDATE sms_provider_configs SET last_success_at = CASE WHEN ? = 1 THEN NOW() ELSE last_success_at END,
@@ -260,23 +308,25 @@ export async function recordProviderSend(providerId: number, type: string, phone
     [ok, ok, result.messageId || null, ok, httpStatusOf(result), ok, ok, httpStatusOf(result), (result.error || '').slice(0, 500), ok, providerId],
   ).catch(() => {});
   await query(
-    `INSERT INTO sms_provider_operations (provider_id, provider_type, operation, success, http_status, provider_message_id, recipient_phone, error_message, metadata_json)
-     VALUES (?, ?, 'send', ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sms_provider_operations (provider_id, provider_type, operation, success, http_status, provider_message_id, recipient_phone, error_message, metadata_json, control_user_id)
+     VALUES (?, ?, 'send', ?, ?, ?, ?, ?, ?, ?)`,
     [providerId, type, ok, httpStatusOf(result), result.messageId || null, phone, result.error ? result.error.slice(0, 500) : null,
       JSON.stringify({
         status: result.status || null, cost: result.cost || null, schoolId: schoolId ?? null,
+        parts: more.body ? smsSegments(more.body) : undefined, fallbackFor: more.fallbackFor, batchOf: more.batchOf, maybeSent: result.maybeSent || undefined,
         senderIdUsed: (result.details as any)?.sender_id_used ?? null,
         // Evidence for the provider's support when a key is refused: their id for the request, and
         // whether the second way of presenting the credentials was tried (or is what worked).
         requestId: result.requestId ?? null,
         ...(result.authRejected ? { keyRefused: true, triedAlternateAuth: !!result.triedAlternateAuth } : {}),
         ...((result.details as any)?.auth_alternate_used ? { acceptedViaAlternateAuth: true } : {}),
-      })],
+      }), more.userId ?? null],
   ).catch(() => {});
 }
 
 function httpStatusOf(result: SMSResponse): number | null {
   const m = String(result.status ?? '').match(/^HTTP (\d{3})$/);
   if (m) return Number(m[1]);
+  if (result.authRejected) return 401;
   return /revoked|invalid .*api key|unauthori[sz]ed/i.test(result.error || '') ? 401 : null;
 }

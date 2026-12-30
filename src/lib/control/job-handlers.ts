@@ -47,7 +47,9 @@ export function registerCoreHandlers(): void {
   // src/app/api/result-deadlines/route.ts, same as dunning/platform_health.
   registerJobHandler('notification_drain', async () => {
     const { drainNotificationOutbox } = await import('@/lib/notifications/drain');
-    return drainNotificationOutbox();
+    const { watchBalances } = await import('@/lib/sms/balance-watch');
+    const drained = await drainNotificationOutbox();
+    return { ...drained, balances: await watchBalances() };
   });
 
   // Mobile money payments: daily floor. The real pace comes from machine heartbeats and /api/cron/payments.

@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T18:17:48.916Z",
-  "last_commit": "4ca7e73e0f739e390b095c04101b96dd97ce02b8",
+  "generated_at": "2026-12-30T18:30:16.384Z",
+  "last_commit": "d47eb7b589484bf9d2a6e2515a4403f36beff10f",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11191,7 +11191,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.4",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Control Center: EgoSMS can send DRAIS messages (live or sandbox) with delivery reports; an optional fallback provider sends a message when the main one refuses it; super admins are warned when the SMS balance is low; SMS Providers shows the latest messages with cost and result; saved provider secrets are no longer partly shown",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center: EgoSMS can send DRAIS messages (live or sandbox) with delivery reports; an optional fallback provider sends a message when the main one refuses it; super admins are warned when the SMS balance is low; SMS Providers shows the latest messages with cost and result; saved provider secrets are no longer partly shown"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.3"
+  "app_version": "2.54.4"
 }

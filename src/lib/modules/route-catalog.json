@@ -332,6 +332,7 @@
   {"path":"/api/class_results/submit","methods":["POST"]},
   {"path":"/api/classes","methods":["GET","POST","PUT","DELETE"]},
   {"path":"/api/cloudinary/status","methods":["GET"]},
+  {"path":"/api/comm/webhooks/egosms/[token]","methods":["POST"]},
   {"path":"/api/comm/webhooks/sms-delivery","methods":["POST"]},
   {"path":"/api/comm/webhooks/ugatext","methods":["GET","POST"]},
   {"path":"/api/comm/webhooks/whatsapp","methods":["POST"]},

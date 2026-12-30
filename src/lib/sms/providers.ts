@@ -1,7 +1,9 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { sendAfricasTalkingSMS, normalizePhoneNumber, type SMSResponse } from '@/lib/africastalking';
+import { egoSms } from './egosms';
+import { neverArrived } from './refusal';
 
-export type SmsProviderType = 'africas_talking' | 'yoola' | 'ugatext';
+export type SmsProviderType = 'africas_talking' | 'yoola' | 'ugatext' | 'egosms';
 
 // UgaText's dedicated api.ugatext.com host does not resolve in some deployment
 // networks (NXDOMAIN, confirmed 2026-10-11). The web gateway serves the same /v1
@@ -38,6 +40,11 @@ export interface SmsProviderAdapter {
   /** Provider's request cap per minute per account, minus headroom. Overridable per provider
    *  in Control Center (config.rateLimitPerMinute). Undefined = no known cap. */
   defaultRateLimitPerMinute?: number;
+  /** Warn when the balance falls below this, unless the provider has its own limit saved. Undefined = no warning. */
+  defaultLowBalance?: number;
+  /** For providers that take many numbers in one request: one answer for all of them. */
+  maxPerRequest?: number;
+  sendMany?(phones: string[], message: string, config: SmsProviderConfig): Promise<SMSResponse>;
   send(phone: string, message: string, config: SmsProviderConfig): Promise<SMSResponse>;
   getBalance(config: SmsProviderConfig): Promise<SmsBalance>;
   validate(config: SmsProviderConfig): Promise<{ ok: boolean; status: string; message?: string; balance?: SmsBalance }>;
@@ -106,11 +113,11 @@ const yoola: SmsProviderAdapter = {
       const body = await response.json().catch(() => ({}));
       const recipient = body?.per_recipient?.[0];
       if (!response.ok || body?.status !== 'success' || recipient?.status !== 'Success') {
-        return { success: false, status: body?.status || `HTTP ${response.status}`, error: body?.message || `Provider HTTP ${response.status}`, details: body };
+        return { success: false, status: body?.status || `HTTP ${response.status}`, error: body?.message || `Provider HTTP ${response.status}`, details: body, refused: response.status < 500 && !!body?.status && !recipient };
       }
       return { success: true, status: recipient.status, messageId: String(body.message_id ?? recipient.reference ?? ''), cost: recipient.cost || body.amount_charged, phone: normalized, details: body };
     } catch (error: any) {
-      return { success: false, error: error?.message || 'Yoola request failed' };
+      return { success: false, error: error?.message || 'Yoola request failed', refused: neverArrived(error) };
     }
   },
   async getBalance() {
@@ -279,6 +286,7 @@ const ugaText: SmsProviderAdapter = {
         const authRejected = isAuthRejection(response.status);
         return {
           success: false, status: `HTTP ${response.status}`, error: ugaTextError(body, response.status), details: body,
+          refused: response.status >= 400 && response.status < 500 && !/recipient|phone|number|opt.?out|block/i.test(ugaTextErrorText(body)),
           requestId: response.headers.get('x-request-id') || undefined,
           ...(limited ? { rateLimited: true, retryAfterSeconds: Number.isFinite(hinted) && hinted > 0 ? hinted : undefined } : {}),
           ...(authRejected ? { authRejected: true, triedAlternateAuth: usedAlternateAuth } : {}),
@@ -295,7 +303,7 @@ const ugaText: SmsProviderAdapter = {
         details: { ...body, sender_id_requested: requestedSender, sender_id_used: senderUsed, auth_alternate_used: usedAlternateAuth },
       };
     } catch (error: any) {
-      return { success: false, error: error?.message || 'UgaText request failed' };
+      return { success: false, error: error?.message || 'UgaText request failed', refused: neverArrived(error) };
     }
   },
   async getBalance(config) {
@@ -336,6 +344,7 @@ export const SMS_PROVIDER_ADAPTERS: Record<SmsProviderType, SmsProviderAdapter> 
   africas_talking: africasTalking,
   yoola,
   ugatext: ugaText,
+  egosms: egoSms,
 };
 
 const encryptionKey = () => {
@@ -343,6 +352,9 @@ const encryptionKey = () => {
   if (!configured && process.env.NODE_ENV === 'production') throw new Error('SMS_PROVIDER_ENCRYPTION_KEY is required in production');
   return createHash('sha256').update(configured || 'drais-development-provider-key').digest();
 };
+
+/** The secret part of a delivery report address, for providers that do not sign their reports. */
+export const providerWebhookToken = (type: SmsProviderType): string => createHmac('sha256', encryptionKey()).update(`sms-webhook:${type}`).digest('hex').slice(0, 40);
 
 export function encryptProviderConfig(config: SmsProviderConfig): string {
   const iv = randomBytes(12);

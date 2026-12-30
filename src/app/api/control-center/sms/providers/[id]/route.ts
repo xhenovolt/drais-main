@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { controlCan } from '@/lib/control/permissions';
-import { activateSmsProvider, deleteSmsProvider, getSmsProviderForTest, refreshSmsProviderBalance, setSmsProviderEnabled, updateSmsProvider } from '@/lib/control/sms-providers';
+import { activateSmsProvider, deleteSmsProvider, getSmsProviderForTest, refreshSmsProviderBalance, setFallbackProvider, setSmsProviderEnabled, testSmsProvider, updateSmsProvider } from '@/lib/control/sms-providers';
 import { sendWithAdapter } from '@/lib/sms/providers';
-import { query } from '@/lib/control/db';
-import { checkTestLimit } from '@/lib/control/sms-limits';
+import { recordProviderSend } from '@/lib/sms/school-routing';
+import { checkTestLimit, getSmsLimits } from '@/lib/control/sms-limits';
 
 export const runtime = 'nodejs';
 
@@ -16,6 +16,18 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   if (body.action === 'check_balance') {
     if (!controlCan(user, 'sms_providers.view')) return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     return NextResponse.json(await refreshSmsProviderBalance(id));
+  }
+  if (body.action === 'test_connection') {
+    if (!controlCan(user, 'sms.provider.test')) return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+    const result = await testSmsProvider(id);
+    await controlAudit(user.id, 'sms_provider_connection_tested', `sms_provider:${id}`, { ok: result.ok, error: result.error }, clientIp(req)).catch(() => {});
+    return NextResponse.json(result);
+  }
+  if (body.action === 'set_fallback' || body.action === 'clear_fallback') {
+    if (!controlCan(user, 'sms.provider.activate')) return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+    const result = await setFallbackProvider(body.action === 'set_fallback' ? id : null);
+    await controlAudit(user.id, 'sms_fallback_changed', `sms_provider:${id}`, { action: body.action, ok: result.ok, error: result.ok ? null : result.error }, clientIp(req)).catch(() => {});
+    return NextResponse.json(result, { status: result.ok ? 200 : 400 });
   }
   if (body.action === 'activate') {
     if (!controlCan(user, 'sms.provider.activate')) return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
@@ -42,13 +54,14 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const body = await req.json().catch(() => ({}));
   const phone = String(body.phone || '').trim();
   const message = String(body.message || '').trim();
-  if (!phone || !message || message.length > 160) return NextResponse.json({ error: 'Phone and a 1-160 character message are required' }, { status: 400 });
+  const { maxMessageLength } = await getSmsLimits();
+  if (!phone || !message || message.length > maxMessageLength) return NextResponse.json({ error: `A phone number and a message of 1-${maxMessageLength} characters are required` }, { status: 400 });
   const limited = await checkTestLimit(user);
   if (limited) return NextResponse.json({ error: limited }, { status: 429 });
   const provider = await getSmsProviderForTest(id);
   if (!provider) return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
   const result = await sendWithAdapter(provider.providerType, phone, message, provider.config);
-  await query(`UPDATE sms_provider_configs SET last_success_at = CASE WHEN ? = 1 THEN NOW() ELSE last_success_at END, last_failure_at = CASE WHEN ? = 1 THEN last_failure_at ELSE NOW() END, last_provider_message_id = ? WHERE id = ?`, [result.success ? 1 : 0, result.success ? 1 : 0, result.messageId || null, id]).catch(() => {});
+  await recordProviderSend(id, provider.providerType, phone, result, null, { body: message, userId: user.id });
   await controlAudit(user.id, 'sms_provider_test', `sms_provider:${id}`, { result: result.success ? 'provider_accepted' : 'provider_rejected', provider_message_id: result.messageId || null, recipient: phone }, clientIp(req)).catch(() => {});
   return NextResponse.json({ success: result.success, accepted_by_provider: result.success, provider_message_id: result.messageId || null, delivery_status: result.status || null, cost: result.cost || null, error: result.error || null }, { status: result.success ? 200 : 502 });
 }

@@ -12,9 +12,9 @@
  */
 import { query } from '@/lib/control/db';
 import { getSetting, setSetting } from '@/lib/control/platform-settings';
-import { getActiveCentralId, recordProviderSend } from '@/lib/sms/school-routing';
+import { getActiveCentralId, loadFallback, recordProviderSend, sendThroughProvider } from '@/lib/sms/school-routing';
 import { getSmsProviderForTest } from '@/lib/control/sms-providers';
-import { sendWithAdapter, SMS_PROVIDER_ADAPTERS } from '@/lib/sms/providers';
+import { SMS_PROVIDER_ADAPTERS } from '@/lib/sms/providers';
 import type { ControlUser } from '@/lib/control/auth';
 
 export interface SmsLimits {
@@ -131,26 +131,39 @@ export async function activeProvider(): Promise<ActiveProvider | null> {
 export interface SendOutcome { phone: string; ok: boolean; messageId: string | null; error: string | null }
 
 /**
- * Send one message to each number through the active provider, one at a time.
- * A per-minute "rate limit" answer waits the time the provider asks for (max 30s)
- * and retries once. Every send is recorded against the provider like school traffic.
+ * Send one message to each number through the active provider: in one request when the provider can do that, otherwise
+ * one at a time. A per-minute "rate limit" answer waits the time the provider asks for (max 30s) and retries once.
+ * Every send is recorded against the provider like school traffic. A test passes `fallback: false`, so that it tells
+ * the truth about the main provider.
  */
-export async function sendThroughActiveProvider(numbers: string[], message: string, senderId?: string | null): Promise<{ provider: ActiveProvider | null; results: SendOutcome[] }> {
+export async function sendThroughActiveProvider(numbers: string[], message: string, senderId?: string | null, fallback = true): Promise<{ provider: ActiveProvider | null; results: SendOutcome[] }> {
   const provider = await activeProvider();
-  if (!provider) return { provider: null, results: numbers.map((phone) => ({ phone, ok: false, messageId: null, error: 'No active SMS provider' })) };
+  const all = (list: string[], r: { success: boolean; messageId?: string; error?: string }): SendOutcome[] =>
+    list.map((phone) => ({ phone, ok: r.success, messageId: r.messageId || null, error: r.success ? null : (r.error || 'Provider rejected the message') }));
+  if (!provider) return { provider: null, results: all(numbers, { success: false, error: 'No active SMS provider' }) };
   const p = await getSmsProviderForTest(provider.id);
-  if (!p) return { provider, results: numbers.map((phone) => ({ phone, ok: false, messageId: null, error: 'Active provider could not be loaded' })) };
-  const config = { ...p.config, ...(senderId ? { senderId } : {}) };
+  if (!p) return { provider, results: all(numbers, { success: false, error: 'Active provider could not be loaded' }) };
+  const { sendMany, maxPerRequest = 1 } = SMS_PROVIDER_ADAPTERS[p.providerType];
   const results: SendOutcome[] = [];
-  for (const phone of numbers) {
-    let r = await sendWithAdapter(p.providerType, phone, message, config);
-    const wait = /rate limit/i.test(r.error || '') ? Number((r.error || '').match(/in (\d+)s/)?.[1] || 5) : 0;
-    if (!r.success && wait > 0 && wait <= 30) {
-      await new Promise((res) => setTimeout(res, wait * 1000 + 250));
-      r = await sendWithAdapter(p.providerType, phone, message, config);
+  for (let i = 0; i < numbers.length; i += sendMany ? maxPerRequest : 1) {
+    const part = numbers.slice(i, i + (sendMany ? maxPerRequest : 1)); let skipMain = false;
+    if (sendMany && part.length > 1) {
+      const r = await sendMany(part, message, { ...p.config, senderId: senderId || p.config.senderId, accountSenderId: p.config.senderId });
+      await Promise.all(part.map((phone) => recordProviderSend(provider.id, p.providerType, phone, r, null, { body: message, batchOf: part.length })));
+      // Refused as a whole: nobody got it, so each number is tried alone, which also shows which one was the problem.
+      if (!r.refused || (r.authRejected && !(fallback && await loadFallback(provider.id)))) { results.push(...all(part, r)); continue; }
+      skipMain = !!r.authRejected;
     }
-    await recordProviderSend(provider.id, p.providerType, phone, r, null).catch(() => undefined);
-    results.push({ phone, ok: !!r.success, messageId: r.messageId || null, error: r.success ? null : (r.error || 'Provider rejected the message') });
+    for (const phone of part) {
+      const send = async () => (await sendThroughProvider(provider.id, { to: phone, body: message, senderName: senderId }, { useFallback: fallback, skipMain })).response;
+      let r = await send();
+      const wait = /rate limit/i.test(r.error || '') ? Number((r.error || '').match(/in (\d+)s/)?.[1] || 5) : 0;
+      if (!r.success && !r.maybeSent && wait > 0 && wait <= 30) {
+        await new Promise((res) => setTimeout(res, wait * 1000 + 250));
+        r = await send();
+      }
+      results.push(...all([phone], r));
+    }
   }
   return { provider, results };
 }

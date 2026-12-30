@@ -9,6 +9,7 @@ import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { denied } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
 import { getDemoStudents, learnersFor } from '@/lib/control/demo-students';
+import { lowBalances } from '@/lib/sms/balance-watch';
 import changelog from '@/data/changelog.json';
 import { deviceCounts, DEVICE_LIFECYCLE_SQL, DEVICE_ONLINE_SQL, type DeviceCounts } from '@/lib/control/devices';
 
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
   const one = async (sql: string, params: any[] = []) =>
     (await query(sql, params).catch(() => [{}])) as any[];
 
-  const [schools, learners, staff, deviceN, sms24, anomalies, offline, demo] = await Promise.all([
+  const [schools, learners, staff, deviceN, sms24, anomalies, offline, demo, lowSms] = await Promise.all([
     one(`SELECT COUNT(*) total,
                 SUM(status = 'active' OR status IS NULL) active,
                 SUM(status = 'suspended') suspended
@@ -44,12 +45,14 @@ export async function GET(req: NextRequest) {
             WHERE (${DEVICE_LIFECYCLE_SQL}) = 'in_service' AND NOT ${DEVICE_ONLINE_SQL}
             ORDER BY d.last_seen ASC LIMIT 10`).catch(() => []) as Promise<any[]>,
     getDemoStudents(),
+    controlCan(user, 'sms.provider.view') ? lowBalances().catch(() => []) : [],
   ]);
 
   const problems: Array<{ severity: string; text: string }> = [];
   if (devicesFailed) problems.push({ severity: 'critical', text: 'Device counts could not be loaded — the device figures above are not real' });
   if (Number(anomalies[0]?.n || 0) > 0) problems.push({ severity: 'critical', text: `${anomalies[0].n} device clock anomaly(ies) today — attendance times at risk` });
   if (Number(sms24[0]?.failed || 0) > 0) problems.push({ severity: 'warning', text: `${sms24[0].failed} SMS failed in the last 24h` });
+  for (const text of lowSms) problems.push({ severity: 'warning', text });
   for (const d of offline as any[]) {
     problems.push({ severity: 'warning', text: `${d.device_name || d.sn} (${d.school_name || 'unknown school'}) offline ${d.offline_min > 120 ? Math.round(d.offline_min / 60) + 'h' : (d.offline_min ?? '?') + ' min'}` });
   }

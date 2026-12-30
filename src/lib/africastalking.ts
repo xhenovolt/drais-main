@@ -23,6 +23,11 @@ export interface SMSResponse {
   authRejected?: boolean;
   /** A second way of presenting the same credentials was also tried and also refused. */
   triedAlternateAuth?: boolean;
+  /** The provider certainly did not take this message (it said no, or was never reached) for a reason that is not about
+   *  the recipient, so sending it through another provider cannot deliver it twice. */
+  refused?: boolean;
+  /** Nobody knows whether the provider took this message. It must not be sent again automatically. */
+  maybeSent?: boolean;
   /** The provider's own id for this request, kept so their support can trace a refusal. */
   requestId?: string;
 }
@@ -110,6 +115,7 @@ export async function sendAfricasTalkingSMS(
       console.error('No recipients in AFRICASTALKING response:', atMessage);
       return {
         success: false,
+        refused: true,
         error: `Provider rejected message: ${atMessage}`,
         details: { providerMessage: atMessage, sendPayload },
       };
@@ -141,6 +147,8 @@ export async function sendAfricasTalkingSMS(
       console.error(`SMS failed for ${phoneNumber}:`, recipient.status);
       return {
         success: false,
+        // A blocked or wrong number is about the recipient: another provider must not be used to get around it.
+        refused: /^(InsufficientBalance|InvalidSenderId|RejectedByGateway|InternalServerError|GatewayError|CouldNotRoute)$/i.test(String(recipient.status)),
         error: `SMS sending failed: ${recipient.status}`,
         details: recipient
       };

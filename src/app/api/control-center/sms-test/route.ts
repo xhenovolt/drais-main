@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (limited) return NextResponse.json({ error: limited }, { status: 429 });
 
   // Through the ACTIVE provider — the one schools' messages use — so a test proves real delivery.
-  const sent = await sendThroughActiveProvider([phone], message);
+  const sent = await sendThroughActiveProvider([phone], message, null, false);
   const provider = sent.provider?.name ?? 'No active provider';
   const r = sent.results[0];
   const result = { success: r.ok, messageId: r.messageId, status: r.ok ? 'sent' : null, error: r.error };

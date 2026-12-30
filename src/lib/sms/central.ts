@@ -1,7 +1,7 @@
 import { query } from '@/lib/db';
 import { sendAfricasTalkingSMS, type SMSResponse, type SmsCredentials } from '@/lib/africastalking';
-import { decryptProviderConfig, sendWithAdapter, type SmsProviderConfig, type SmsProviderType } from './providers';
-import { sendViaSchoolRoute, recordProviderSend } from './school-routing';
+import { decryptProviderConfig, type SmsProviderConfig, type SmsProviderType } from './providers';
+import { sendViaSchoolRoute, sendThroughProvider } from './school-routing';
 
 export interface ActiveSmsProvider {
   id: number;
@@ -85,8 +85,5 @@ export async function sendCentralSMS(phone: string, message: string, recipientNa
   if (!active) {
     return sendAfricasTalkingSMS(phone, message, recipientName, senderId, legacyCreds);
   }
-  // Caller's sender ID (the school's own) wins; else the provider's; else the adapter default.
-  const result = await sendWithAdapter(active.providerType, phone, message, { ...active.config, senderId: senderId || active.senderId || active.config.senderId });
-  await recordProviderSend(active.id, active.providerType, phone, result, legacyCreds?.schoolId ?? null);
-  return result;
+  return (await sendThroughProvider(active.id, { to: phone, body: message, senderName: senderId }, { schoolId: legacyCreds?.schoolId ?? null, useFallback: true })).response;
 }
