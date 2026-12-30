@@ -52,12 +52,12 @@ export function LookupLine<T>({ look, retry, asking, found }: { look: Lookup<T>;
   );
 }
 
-/** What still has to be confirmed with the password and authenticator code. */
+/** What still has to be confirmed with the password, and an authenticator code when that is switched on. */
 export interface Ask { title: string; lines: Array<[string, string]>; button: string; body: Record<string, unknown>; done: (r: any) => string }
 
 export const Banner = ({ children }: { children: React.ReactNode }) => <div className="flex gap-2 text-sm text-amber-200 bg-amber-900/20 border border-amber-800/50 rounded-lg p-3"><ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" /><div>{children}</div></div>;
 
-export function Confirm({ url, ask, onClose, onDone, onRefused }: { url: string; ask: Ask; onClose: () => void; onDone: (text: string) => void; onRefused: () => void }) {
+export function Confirm({ url, ask, askCode, onClose, onDone, onRefused }: { url: string; ask: Ask; askCode: boolean; onClose: () => void; onDone: (text: string) => void; onRefused: () => void }) {
   const [password, setPassword] = useState(''); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [busy, onClose]);
   const go = async (e: React.FormEvent) => {
@@ -72,9 +72,9 @@ export function Confirm({ url, ask, onClose, onDone, onRefused }: { url: string;
         <div className="flex justify-between"><h2 className="text-white font-semibold">{ask.title}</h2><button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button></div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">{ask.lines.map(([k, v]) => <React.Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="text-slate-100">{v}</dd></React.Fragment>)}</dl>
         <label className="block text-xs text-slate-400">Your Control Center password<input type="password" autoComplete="current-password" className={`${input} block w-full mt-1`} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></label>
-        <label className="block text-xs text-slate-400">Code from your authenticator app<input inputMode="numeric" autoComplete="one-time-code" maxLength={7} className={`${input} block w-full mt-1 tracking-widest`} value={code} onChange={(e) => setCode(e.target.value)} /></label>
+        {askCode && <label className="block text-xs text-slate-400">Code from your authenticator app<input inputMode="numeric" autoComplete="one-time-code" maxLength={7} className={`${input} block w-full mt-1 tracking-widest`} value={code} onChange={(e) => setCode(e.target.value)} /></label>}
         {err && <p role="alert" className="text-red-300">{err}</p>}
-        <button className={`${primary} w-full`} disabled={busy || !password || code.replace(/\D/g, '').length !== 6}>{busy ? <><Loader2 className="w-4 h-4 animate-spin" /> Working…</> : ask.button}</button>
+        <button className={`${primary} w-full`} disabled={busy || !password || (askCode && code.replace(/\D/g, '').length !== 6)}>{busy ? <><Loader2 className="w-4 h-4 animate-spin" /> Working…</> : ask.button}</button>
       </form>
     </div>
   );

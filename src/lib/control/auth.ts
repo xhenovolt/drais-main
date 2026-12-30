@@ -235,24 +235,39 @@ export async function loginControl(
   return { ok: true, token, user: toControlUser(u) };
 }
 
+export const PAYMENT_CODE_SWITCH = 'payment_authenticator_code';
+/** Read directly, not with getSetting: that hides a database error, which here would quietly skip the code. */
+export async function paymentCodeOn(): Promise<boolean> {
+  const rows = (await query(`SELECT value_text FROM platform_settings WHERE key_name = ? LIMIT 1`, [PAYMENT_CODE_SWITCH])
+    .catch((e: any) => { if (e?.code === 'ER_NO_SUCH_TABLE') return []; throw e; })) as any[];
+  return rows[0]?.value_text === 'on';
+}
+
 /**
- * Ask a signed-in operator to prove who they are again, before money moves: password AND a fresh authenticator code
- * (recovery codes are not accepted). Wrong tries count toward the same lockout as signing in.
+ * Ask a signed-in operator to prove who they are again, before money moves: their password, and a fresh authenticator
+ * code when a super admin switched that on (Settings, off by default; recovery codes are not accepted). Wrong tries
+ * count toward the same lockout as signing in. `step` is null when no code was needed.
+ *
+ * `codeWhen: 'has_2fa'` is for switching the rule off: a code only from someone who has an authenticator, so nobody can
+ * be locked out by the rule itself.
  */
 export async function reauthenticate(
-  user: ControlUser, password: string, code: string, ip?: string | null,
-): Promise<{ ok: true; step: number } | { ok: false; status: number; reason: string }> {
+  user: ControlUser, password: string, code: string, ip?: string | null, codeWhen: 'switch_on' | 'has_2fa' | 'never' = 'switch_on',
+): Promise<{ ok: true; step: number | null } | { ok: false; status: number; reason: string }> {
   await ensureControlSchema();
   const { failures, secondsSinceLast } = await recentFailures(user.email);
   const gate = throttleDecision(failures, secondsSinceLast);
   if (gate.blocked) return { ok: false, status: 429, reason: `Too many wrong attempts. Try again in ${gate.retryAfterSec}s.` };
   const u = ((await query(`SELECT password_hash, totp_secret, totp_enabled FROM control_users WHERE id = ? AND status = 'active' LIMIT 1`, [user.id])) as any[])[0];
-  if (Number(u?.totp_enabled) !== 1) return { ok: false, status: 403, reason: 'Turn on two-factor authentication under Sessions first. It is needed to confirm this.' };
+  if (!u) return { ok: false, status: 401, reason: 'Please sign in again' };
+  const has2fa = Number(u.totp_enabled) === 1;
+  const needCode = codeWhen === 'has_2fa' ? has2fa : codeWhen === 'switch_on' && (await paymentCodeOn());
+  if (needCode && !has2fa) return { ok: false, status: 403, reason: 'Turn on two-factor authentication under Sessions first. It is needed to confirm this.' };
   const passwordOk = await verifyPassword(password, u.password_hash);
-  const step = matchTotpStep(u.totp_secret, code);
-  if (!passwordOk || step === null) {
+  const step = needCode ? matchTotpStep(u.totp_secret, code) : null;
+  if (!passwordOk || (needCode && step === null)) {
     await recordLoginAttempt(user.email, ip ?? null, false);
-    return { ok: false, status: 401, reason: 'Wrong password or authenticator code' };
+    return { ok: false, status: 401, reason: needCode ? 'Wrong password or authenticator code' : 'Wrong password' };
   }
   await clearFailures(user.email);
   return { ok: true, step };

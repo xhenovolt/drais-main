@@ -16,7 +16,7 @@ interface Payee { id: number; name: string; phone: string | null; network: strin
 interface Withdrawal { reference: string; userName: string | null; payeeName: string | null; phone: string | null; bankName: string | null; accountNumber: string | null; amountUgx: number; chargeUgx: number | null; status: string; reason: string | null; providerUuid: string | null; createdAt: string }
 interface Operator { userId: number; name: string; email: string; isSuperAdmin: boolean; canWithdraw: boolean; canPayBills: boolean; limits: Limits | null }
 interface Data {
-  configured: boolean; readAt: string; meId: number; twoFactorOn: boolean;
+  configured: boolean; readAt: string; meId: number; askCode: boolean; twoFactorOn: boolean;
   balance: { availableUgx: number; totalUgx: number | null; cardUgx: number | null; cardHeldUgx: number | null; frozen: boolean; freezeReason: string | null; mode: string | null; updatedAt: string | null } | null;
   balanceError: string | null; transactionsError: string | null;
   transactions: Array<{ uuid: string; type: string | null; status: string | null; amountUgx: number | null; chargeUgx: number | null; provider: string | null; description: string | null; createdAt: string | null }> | null;
@@ -122,7 +122,7 @@ export default function WalletPage() {
           </section>
         </>
       )}
-      {ask && <Confirm url={URL} ask={ask} onClose={() => setAsk(null)} onDone={(text) => { setAsk(null); setNote({ ok: true, text }); void mutate(); }} onRefused={() => mutate()} />}
+      {ask && <Confirm url={URL} ask={ask} askCode={!!data?.askCode} onClose={() => setAsk(null)} onDone={(text) => { setAsk(null); setNote({ ok: true, text }); void mutate(); }} onRefused={() => mutate()} />}
     </div>
   );
 }
@@ -175,7 +175,7 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
             .map(([k, v]) => <div key={k}><dt className="text-slate-500">{k}</dt><dd className="text-slate-200 tabular-nums">{v}</dd></div>)}
         </dl>
       ) : m.effective.by !== 'none_set' && <p className="text-xs text-slate-500">No limits are set for you as a super admin. Another super admin can set them.</p>}
-      {!data.twoFactorOn ? (
+      {data.askCode && !data.twoFactorOn ? (
         <p className="text-sm text-amber-200">Withdrawing needs an authenticator code. <Link href="/control/sessions" className="underline">Turn on two-factor authentication</Link> first.</p>
       ) : active.length === 0 ? (
         <p className="text-sm text-amber-200">No approved numbers or bank accounts yet. A super admin must add one before money can be withdrawn.</p>

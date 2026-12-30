@@ -5,10 +5,11 @@
  *   GET ?fee=1&amount&payee  MarzPay's fee for an amount, to a phone and to a bank
  *   GET ?banks=1             banks MarzPay can send to (super admin)
  *   POST { action }          withdraw | recheck | not_sent | limits | add_number | check_account | check_payee | add_account | number_active
- * withdraw, and anything that lets money out more easily, needs the password and an authenticator code.
+ * withdraw, and anything that lets money out more easily, needs the password, and an
+ * authenticator code when a super admin switched that on.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { clientIp, controlAudit, getTotpStatus, reauthenticate } from '@/lib/control/auth';
+import { clientIp, controlAudit, getTotpStatus, paymentCodeOn, reauthenticate } from '@/lib/control/auth';
 import { requireControl } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
 import { checkBankAccount, getBalance, listBanks, listMarzTransactions, marzConfigured } from '@/lib/payments/marzpay';
@@ -46,14 +47,14 @@ export async function GET(req: NextRequest) {
     await Promise.all(open.map((w) => syncWithdrawal(w.reference, 'page').catch((e) => console.error('[wallet] check failed:', e?.message))));
     withdrawals = await listWithdrawals();
   }
-  const [bal, tx, payees, twofa, operators] = await Promise.all([getBalance(), listMarzTransactions(), listPayees(), getTotpStatus(user.id), superAdmin ? listOperatorLimits() : null]);
+  const [bal, tx, payees, twofa, operators, askCode] = await Promise.all([getBalance(), listMarzTransactions(), listPayees(), getTotpStatus(user.id), superAdmin ? listOperatorLimits() : null, paymentCodeOn()]);
   const pos = canWithdraw && bal.ok === true ? await myPosition(user, bal.balance.availableUgx) : null;
   return NextResponse.json({
     success: true, configured: true, readAt: new Date().toISOString(), meId: user.id,
     balance: bal.ok === true ? bal.balance : null, balanceError: bal.ok === false ? bal.error : null,
     transactions: tx.ok === true ? tx.rows : null, transactionsError: tx.ok === false ? tx.error : null,
     withdrawals, payees: superAdmin ? payees : payees.filter((p) => p.active), operators,
-    mine: pos && { ...pos, reason: limitReason(pos.effective.by) }, twoFactorOn: twofa.enabled,
+    mine: pos && { ...pos, reason: limitReason(pos.effective.by) }, askCode, twoFactorOn: twofa.enabled,
   });
 }
 

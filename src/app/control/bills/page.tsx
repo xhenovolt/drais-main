@@ -13,7 +13,7 @@ import { Banner, call, card, Confirm, digitsOnly, input, LookupLine, newKey, pla
 
 type Service = 'LIGHT' | 'NWSC' | 'DSTV' | 'GOTV' | 'airtime' | 'bundle';
 interface Purchase { reference: string; userName: string | null; payeeName: string | null; phone: string | null; amountUgx: number; chargeUgx: number | null; status: string; reason: string | null; providerUuid: string | null; createdAt: string; service: Service | null; meterNumber: string | null; area: string | null; itemName: string | null; token: string | null }
-interface Data { configured: boolean; purchases: Purchase[]; twoFactorOn: boolean; billChargeUgx: number; balanceError: string | null; mine: { maxUgx: number; by: string; freeUgx: number; reason: string } | null }
+interface Data { configured: boolean; purchases: Purchase[]; askCode: boolean; twoFactorOn: boolean; billChargeUgx: number; balanceError: string | null; mine: { maxUgx: number; by: string; freeUgx: number; reason: string } | null }
 interface Account { customerName: string | null; packageCode: string | null; packageName: string | null; packageUgx: number | null }
 interface Item { code: string; name: string; priceUgx: number }
 
@@ -89,7 +89,7 @@ export default function BillsPage() {
           </ul>
         </section>
       )}
-      {ask && <Confirm url={URL} ask={ask} onClose={() => setAsk(null)} onDone={(text) => { setAsk(null); setNote({ ok: true, text }); void mutate(); }} onRefused={() => mutate()} />}
+      {ask && <Confirm url={URL} ask={ask} askCode={!!data?.askCode} onClose={() => setAsk(null)} onDone={(text) => { setAsk(null); setNote({ ok: true, text }); void mutate(); }} onRefused={() => mutate()} />}
     </div>
   );
 }
@@ -112,7 +112,7 @@ function PayForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) {
     <section className={`${card} p-5 space-y-4`}>
       <h2 className="text-sm font-semibold text-slate-100">New payment</h2>
       <p className="text-sm text-slate-300">{m.by === 'none_set' ? m.reason : <>You can spend up to <b className="text-white">{ugx(m.maxUgx)}</b> now, decided by {m.reason}. Withdrawals count too.</>}</p>
-      {!data.twoFactorOn ? (
+      {data.askCode && !data.twoFactorOn ? (
         <p className="text-sm text-amber-200">Paying needs an authenticator code. <Link href="/control/sessions" className="underline">Turn on two-factor authentication</Link> first.</p>
       ) : m.maxUgx > 0 && (
         <>

@@ -4,10 +4,10 @@
  *   GET ?areas=1            water areas            GET ?packages=DSTV|GOTV   TV packages and prices
  *   GET ?bundles=1&phone    the network of a number and its data bundles
  *   POST { action }         check (whose account) | pay | recheck | not_sent (super admin)
- * pay and not_sent need the password and an authenticator code.
+ * pay and not_sent need the password, and an authenticator code when a super admin switched that on.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { clientIp, controlAudit, getTotpStatus, reauthenticate } from '@/lib/control/auth';
+import { clientIp, controlAudit, getTotpStatus, paymentCodeOn, reauthenticate } from '@/lib/control/auth';
 import { requireControl } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
 import { getBalance, marzConfigured, tvPackages, waterAreas } from '@/lib/payments/marzpay';
@@ -44,10 +44,10 @@ export async function GET(req: NextRequest) {
     purchases = await listWithdrawals('purchases');
   }
   const canPay = controlCan(g.user, 'bills.pay');
-  const [bal, twofa] = await Promise.all([canPay ? getBalance() : null, getTotpStatus(g.user.id)]);
+  const [bal, twofa, askCode] = await Promise.all([canPay ? getBalance() : null, getTotpStatus(g.user.id), paymentCodeOn()]);
   const pos = bal?.ok === true ? await myPosition(g.user, bal.balance.availableUgx) : null;
   return NextResponse.json({
-    success: true, configured: true, purchases, twoFactorOn: twofa.enabled, billChargeUgx: BILL_CHARGE_UGX, balanceError: bal?.ok === false ? bal.error : null,
+    success: true, configured: true, purchases, askCode, twoFactorOn: twofa.enabled, billChargeUgx: BILL_CHARGE_UGX, balanceError: bal?.ok === false ? bal.error : null,
     mine: pos && { maxUgx: pos.effective.maxUgx, by: pos.effective.by, freeUgx: pos.effective.freeUgx, reason: limitReason(pos.effective.by) },
   });
 }

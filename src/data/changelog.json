@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T17:40:59.454Z",
-  "last_commit": "25918c463a7d6a2a5a811e1771c6c2cf1130683b",
+  "generated_at": "2026-12-30T18:04:17.028Z",
+  "last_commit": "d5e921987368166f3a32658a4bf6bbf8de8beadc",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11165,7 +11165,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.2",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Control Center: withdrawals, bills and airtime need only the password; a super admin can switch on an extra authenticator code under the new Settings page; the Bills page is no longer visible to operators by default",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center: withdrawals, bills and airtime need only the password; a super admin can switch on an extra authenticator code under the new Settings page; the Bills page is no longer visible to operators by default"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.1"
+  "app_version": "2.54.2"
 }

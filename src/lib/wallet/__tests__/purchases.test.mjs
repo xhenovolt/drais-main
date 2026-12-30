@@ -54,6 +54,14 @@ describe('bills, airtime and data', () => {
     assert.equal(canOpenPath(op(['wallet.view']), '/control/bills'), false); assert.equal(SUPER_ADMIN_ONLY.includes('bills.pay'), false);
   });
 
+  it('money pages and settings are never given by default, nor to someone limited to some schools', () => {
+    for (const p of ['payments.view', 'wallet.view', 'bills.view', 'bills.pay', 'settings.view']) {
+      for (const role of ['XHENVOLT_OPERATOR', 'XHENVOLT_VIEWER']) assert.equal(controlCan({ role, permissions: null, schoolScope: null }, p), false, `${role} ${p}`);
+      assert.equal(controlCan({ role: 'XHENVOLT_OPERATOR', permissions: [p], schoolScope: [1] }, p), false, p);
+    }
+    assert.equal(controlCan({ role: 'XHENVOLT_OPERATOR', permissions: ['settings.edit'], schoolScope: null }, 'settings.edit'), false);
+  });
+
   it('checks the person, then the order, then decides under the lock, and records it before MarzPay is asked', () => {
     const svc = readFileSync(new URL('../purchases.ts', import.meta.url), 'utf8'); const f = svc.slice(svc.indexOf('export async function purchase('));
     const order = ['await reauthenticate(', 'await readOrder(i)', 'await locked(', 'await getBalance()', 'await position(user, got.balance.availableUgx, conn)', 'refuseWithdrawal(', "'initiated', ?", '_started`', 'await payBill('].map((x) => f.indexOf(x));
