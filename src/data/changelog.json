@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T16:26:21.936Z",
-  "last_commit": "ffb282da0821ee23187a387bf0fc243ea76e75b4",
+  "generated_at": "2026-12-30T16:33:27.472Z",
+  "last_commit": "0fa28ab11435c0d73a602b244d11a1008648915f",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11100,7 +11100,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.52.0",
+      "date": "2026-12-30",
+      "release_type": "minor",
+      "title": "Control Center: withdrawals can go to an approved bank account as well as a phone. The bank confirms the owner's name before approval, and the fee for both ways is shown before confirming.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center: withdrawals can go to an approved bank account as well as a phone. The bank confirms the owner's name before approval, and the fee for both ways is shown before confirming."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.51.0"
+  "app_version": "2.52.0"
 }

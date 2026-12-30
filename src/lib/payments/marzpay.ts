@@ -235,3 +235,56 @@ export async function findPayoutId(reference: string): Promise<string | null> {
   const hit = Array.isArray(list) ? list.find((t: any) => t?.reference === reference || t?.provider_reference === reference) : null;
   return typeof hit?.uuid === 'string' ? hit.uuid : null;
 }
+
+/* ── bank transfers ───────────────────────────────────────────────────── */
+
+export async function listBanks(): Promise<{ ok: true; banks: string[] } | { ok: false; error: string }> {
+  const r = await call('GET', '/bank-transfer/banks');
+  const list = r.json?.data?.banks;
+  return r.ok && Array.isArray(list) ? { ok: true, banks: list.map((b: any) => String(b?.name ?? '')).filter(Boolean).sort() } : { ok: false, error: failure(r) };
+}
+
+/** Who owns this bank account, according to the bank. Moves nothing. */
+export async function checkBankAccount(bankName: string, accountNumber: string): Promise<{ ok: true; accountName: string } | { ok: false; error: string }> {
+  const r = await call('POST', '/bank-transfer/validate', { bank_name: bankName, account_number: accountNumber });
+  const d = r.json?.data;
+  if (r.ok && r.json?.status === 'success' && d?.valid === true && d.account_name) return { ok: true, accountName: String(d.account_name).trim().slice(0, 120) };
+  return { ok: false, error: r.ok ? 'The bank does not recognise this account' : failure(r) };
+}
+
+/**
+ * MarzPay takes no reference of ours for a bank transfer and gives its own back. Ours is in the description, which is
+ * how a transfer whose reply was lost is found again.
+ */
+export function readBankTransfer(body: any): MarzPayout {
+  const root = body?.data ?? body ?? {};
+  const t = root.bank_transfer ?? root.transfer ?? root;
+  return {
+    uuid: t.reference ?? t.transaction_uuid ?? null, refs: String(t.description ?? '').match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi) ?? [],
+    status: t.status ?? null, mode: t.mode ?? null, amountRaw: money(t.amount), currency: t.amount?.currency ?? null, chargeUgx: money(t.charge_amount),
+  };
+}
+
+export async function sendToBank(i: { amountUgx: number; bankName: string; accountNumber: string; accountName: string; reference: string }): Promise<{ outcome: 'started' | 'refused' | 'unknown'; payout: MarzPayout | null; error?: string }> {
+  const r = await call('POST', '/bank-transfer', {
+    amount: i.amountUgx, description: `DRAIS withdrawal ${i.reference}`, bank_name: i.bankName, bank_account_number: i.accountNumber, bank_account_name: i.accountName, wallet_source: 'main',
+  });
+  const payout = r.ok ? readBankTransfer(r.json) : null;
+  const outcome = startOutcome({ ok: r.ok, status: r.status, bodyStatus: r.json?.status, errorCode: r.json?.error_code, uuid: payout?.uuid });
+  if (outcome === 'started') return { outcome, payout };
+  return { outcome, payout: null, error: r.json?.error_code === 'PROCESSING_TRANSFER_EXISTS' ? 'MarzPay is still sending another bank transfer. Try again when it has finished.' : failure(r) };
+}
+
+export async function getBankTransfer(uuid: string): Promise<MarzPayout | null> {
+  if (!/^[0-9a-fA-F-]{20,64}$/.test(uuid)) return null;
+  const r = await call('GET', `/bank-transfer/${encodeURIComponent(uuid)}`);
+  return r.ok ? readBankTransfer(r.json) : null;
+}
+
+/** The MarzPay id of a bank transfer whose reply was lost. Finding nothing does not prove it was not sent. */
+export async function findBankTransferId(reference: string): Promise<string | null> {
+  const r = await call('GET', '/transactions?per_page=100');
+  const list = r.ok ? (r.json?.data?.transactions ?? r.json?.transactions) : null;
+  const hit = Array.isArray(list) ? list.find((t: any) => String(t?.description ?? '').includes(reference)) : null;
+  return typeof hit?.uuid === 'string' ? hit.uuid : null;
+}

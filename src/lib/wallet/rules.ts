@@ -6,6 +6,18 @@
  */
 export const MIN_WITHDRAWAL_UGX = 500;
 export const MAX_WITHDRAWAL_UGX = 10_000_000;
+export const MIN_BANK_UGX = 2_500;
+
+/** MarzPay's published fee for a bank transfer (wallet.wearemarz.com, Public Pricing). It has no way to ask beforehand. */
+export const bankFeeUgx = (amount: number): number => (amount <= 250_000 ? 5_000 : amount <= 1_000_000 ? 7_500 : amount <= 5_000_000 ? 10_000 : 15_000);
+/** The published phone fee. Only a stand-in until a number is chosen and MarzPay can be asked for the exact one. */
+export const phoneFeeUgx = (amount: number): number => (amount <= 50_000 ? 1_000 : amount <= 300_000 ? 1_500 : amount <= 750_000 ? 2_800 : 5_000);
+
+/** Account number without spaces or dashes; null when it cannot be one. */
+export function cleanAccountNumber(raw: string): string | null {
+  const n = raw.replace(/[\s-]/g, '').toUpperCase();
+  return /^[0-9A-Z]{6,30}$/.test(n) && /\d{4}/.test(n) ? n : null;
+}
 
 export const WITHDRAWAL_STATUSES = ['rejected', 'initiated', 'pending', 'completed', 'failed', 'review'] as const;
 export type WithdrawalStatus = typeof WITHDRAWAL_STATUSES[number];

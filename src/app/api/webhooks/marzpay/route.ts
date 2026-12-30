@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ success: true, ignored: 'not json' }); }
   if (String(body?.event_type ?? '').startsWith('disbursement.')) {
     const payout = readPayout(body);
-    const ours = await withdrawalFor(payout.refs);
+    const ours = await withdrawalFor(payout.uuid ? [...payout.refs, payout.uuid] : payout.refs);
     if (!ours) return NextResponse.json({ success: true, ignored: 'unknown withdrawal' });
     const w = await syncWithdrawal(ours, 'callback', { uuidHint: payout.uuid });
     return NextResponse.json({ success: true, status: w?.status });

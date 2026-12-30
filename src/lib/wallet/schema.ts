@@ -59,8 +59,22 @@ export const WALLET_TABLES = [
   `INSERT IGNORE INTO wallet_lock (id) VALUES (1)`,
 ];
 
+/** Bank accounts (migration 067). A withdrawal with an account number goes to a bank, any other to a phone. */
+export const WALLET_ALTERS = [
+  `ALTER TABLE wallet_payees MODIFY COLUMN phone VARCHAR(20) DEFAULT NULL`,
+  `ALTER TABLE wallet_payees ADD COLUMN bank_name VARCHAR(80) DEFAULT NULL`,
+  `ALTER TABLE wallet_payees ADD COLUMN account_number VARCHAR(40) DEFAULT NULL`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN bank_name VARCHAR(80) DEFAULT NULL`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN account_number VARCHAR(40) DEFAULT NULL`,
+];
+
 let ready: Promise<void> | null = null;
 export function ensureWalletSchema(): Promise<void> {
-  ready ??= (async () => { for (const ddl of WALLET_TABLES) await query(ddl, []); })().catch((e) => { ready = null; throw e; });
+  ready ??= (async () => {
+    for (const ddl of WALLET_TABLES) await query(ddl, []);
+    const have = await query(`SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'wallet_withdrawals' AND column_name = 'account_number'`, []) as any[];
+    if (Number(have[0]?.n) > 0) return;
+    for (const ddl of WALLET_ALTERS) await query(ddl, []).catch((e: any) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
+  })().catch((e) => { ready = null; throw e; });
   return ready;
 }

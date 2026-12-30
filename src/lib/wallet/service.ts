@@ -5,7 +5,7 @@
  *    and what they already took are counted, and the withdrawal is written down. Two requests can never use the same money.
  *  - The withdrawal is recorded BEFORE MarzPay is asked to send it. If the answer is lost it stays open, keeps counting
  *    toward the limits, and is looked up later. It is never sent a second time.
- *  - Money goes only to numbers a super admin approved. Nobody changes their own limits.
+ *  - Money goes only to phone numbers and bank accounts a super admin approved. Nobody changes their own limits.
  *  - Every attempt is kept, refused ones too, and the audit entry is written in the same transaction.
  */
 import { randomUUID } from 'node:crypto';
@@ -13,12 +13,12 @@ import type { Connection } from 'mysql2/promise';
 import { getConnection, query } from '@/lib/control/db';
 import { controlAudit, reauthenticate, type ControlUser } from '@/lib/control/auth';
 import { controlCan } from '@/lib/control/permissions';
-import { findPayoutId, getBalance, getPayout, payoutCharge, sendMoney, type MarzPayout } from '@/lib/payments/marzpay';
+import { checkBankAccount, findBankTransferId, findPayoutId, getBalance, getBankTransfer, getPayout, payoutCharge, sendMoney, sendToBank, type MarzPayout } from '@/lib/payments/marzpay';
 import { MIN_SECONDS_BETWEEN_CHECKS, nextCheckMinutes, ugNetwork } from '@/lib/payments/rules';
 import { normalizeUgPhone } from '@/lib/sms/topup-math';
 import {
-  canMoveWithdrawal, countsTowardLimits, effectiveLimit, isReserved, judgePayout, kampalaPeriods, limitReason, refuseWithdrawal, validateLimits,
-  MIN_WITHDRAWAL_UGX, type EffectiveLimit, type Limits, type WithdrawalStatus,
+  bankFeeUgx, canMoveWithdrawal, cleanAccountNumber, countsTowardLimits, effectiveLimit, isReserved, judgePayout, kampalaPeriods, limitReason, refuseWithdrawal, validateLimits,
+  phoneFeeUgx, MIN_BANK_UGX, MIN_WITHDRAWAL_UGX, type EffectiveLimit, type Limits, type WithdrawalStatus,
 } from './rules';
 import { ensureWalletSchema } from './schema';
 
@@ -26,15 +26,15 @@ const isSuper = (u: { role: string }) => u.role === 'XHENVOLT_SUPER_ADMIN';
 const REVIEW_AFTER_MINUTES = 30;
 
 export interface Withdrawal {
-  id: number; reference: string; userId: number; userName: string | null; payeeName: string | null; phone: string | null;
+  id: number; reference: string; userId: number; userName: string | null; payeeName: string | null; phone: string | null; bankName: string | null; accountNumber: string | null;
   amountUgx: number; chargeUgx: number | null; balanceUgx: number | null; limitUgx: number | null; status: WithdrawalStatus; reason: string | null;
   providerUuid: string | null; createdAt: string; ageMinutes: number;
 }
-const COLUMNS = `w.id, w.reference, w.user_id, w.payee_name, w.phone, w.amount_ugx, w.charge_ugx, w.balance_ugx, w.limit_ugx, w.status, w.reason, w.provider_uuid, w.created_at,
+const COLUMNS = `w.id, w.reference, w.user_id, w.payee_name, w.phone, w.bank_name, w.account_number, w.amount_ugx, w.charge_ugx, w.balance_ugx, w.limit_ugx, w.status, w.reason, w.provider_uuid, w.created_at,
   TIMESTAMPDIFF(MINUTE, w.created_at, NOW()) AS age_min`;
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const toWithdrawal = (r: any): Withdrawal => ({
-  id: Number(r.id), reference: r.reference, userId: Number(r.user_id), userName: r.user_name ?? null, payeeName: r.payee_name, phone: r.phone,
+  id: Number(r.id), reference: r.reference, userId: Number(r.user_id), userName: r.user_name ?? null, payeeName: r.payee_name, phone: r.phone, bankName: r.bank_name, accountNumber: r.account_number,
   amountUgx: Number(r.amount_ugx), chargeUgx: num(r.charge_ugx), balanceUgx: num(r.balance_ugx), limitUgx: num(r.limit_ugx), status: r.status, reason: r.reason,
   providerUuid: r.provider_uuid, createdAt: r.created_at, ageMinutes: Number(r.age_min ?? 0),
 });
@@ -115,11 +115,12 @@ export async function withdraw(user: ControlUser, i: WithdrawInput): Promise<Wit
   const first = await already();
   if (first) return { ok: true, withdrawal: first };
 
-  const payee = (await query(`SELECT id, name, phone, is_active FROM wallet_payees WHERE id = ? LIMIT 1`, [i.payeeId]) as any[])[0];
+  const payee = (await query(`SELECT id, name, phone, bank_name, account_number, is_active FROM wallet_payees WHERE id = ? LIMIT 1`, [i.payeeId]) as any[])[0];
+  const toBank = !!payee?.account_number;
   const refuse = async (status: number, error: string, extra: Record<string, unknown> = {}): Promise<WithdrawResult> => {
     await query(
-      `INSERT INTO wallet_withdrawals (reference, user_id, payee_id, payee_name, phone, amount_ugx, status, reason, ip) VALUES (?, ?, ?, ?, ?, ?, 'rejected', ?, ?)`,
-      [randomUUID(), user.id, payee?.id ?? null, payee?.name ?? null, payee?.phone ?? null, amount, error.slice(0, 250), i.ip],
+      `INSERT INTO wallet_withdrawals (reference, user_id, payee_id, payee_name, phone, bank_name, account_number, amount_ugx, status, reason, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'rejected', ?, ?)`,
+      [randomUUID(), user.id, payee?.id ?? null, payee?.name ?? null, payee?.phone ?? null, payee?.bank_name ?? null, payee?.account_number ?? null, amount, error.slice(0, 250), i.ip],
     );
     await controlAudit(user.id, 'withdrawal_rejected', 'wallet', { amountUgx: amount, payee: payee?.name ?? null, reason: error, ...extra }, i.ip);
     return { ok: false, status, error };
@@ -127,9 +128,10 @@ export async function withdraw(user: ControlUser, i: WithdrawInput): Promise<Wit
 
   const who = await reauthenticate(user, i.password, i.code, i.ip);
   if (who.ok === false) return refuse(who.status, who.reason);
-  if (!payee || Number(payee.is_active) !== 1) return refuse(400, 'Choose an approved number');
+  if (!payee || Number(payee.is_active) !== 1) return refuse(400, 'Choose an approved number or bank account');
+  if (toBank && amount < MIN_BANK_UGX) return refuse(400, `The least you can send to a bank is UGX ${MIN_BANK_UGX.toLocaleString('en-US')}`);
   if (amount < MIN_WITHDRAWAL_UGX) return refuse(400, `The least you can withdraw is UGX ${MIN_WITHDRAWAL_UGX}`);
-  const fee = await payoutCharge(amount, payee.phone);
+  const fee = toBank ? { ok: true as const, chargeUgx: bankFeeUgx(amount) } : await payoutCharge(amount, payee.phone);
   if (fee.ok === false) return refuse(502, `Could not get MarzPay's fee, so nothing was sent. ${fee.error}`);
 
   const reference = randomUUID();
@@ -140,17 +142,23 @@ export async function withdraw(user: ControlUser, i: WithdrawInput): Promise<Wit
       if (got.ok === false) return { status: 502, error: `Could not read the balance, so nothing was sent. ${got.error}` };
       if (got.balance.frozen) return { status: 409, error: `The MarzPay account is frozen${got.balance.freezeReason ? `: ${got.balance.freezeReason}` : ''}` };
       const [[p]]: any = await conn.query(`SELECT is_active FROM wallet_payees WHERE id = ? FOR UPDATE`, [payee.id]);
-      if (Number(p?.is_active) !== 1) return { status: 400, error: 'Choose an approved number' };
+      if (Number(p?.is_active) !== 1) return { status: 400, error: 'Choose an approved number or bank account' };
+      if (toBank) {
+        // MarzPay marks sandbox phone payouts as such, but does not say what its sandbox does with bank transfers.
+        if (got.balance.mode === 'sandbox') return { status: 409, error: 'MarzPay is in sandbox mode, so bank transfers are off' };
+        const [busy]: any = await conn.query(`SELECT id FROM wallet_withdrawals WHERE status IN ('initiated','pending') AND account_number IS NOT NULL LIMIT 1 FOR UPDATE`);
+        if (busy.length) return { status: 409, error: 'MarzPay sends one bank transfer at a time. Wait until the last one has finished.' };
+      }
       const pos = await position(user, got.balance.availableUgx, conn);
       const why = refuseWithdrawal(amount, fee.chargeUgx, pos.effective);
       if (why) return { status: 409, error: why };
       await conn.query(
-        `INSERT INTO wallet_withdrawals (reference, client_key, user_id, payee_id, payee_name, phone, amount_ugx, charge_ugx, balance_ugx, limit_ugx, limited_by, status, auth_step, ip, next_check_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'initiated', ?, ?, DATE_ADD(NOW(), INTERVAL 1 MINUTE))`,
-        [reference, clientKey, user.id, payee.id, payee.name, payee.phone, amount, fee.chargeUgx, Math.floor(got.balance.availableUgx), pos.effective.maxUgx, pos.effective.by, who.step, i.ip],
+        `INSERT INTO wallet_withdrawals (reference, client_key, user_id, payee_id, payee_name, phone, bank_name, account_number, amount_ugx, charge_ugx, balance_ugx, limit_ugx, limited_by, status, auth_step, ip, next_check_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'initiated', ?, ?, DATE_ADD(NOW(), INTERVAL 1 MINUTE))`,
+        [reference, clientKey, user.id, payee.id, payee.name, payee.phone, payee.bank_name, payee.account_number, amount, fee.chargeUgx, Math.floor(got.balance.availableUgx), pos.effective.maxUgx, pos.effective.by, who.step, i.ip],
       );
       await audit(conn, user.id, 'withdrawal_started', `withdrawal:${reference}`, {
-        amountUgx: amount, feeUgx: fee.chargeUgx, payee: payee.name, phone: payee.phone, balanceUgx: got.balance.availableUgx, mostAllowedUgx: pos.effective.maxUgx, decidedBy: pos.effective.by,
+        amountUgx: amount, feeUgx: fee.chargeUgx, payee: payee.name, ...destination(payee), balanceUgx: got.balance.availableUgx, mostAllowedUgx: pos.effective.maxUgx, decidedBy: pos.effective.by,
       }, i.ip);
       return null;
     });
@@ -160,9 +168,22 @@ export async function withdraw(user: ControlUser, i: WithdrawInput): Promise<Wit
     if (same) return { ok: true, withdrawal: same };
     return refuse(409, 'That authenticator code was already used. Wait for the next one.');
   }
-  if (no) return refuse(no.status, no.error);
+  if (no) {
+    // A second click that lost the race is refused because of the first one: show that one instead.
+    const same = await already();
+    return same ? { ok: true, withdrawal: same } : refuse(no.status, no.error);
+  }
 
   // From here on the withdrawal exists. Whatever happens, it is followed up, never sent again.
+  if (toBank) {
+    const b = await sendToBank({ amountUgx: amount, bankName: payee.bank_name, accountNumber: payee.account_number, accountName: payee.name, reference });
+    if (b.outcome === 'refused') await move(reference, 'failed', user.id, { reason: b.error });
+    else {
+      if (b.payout?.uuid) await query(`UPDATE wallet_withdrawals SET provider_uuid = COALESCE(provider_uuid, ?) WHERE reference = ?`, [b.payout.uuid, reference]);
+      await move(reference, 'pending', user.id, { payout: b.payout ?? undefined, reason: b.outcome === 'unknown' ? 'MarzPay gave no clear answer. Checking whether it was sent.' : null });
+    }
+    return { ok: true, withdrawal: (await syncWithdrawal(reference, 'page'))! };
+  }
   const sent = await sendMoney({ amountUgx: amount, phone: payee.phone, reference, description: `DRAIS withdrawal to ${payee.name}`, callbackUrl: i.callbackUrl });
   if (sent.outcome === 'refused') await move(reference, 'failed', user.id, { reason: sent.error });
   else if (sent.sandbox) await move(reference, 'failed', user.id, { reason: 'MarzPay is in sandbox mode: no real money moved' });
@@ -171,6 +192,16 @@ export async function withdraw(user: ControlUser, i: WithdrawInput): Promise<Wit
     await move(reference, 'pending', user.id, { reason: sent.outcome === 'unknown' ? 'MarzPay gave no clear answer. Checking whether it was sent.' : null });
   }
   return { ok: true, withdrawal: (await syncWithdrawal(reference, 'page'))! };
+}
+
+const destination = (p: { phone?: string | null; bank_name?: string | null; account_number?: string | null }) => (p.account_number ? { bank: p.bank_name, account: p.account_number } : { phone: p.phone });
+
+/** What a withdrawal of this amount costs each way. `exact` when MarzPay itself was asked; otherwise its published price. */
+export async function withdrawalFees(amount: number, payeeId: number | null): Promise<{ phone: { feeUgx: number; exact: boolean }; bank: { feeUgx: number; exact: boolean } }> {
+  const phones = (await listPayees()).filter((p) => p.active && p.phone);
+  const number = (phones.find((p) => p.id === payeeId) ?? phones[0])?.phone;
+  const live = number && amount >= MIN_WITHDRAWAL_UGX ? await payoutCharge(amount, number) : null;
+  return { phone: live?.ok ? { feeUgx: live.chargeUgx, exact: true } : { feeUgx: phoneFeeUgx(amount), exact: false }, bank: { feeUgx: bankFeeUgx(amount), exact: false } };
 }
 
 async function move(reference: string, to: WithdrawalStatus, by: number | null, o: { reason?: string | null; payout?: MarzPayout; ip?: string | null } = {}): Promise<boolean> {
@@ -200,14 +231,15 @@ export async function syncWithdrawal(reference: string, source: 'page' | 'callba
     if (!turn?.affectedRows) return w;
   }
   let uuid = w.providerUuid;
+  const [find, get] = w.accountNumber ? [findBankTransferId, getBankTransfer] : [findPayoutId, getPayout];
   if (!uuid) {
-    const candidate = o.uuidHint || (await findPayoutId(reference));
-    if (candidate && (await getPayout(candidate))?.refs.includes(reference)) {
+    const candidate = o.uuidHint || (await find(reference));
+    if (candidate && (await get(candidate))?.refs.includes(reference)) {
       uuid = candidate;
       await query(`UPDATE wallet_withdrawals SET provider_uuid = ? WHERE id = ? AND provider_uuid IS NULL`, [uuid, w.id]);
     }
   }
-  const payout = uuid ? await getPayout(uuid) : null;
+  const payout = uuid ? await get(uuid) : null;
   const verdict = payout ? judgePayout({ ...payout, expectedUgx: w.amountUgx }) : { kind: 'wait' as const };
   if (verdict.kind === 'completed') await move(reference, 'completed', o.by ?? null, { payout: payout!, ip: o.ip });
   else if (verdict.kind === 'failed' || verdict.kind === 'review') await move(reference, verdict.kind, o.by ?? null, { reason: verdict.reason, payout: payout!, ip: o.ip });
@@ -220,7 +252,7 @@ export async function withdrawalFor(refs: string[]): Promise<string | null> {
   const ours = refs.filter((r) => /^[0-9a-f-]{36}$/i.test(r));
   if (!ours.length) return null;
   await ensureWalletSchema();
-  return (await query(`SELECT reference FROM wallet_withdrawals WHERE reference IN (${ours.map(() => '?').join(',')}) LIMIT 1`, ours) as any[])[0]?.reference ?? null;
+  return (await query(`SELECT reference FROM wallet_withdrawals WHERE reference IN (${ours.map(() => '?').join(',')}) OR provider_uuid IN (${ours.map(() => '?').join(',')}) LIMIT 1`, [...ours, ...ours]) as any[])[0]?.reference ?? null;
 }
 
 export async function reconcileWithdrawals(limit = 20): Promise<number> {
@@ -282,10 +314,11 @@ export async function setLimits(user: ControlUser, targetId: number, limits: Lim
   });
 }
 
-export interface Payee { id: number; name: string; phone: string; network: string; active: boolean }
+/** An approved phone number, or an approved bank account (then `phone` is null). */
+export interface Payee { id: number; name: string; phone: string | null; network: string; bankName: string | null; accountNumber: string | null; active: boolean }
 export async function listPayees(): Promise<Payee[]> {
   await ensureWalletSchema();
-  return (await query(`SELECT id, name, phone, network, is_active FROM wallet_payees ORDER BY name`, []) as any[]).map((r) => ({ id: Number(r.id), name: r.name, phone: r.phone, network: r.network, active: Number(r.is_active) === 1 }));
+  return (await query(`SELECT id, name, phone, network, bank_name, account_number, is_active FROM wallet_payees ORDER BY name`, []) as any[]).map((r) => ({ id: Number(r.id), name: r.name, phone: r.phone, network: r.network, bankName: r.bank_name, accountNumber: r.account_number, active: Number(r.is_active) === 1 }));
 }
 
 export async function addPayee(user: ControlUser, name: string, phoneRaw: string, ip: string | null): Promise<Done> {
@@ -304,12 +337,28 @@ export async function addPayee(user: ControlUser, name: string, phoneRaw: string
   }
 }
 
+/** Approve a bank account. The bank is asked again here, and the name on file is the bank's, not what was typed. */
+export async function addBankAccount(user: ControlUser, bankName: string, accountRaw: string, ip: string | null): Promise<Done> {
+  const bank = bankName.trim().slice(0, 80); const account = cleanAccountNumber(accountRaw);
+  if (!bank) return no(400, 'Choose a bank');
+  if (!account) return no(400, 'Enter a valid account number');
+  const owner = await checkBankAccount(bank, account);
+  if (owner.ok === false) return no(400, owner.error);
+  return locked(async (conn) => {
+    const [same]: any = await conn.query(`SELECT id FROM wallet_payees WHERE bank_name = ? AND account_number = ? FOR UPDATE`, [bank, account]);
+    if (same.length) return no(409, 'That account is already on the list');
+    await conn.query(`INSERT INTO wallet_payees (name, phone, network, bank_name, account_number, updated_by) VALUES (?, NULL, 'bank', ?, ?, ?)`, [owner.accountName, bank, account, user.id]);
+    await audit(conn, user.id, 'withdrawal_account_added', `wallet_payee:${account}`, { name: owner.accountName, bank, account }, ip);
+    return { ok: true } as Done;
+  });
+}
+
 export async function setPayeeActive(user: ControlUser, id: number, active: boolean, ip: string | null): Promise<Done> {
   return locked(async (conn) => {
-    const [[p]]: any = await conn.query(`SELECT name, phone, is_active FROM wallet_payees WHERE id = ? FOR UPDATE`, [id]);
+    const [[p]]: any = await conn.query(`SELECT name, phone, bank_name, account_number, is_active FROM wallet_payees WHERE id = ? FOR UPDATE`, [id]);
     if (!p) return no(404, 'Number not found');
     await conn.query(`UPDATE wallet_payees SET is_active = ?, updated_by = ? WHERE id = ?`, [active ? 1 : 0, user.id, id]);
-    await audit(conn, user.id, active ? 'withdrawal_number_allowed' : 'withdrawal_number_blocked', `wallet_payee:${p.phone}`, { name: p.name, phone: p.phone, old: Number(p.is_active) === 1, new: active }, ip);
+    await audit(conn, user.id, active ? 'withdrawal_number_allowed' : 'withdrawal_number_blocked', `wallet_payee:${p.account_number ?? p.phone}`, { name: p.name, ...destination(p), old: Number(p.is_active) === 1, new: active }, ip);
     return { ok: true } as Done;
   });
 }

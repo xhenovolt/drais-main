@@ -11,8 +11,8 @@ import { ArrowUpRight, Loader2, RefreshCw, ShieldAlert, Wallet, X } from 'lucide
 import { useControlAccess } from '@/components/control/ControlAccess';
 
 interface Limits { maxUgx: number; maxPercent: number; dailyUgx: number; monthlyUgx: number }
-interface Payee { id: number; name: string; phone: string; network: string; active: boolean }
-interface Withdrawal { reference: string; userName: string | null; payeeName: string | null; phone: string | null; amountUgx: number; chargeUgx: number | null; status: string; reason: string | null; providerUuid: string | null; createdAt: string }
+interface Payee { id: number; name: string; phone: string | null; network: string; bankName: string | null; accountNumber: string | null; active: boolean }
+interface Withdrawal { reference: string; userName: string | null; payeeName: string | null; phone: string | null; bankName: string | null; accountNumber: string | null; amountUgx: number; chargeUgx: number | null; status: string; reason: string | null; providerUuid: string | null; createdAt: string }
 interface Operator { userId: number; name: string; email: string; isSuperAdmin: boolean; canWithdraw: boolean; limits: Limits | null }
 interface Data {
   configured: boolean; readAt: string; meId: number; twoFactorOn: boolean;
@@ -29,6 +29,7 @@ const input = 'px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sl
 const primary = 'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm disabled:opacity-40';
 const plain = 'px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 text-xs hover:bg-slate-800 disabled:opacity-40';
 const ugx = (n: number | null | undefined) => (n == null ? '–' : `UGX ${n.toLocaleString('en-US')}`);
+const where = (p: { phone: string | null; bankName: string | null; accountNumber: string | null }) => (p.accountNumber ? `${p.bankName} ${p.accountNumber}` : p.phone ?? '');
 const when = (d: string | null) => (d ? new Date(d).toLocaleString() : '');
 const digitsOnly = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
 const newKey = () => (typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
@@ -98,7 +99,7 @@ export default function WalletPage() {
               {data.withdrawals.map((w) => (
                 <li key={w.reference} className="px-4 py-3 text-sm flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                   <div className="min-w-0">
-                    <div className="text-slate-100"><b className="tabular-nums">{ugx(w.amountUgx)}</b>{w.payeeName ? ` to ${w.payeeName}` : ''} <span className="text-slate-500 text-xs">{w.phone}</span></div>
+                    <div className="text-slate-100"><b className="tabular-nums">{ugx(w.amountUgx)}</b>{w.payeeName ? ` to ${w.payeeName}` : ''} <span className="text-slate-500 text-xs">{where(w)}</span></div>
                     <div className="text-xs text-slate-500">{when(w.createdAt)} · {w.userName ?? 'Removed operator'}{w.chargeUgx != null && ` · fee ${ugx(w.chargeUgx)}`}</div>
                     {w.reason && <div className="text-xs text-slate-400 mt-0.5">{w.reason}</div>}
                   </div>
@@ -110,7 +111,7 @@ export default function WalletPage() {
                     {w.status === 'review' && !w.providerUuid && can('wallet.limits') && (
                       <button className={`${plain} ml-2`} onClick={() => setAsk({
                         title: 'Mark as not sent', button: 'Mark as not sent', body: { action: 'not_sent', reference: w.reference }, done: () => 'Marked as not sent.',
-                        lines: [['Amount', ugx(w.amountUgx)], ['To', `${w.payeeName} ${w.phone}`], ['First', 'Check the MarzPay dashboard. Only continue if this withdrawal is not there.']],
+                        lines: [['Amount', ugx(w.amountUgx)], ['To', `${w.payeeName}, ${where(w)}`], ['First', 'Check the MarzPay dashboard. Only continue if this withdrawal is not there.']],
                       })}>Mark as not sent</button>
                     )}
                   </div>
@@ -144,20 +145,32 @@ export default function WalletPage() {
 
 const Banner = ({ children }: { children: React.ReactNode }) => <div className="flex gap-2 text-sm text-amber-200 bg-amber-900/20 border border-amber-800/50 rounded-lg p-3"><ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" /><div>{children}</div></div>;
 
+type Way = 'phone' | 'bank';
+type Fees = Record<Way, { feeUgx: number; exact: boolean }>;
+const MIN: Record<Way, number> = { phone: 500, bank: 2500 };
+
 function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) {
   const m = data.mine!; const [amount, setAmount] = useState(''); const [payee, setPayee] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [way, setWay] = useState<Way>('phone'); const [fees, setFees] = useState<{ n: number; fees: Fees } | null>(null);
   const attempt = useRef(newKey());
-  const active = data.payees.filter((p) => p.active);
-  const to = active.find((p) => String(p.id) === payee); const n = digitsOnly(amount); const max = m.effective.maxUgx;
+  const active = data.payees.filter((p) => p.active); const choices = active.filter((p) => (way === 'bank') === !!p.accountNumber);
+  const to = choices.find((p) => String(p.id) === payee); const n = digitsOnly(amount); const max = m.effective.maxUgx;
+  // Both prices as soon as an amount is typed, so the cheaper way is visible before choosing.
+  useEffect(() => {
+    if (n < MIN.phone) return;
+    let on = true;
+    const timer = setTimeout(() => { call<{ fees: Fees }>(`${URL}?fee=1&amount=${n}`).then((r) => on && setFees({ n, fees: r.fees })).catch(() => undefined); }, 500);
+    return () => { on = false; clearTimeout(timer); };
+  }, [n]);
   const next = async () => {
     setBusy(true); setErr('');
     try {
-      const { feeUgx } = await call<{ feeUgx: number }>(`${URL}?fee=1&amount=${n}&payee=${payee}`);
+      const { feeUgx, exact } = (await call<{ fees: Fees }>(`${URL}?fee=1&amount=${n}&payee=${payee}`)).fees[way];
       if (n + feeUgx > m.effective.freeUgx) { setErr(`The balance does not cover this amount plus MarzPay's fee of ${ugx(feeUgx)}.`); return; }
       const key = attempt.current;
       onAsk({
         title: 'Confirm withdrawal', button: `Withdraw ${ugx(n)}`, body: { action: 'withdraw', payeeId: to!.id, amount: n, clientKey: key },
-        lines: [['Amount', ugx(n)], ["MarzPay's fee", ugx(feeUgx)], ['Leaves the balance', ugx(n + feeUgx)], ['To', `${to!.name}, ${to!.phone}`]],
+        lines: [['Amount', ugx(n)], ["MarzPay's fee", `${ugx(feeUgx)}${exact ? '' : ' (published price)'}`], ['Leaves the balance', ugx(n + feeUgx)], ['To', `${to!.name}, ${where(to!)}`]],
         done: (r) => {
           attempt.current = newKey(); setAmount('');
           const w: Withdrawal = r.withdrawal;
@@ -181,14 +194,26 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
       {!data.twoFactorOn ? (
         <p className="text-sm text-amber-200">Withdrawing needs an authenticator code. <Link href="/control/sessions" className="underline">Turn on two-factor authentication</Link> first.</p>
       ) : active.length === 0 ? (
-        <p className="text-sm text-amber-200">No approved numbers yet. A super admin must add one before money can be withdrawn.</p>
+        <p className="text-sm text-amber-200">No approved numbers or bank accounts yet. A super admin must add one before money can be withdrawn.</p>
       ) : max > 0 && (
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void next(); }}>
           <label className="text-xs text-slate-400">Amount (UGX)<input className={`${input} block mt-1 w-44`} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-          <label className="text-xs text-slate-400">Send to<select className={`${input} block mt-1 w-64 max-w-full`} value={payee} onChange={(e) => setPayee(e.target.value)}><option value="">Choose an approved number</option>{active.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.phone}</option>)}</select></label>
-          <button className={primary} disabled={busy || !to || n < 500 || n > max}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />} Continue</button>
+          <fieldset className="w-full grid sm:grid-cols-2 gap-3"><legend className="text-xs text-slate-400 mb-1">How</legend>
+            {(['phone', 'bank'] as Way[]).map((k) => {
+              const f = fees?.n === n ? fees.fees[k] : null;
+              return (
+                <label key={k} className={`rounded-lg border p-3 text-sm cursor-pointer ${way === k ? 'border-indigo-500 bg-indigo-950/40' : 'border-slate-700'}`}>
+                  <input type="radio" name="way" className="sr-only" checked={way === k} onChange={() => { setWay(k); setPayee(''); }} />
+                  <span className="text-slate-100 font-medium">{k === 'phone' ? 'Mobile money' : 'Bank account'}</span>
+                  <span className="block text-xs text-slate-400 mt-1">{n < MIN[k] ? `From ${ugx(MIN[k])}. Enter an amount to see the fee.` : f ? <>Fee <b className="text-slate-100">{ugx(f.feeUgx)}</b>, {ugx(n + f.feeUgx)} leaves the balance</> : 'Getting the fee…'}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <label className="text-xs text-slate-400">Send to<select className={`${input} block mt-1 w-72 max-w-full`} value={payee} onChange={(e) => setPayee(e.target.value)}><option value="">{choices.length ? `Choose an approved ${way === 'bank' ? 'account' : 'number'}` : `No approved ${way === 'bank' ? 'account' : 'number'} yet`}</option>{choices.map((p) => <option key={p.id} value={p.id}>{p.name} · {where(p)}</option>)}</select></label>
+          <button className={primary} disabled={busy || !to || n < MIN[way] || n > max}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />} Continue</button>
           {n > max && <p className="w-full text-xs text-red-300">That is more than you can withdraw now.</p>}
-          {n > 0 && n < 500 && <p className="w-full text-xs text-red-300">The least you can withdraw is UGX 500.</p>}
+          {n > 0 && n < MIN[way] && <p className="w-full text-xs text-red-300">The least you can send {way === 'bank' ? 'to a bank' : 'to a phone'} is {ugx(MIN[way])}.</p>}
         </form>
       )}
       {err && <p className="text-sm text-red-300" role="alert">{err}</p>}
@@ -236,21 +261,44 @@ function NumbersSection({ payees, onAsk, onBlock }: { payees: Payee[]; onAsk: (a
   const [name, setName] = useState(''); const [phone, setPhone] = useState('');
   return (
     <section className={card}>
-      <div className="px-4 py-3 border-b border-slate-800"><h2 className="text-sm font-semibold text-slate-100">Approved numbers</h2><p className="text-xs text-slate-500 mt-0.5">Withdrawals can only go to these MTN and Airtel numbers.</p></div>
+      <div className="px-4 py-3 border-b border-slate-800"><h2 className="text-sm font-semibold text-slate-100">Approved numbers and bank accounts</h2><p className="text-xs text-slate-500 mt-0.5">Withdrawals can only go to these.</p></div>
       <ul className="divide-y divide-slate-800">
         {payees.map((p) => (
           <li key={p.id} className="px-4 py-2.5 text-sm flex justify-between items-center gap-3">
-            <span className={p.active ? 'text-slate-100' : 'text-slate-500 line-through'}>{p.name} <span className="text-xs text-slate-500">{p.phone} · {p.network === 'mtn' ? 'MTN' : 'Airtel'}</span></span>
-            <button className={plain} onClick={() => (p.active ? onBlock(p) : onAsk({ title: 'Allow this number again', button: 'Allow', body: { action: 'number_active', id: p.id, active: true }, done: () => `${p.name} can receive withdrawals again.`, lines: [['Name', p.name], ['Number', p.phone]] }))}>{p.active ? 'Block' : 'Allow'}</button>
+            <span className={p.active ? 'text-slate-100' : 'text-slate-500 line-through'}>{p.name} <span className="text-xs text-slate-500">{where(p)}{p.phone && ` · ${p.network === 'mtn' ? 'MTN' : 'Airtel'}`}</span></span>
+            <button className={plain} onClick={() => (p.active ? onBlock(p) : onAsk({ title: 'Allow withdrawals here again', button: 'Allow', body: { action: 'number_active', id: p.id, active: true }, done: () => `${p.name} can receive withdrawals again.`, lines: [['Name', p.name], ['Goes to', where(p)]] }))}>{p.active ? 'Block' : 'Allow'}</button>
           </li>
         ))}
       </ul>
       <form className="p-4 flex flex-wrap gap-3 items-end border-t border-slate-800" onSubmit={(e) => { e.preventDefault(); onAsk({ title: 'Approve a number', button: 'Approve number', body: { action: 'add_number', name, phone }, done: () => { setName(''); setPhone(''); return `${name} was added.`; }, lines: [['Name', name], ['Number', phone]] }); }}>
         <label className="text-xs text-slate-400">Registered name<input className={`${input} block mt-1 w-56`} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="text-xs text-slate-400">Mobile money number<input className={`${input} block mt-1 w-44`} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-        <button className={primary} disabled={name.trim().length < 2 || phone.replace(/\D/g, '').length < 9}>Add</button>
+        <button className={primary} disabled={name.trim().length < 2 || phone.replace(/\D/g, '').length < 9}>Add number</button>
       </form>
+      <BankForm onAsk={onAsk} />
     </section>
+  );
+}
+
+/** The bank says whose account it is before anyone approves it. */
+function BankForm({ onAsk }: { onAsk: (a: Ask) => void }) {
+  const { data, error } = useSWR<{ banks: string[] }>(`${URL}?banks=1`, (u: string) => call<{ banks: string[] }>(u), { revalidateOnFocus: false, shouldRetryOnError: false });
+  const [bank, setBank] = useState(''); const [account, setAccount] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const check = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await call<{ accountName: string; accountNumber: string }>(URL, { action: 'check_account', bankName: bank, accountNumber: account });
+      onAsk({ title: 'Approve a bank account', button: 'Approve account', body: { action: 'add_account', bankName: bank, accountNumber: r.accountNumber }, done: () => { setAccount(''); return `${r.accountName}'s account was added.`; }, lines: [['Account owner', r.accountName], ['Bank', bank], ['Account number', r.accountNumber], ['Check', 'Only continue if this is the right owner.']] });
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  if (error) return <p className="p-4 text-xs text-slate-500 border-t border-slate-800">Bank accounts are not available: {(error as Error).message}</p>;
+  return (
+    <form className="p-4 flex flex-wrap gap-3 items-end border-t border-slate-800" onSubmit={(e) => { e.preventDefault(); void check(); }}>
+      <label className="text-xs text-slate-400">Bank<select className={`${input} block mt-1 w-56`} value={bank} onChange={(e) => setBank(e.target.value)}><option value="">{data ? 'Choose a bank' : 'Loading…'}</option>{data?.banks.map((b) => <option key={b}>{b}</option>)}</select></label>
+      <label className="text-xs text-slate-400">Account number<input className={`${input} block mt-1 w-44`} value={account} onChange={(e) => setAccount(e.target.value)} /></label>
+      <button className={primary} disabled={busy || !bank || account.trim().length < 6}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Check account</button>
+      {err && <p role="alert" className="w-full text-sm text-red-300">{err}</p>}
+    </form>
   );
 }
 

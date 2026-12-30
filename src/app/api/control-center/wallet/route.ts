@@ -2,19 +2,21 @@
  * Control Center - the MarzPay account.
  *   GET                      balance (read live), recent MarzPay transactions, withdrawals, approved numbers, and what
  *                            the signed-in person may withdraw now. Super admins also get everyone's limits.
- *   GET ?fee=1&amount&payee  MarzPay's fee for an amount
- *   POST { action }          withdraw | recheck | not_sent | limits | add_number | number_active
+ *   GET ?fee=1&amount&payee  MarzPay's fee for an amount, to a phone and to a bank
+ *   GET ?banks=1             banks MarzPay can send to (super admin)
+ *   POST { action }          withdraw | recheck | not_sent | limits | add_number | check_account | add_account | number_active
  * withdraw, and anything that lets money out more easily, needs the password and an authenticator code.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp, controlAudit, getTotpStatus, reauthenticate } from '@/lib/control/auth';
 import { requireControl } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
-import { getBalance, listMarzTransactions, marzConfigured, payoutCharge } from '@/lib/payments/marzpay';
+import { checkBankAccount, getBalance, listBanks, listMarzTransactions, marzConfigured } from '@/lib/payments/marzpay';
 import { paymentCallbackUrl } from '@/lib/payments/callback-url';
 import { isReference } from '@/lib/payments/rules';
+import { cleanAccountNumber } from '@/lib/wallet/rules';
 import {
-  addPayee, limitReason, listOperatorLimits, listPayees, listWithdrawals, markNotSent, myPosition, setLimits, setPayeeActive, syncWithdrawal, withdraw,
+  addBankAccount, addPayee, limitReason, listOperatorLimits, listPayees, listWithdrawals, markNotSent, myPosition, setLimits, setPayeeActive, syncWithdrawal, withdraw, withdrawalFees,
 } from '@/lib/wallet/service';
 
 export const runtime = 'nodejs';
@@ -22,16 +24,19 @@ export const maxDuration = 90;
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const g = await requireControl(req, sp.get('fee') ? 'wallet.withdraw' : 'wallet.view');
+  const g = await requireControl(req, sp.get('fee') ? 'wallet.withdraw' : sp.get('banks') ? 'wallet.limits' : 'wallet.view');
   if (g.res) return g.res;
   const { user } = g;
   if (!marzConfigured()) return NextResponse.json({ success: true, configured: false });
 
+  if (sp.get('banks')) {
+    const r = await listBanks();
+    return r.ok === true ? NextResponse.json({ success: true, banks: r.banks }) : NextResponse.json({ error: r.error }, { status: 502 });
+  }
   if (sp.get('fee')) {
-    const amount = Number(sp.get('amount')); const payee = (await listPayees()).find((p) => p.id === Number(sp.get('payee')) && p.active);
-    if (!payee || !Number.isInteger(amount) || amount <= 0) return NextResponse.json({ error: 'Choose a number and an amount' }, { status: 400 });
-    const fee = await payoutCharge(amount, payee.phone);
-    return fee.ok === true ? NextResponse.json({ success: true, feeUgx: fee.chargeUgx }) : NextResponse.json({ error: fee.error }, { status: 502 });
+    const amount = Number(sp.get('amount'));
+    if (!Number.isInteger(amount) || amount <= 0) return NextResponse.json({ error: 'Enter an amount' }, { status: 400 });
+    return NextResponse.json({ success: true, fees: await withdrawalFees(amount, Number(sp.get('payee')) || null) });
   }
 
   const superAdmin = controlCan(user, 'wallet.limits'); const canWithdraw = controlCan(user, 'wallet.withdraw');
@@ -77,9 +82,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, withdrawal: w });
   }
 
+  // Shows whose account it is before it is approved. Changes nothing.
+  if (action === 'check_account') {
+    const account = cleanAccountNumber(String(body.accountNumber ?? '')); const bank = String(body.bankName ?? '').trim();
+    if (!account || !bank) return bad('Choose a bank and enter a valid account number');
+    const r = await checkBankAccount(bank, account);
+    return r.ok === true ? NextResponse.json({ success: true, accountName: r.accountName, accountNumber: account }) : bad(r.error);
+  }
+
   // Making it harder to take money out needs no second check; everything else does.
   const tightening = action === 'number_active' && body.active === false;
-  if (!['not_sent', 'limits', 'add_number', 'number_active'].includes(action)) return bad('Unknown action');
+  if (!['not_sent', 'limits', 'add_number', 'add_account', 'number_active'].includes(action)) return bad('Unknown action');
   if (!tightening) {
     const who = await reauthenticate(user, password, code, ip);
     if (who.ok === false) {
@@ -91,6 +104,7 @@ export async function POST(req: NextRequest) {
   const r = action === 'not_sent' ? await markNotSent(user, body.reference, ip)
     : action === 'limits' ? await setLimits(user, Number(body.userId), l ? { maxUgx: Number(l.maxUgx), maxPercent: Number(l.maxPercent), dailyUgx: Number(l.dailyUgx), monthlyUgx: Number(l.monthlyUgx) } : null, ip)
     : action === 'add_number' ? await addPayee(user, String(body.name ?? ''), String(body.phone ?? ''), ip)
+    : action === 'add_account' ? await addBankAccount(user, String(body.bankName ?? ''), String(body.accountNumber ?? ''), ip)
     : await setPayeeActive(user, Number(body.id), body.active === true, ip);
   return r.ok === true ? NextResponse.json({ success: true }) : bad(r.error, r.status);
 }
