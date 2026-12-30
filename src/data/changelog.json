@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T16:43:37.985Z",
-  "last_commit": "bc58640515fa73cfb688b15ef7f4762c7e391c7a",
+  "generated_at": "2026-12-30T17:04:27.213Z",
+  "last_commit": "c044ab647ba1dd47ee9fa20e384e2794e33a9862",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11126,7 +11126,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.53.0",
+      "date": "2026-12-30",
+      "release_type": "minor",
+      "title": "Attendance machines follow the subscription: a school adds a machine by serial number and one scan, pays a fee for a machine beyond its plan, and sees why a machine is stopped. Xhenvolt can block, unblock, allow for some days and bring back scans kept while it was stopped. The rule is off until a super admin switches it on.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Attendance machines follow the subscription: a school adds a machine by serial number and one scan, pays a fee for a machine beyond its plan, and sees why a machine is stopped. Xhenvolt can block, unblock, allow for some days and bring back scans kept while it was stopped. The rule is off until a super admin switches it on."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.52.1"
+  "app_version": "2.53.0"
 }

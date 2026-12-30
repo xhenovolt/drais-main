@@ -138,7 +138,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * PUT /api/attendance/zk/devices
- * Update device metadata (name, location, model, status).
+ * Update device metadata (name, location, model). Whether a machine is blocked is decided by Xhenvolt, not here.
  */
 export async function PUT(req: NextRequest) {
   const session = await getSessionSchoolId(req);
@@ -148,7 +148,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { id, device_name, location, model, status, role_label } = body;
+    const { id, device_name, location, model, role_label } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Device ID required' }, { status: 400 });
@@ -168,11 +168,10 @@ export async function PUT(req: NextRequest) {
          device_name = COALESCE(?, device_name),
          location = COALESCE(?, location),
          model_name = COALESCE(?, model_name),
-         status = COALESCE(?, status),
          role_label = COALESCE(?, role_label),
          updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND school_id = ?`,
-      [device_name || null, location || null, model || null, status || null, role_label || null, id, session.schoolId],
+      [device_name || null, location || null, model || null, role_label || null, id, session.schoolId],
     );
 
     await logAudit({
@@ -181,7 +180,7 @@ export async function PUT(req: NextRequest) {
       action: AuditAction.UPDATED_STAFF, // closest available
       entityType: 'device',
       entityId: id,
-      details: { device_name, location, model, status, role_label },
+      details: { device_name, location, model, role_label },
       ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown',
     });
 
@@ -211,11 +210,15 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const existing = await query(
-      'SELECT sn FROM devices WHERE id = ? AND school_id = ? AND deleted_at IS NULL',
+      'SELECT sn, status FROM devices WHERE id = ? AND school_id = ? AND deleted_at IS NULL',
       [id, session.schoolId],
     );
     if (!existing || existing.length === 0) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
+    }
+    // Removing overwrites the status, and the machine's next connection would then switch it back on.
+    if (['suspended', 'retired', 'released'].includes(String(existing[0].status))) {
+      return NextResponse.json({ error: 'Xhenvolt has blocked this machine. Contact Xhenvolt to remove it.' }, { status: 409 });
     }
 
     await query(

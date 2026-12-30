@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { processAttendance, mapDeviceUserToStudent } from '@/services/attendance/attendanceEngine';
+import { STOPPED_MESSAGE, machineGate } from '@/lib/machines/service';
 import type { AttendanceRecord } from '@/services/attendance/attendanceEngine';
 
 /**
@@ -42,7 +43,7 @@ async function validateWebhookSecret(
   const connection = await getConnection();
   try {
     const [devices] = await connection.execute<any[]>(
-      `SELECT id, school_id, device_name, device_identifier, webhook_secret, status
+      `SELECT id, sn, school_id, device_name, device_identifier, webhook_secret, status
        FROM devices
        WHERE device_identifier = ? AND device_type = 'zkteco'`,
       [deviceIdentifier]
@@ -164,6 +165,8 @@ export async function POST(req: NextRequest) {
     }
     
     const device = validation.device;
+    const gate = device.sn ? await machineGate(String(device.sn)) : null;
+    if (gate && !gate.allowed) return NextResponse.json({ error: STOPPED_MESSAGE[gate.reason!] }, { status: 403 });
     
     // Map device_user_id to student_id
     const studentId = await mapDeviceUserToStudent(

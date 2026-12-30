@@ -13,6 +13,8 @@
  * of a school session. `validateDeviceAction` is PURE and unit-tested.
  */
 import { query } from '@/lib/control/db';
+import { forgetGates } from '@/lib/machines/service';
+import { ensureMachineSchema } from '@/lib/machines/schema';
 import { controlAudit } from '@/lib/control/auth';
 import { releaseDevice, acquireDevice, decommissionDevice, type TransferActor } from '@/lib/devices/transfer-service';
 
@@ -195,20 +197,27 @@ async function loadDevice(sn: string) {
 
 export interface DeviceActionResult { ok: boolean; reason?: string; status?: string; assignedTo?: number }
 
+interface DeviceActionArgs {
+  sn: string; action: PlatformDeviceAction; toSchoolId?: number | null;
+  reason?: string | null; operatorId: number; ip?: string | null;
+}
+
 /**
  * Run a platform device action. Returns { ok:false, reason } for a bad state
  * (surface as 400) and throws only on unexpected failures.
  */
-export async function runDeviceAction(args: {
-  sn: string; action: PlatformDeviceAction; toSchoolId?: number | null;
-  reason?: string | null; operatorId: number; ip?: string | null;
-}): Promise<DeviceActionResult> {
+export async function runDeviceAction(args: DeviceActionArgs): Promise<DeviceActionResult> {
+  try { return await act(args); } finally { forgetGates(); }
+}
+
+async function act(args: DeviceActionArgs): Promise<DeviceActionResult> {
   const dev = await loadDevice(args.sn);
   if (!dev) return { ok: false, reason: 'Device not found' };
   const actor = controlActor(args.operatorId, dev.school_id);
   const audit = (action: string, meta: Record<string, unknown>) =>
     controlAudit(args.operatorId, action, `devices:${args.sn}`, meta, args.ip ?? null);
 
+  await ensureMachineSchema();
   switch (args.action) {
     case 'assign': {
       const to = Number(args.toSchoolId);
@@ -219,7 +228,7 @@ export async function runDeviceAction(args: {
       if (!gate.allowed) return { ok: false, reason: gate.reason };
       if (dev.school_id == null) {
         // Never-owned device → direct claim (no prior enrollments to archive).
-        await query(`UPDATE devices SET school_id = ?, status = 'active', updated_at = NOW() WHERE sn = ?`, [to, args.sn]);
+        await query(`UPDATE devices SET school_id = ?, status = 'active', linked_at = UTC_TIMESTAMP(), updated_at = NOW() WHERE sn = ?`, [to, args.sn]);
         await query(
           `INSERT INTO device_transfers (device_sn, from_school_id, to_school_id, initiated_by, status, reason, completed_at)
            VALUES (?, NULL, ?, ?, 'acquired', ?, NOW())`,
@@ -245,12 +254,12 @@ export async function runDeviceAction(args: {
     }
     case 'suspend': {
       if (dev.status === 'retired') return { ok: false, reason: 'Device is retired' };
-      await query(`UPDATE devices SET status = 'suspended', is_online = FALSE, updated_at = NOW() WHERE sn = ?`, [args.sn]);
-      await audit('device_suspended', { from_status: dev.status });
+      await query(`UPDATE devices SET status = 'suspended', is_online = FALSE, block_reason = ?, updated_at = NOW() WHERE sn = ?`, [args.reason?.trim() || null, args.sn]);
+      await audit('device_suspended', { from_status: dev.status, reason: args.reason ?? null });
       return { ok: true, status: 'suspended' };
     }
     case 'activate': {
-      await query(`UPDATE devices SET status = 'active', updated_at = NOW() WHERE sn = ?`, [args.sn]);
+      await query(`UPDATE devices SET status = 'active', block_reason = NULL, updated_at = NOW() WHERE sn = ?`, [args.sn]);
       await audit('device_activated', { from_status: dev.status });
       return { ok: true, status: 'active' };
     }

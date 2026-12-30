@@ -406,7 +406,7 @@ export const config = {
      *   the app, attendance simply stops arriving. Belt and braces is correct
      *   here. See src/lib/routes/auth-scope.ts for the protocol reasoning.
      */
-    '/((?!_next/static|_next/image|favicon.ico|public/|iclock/|api/zk-handler).*)',
+    '/((?!_next/static|_next/image|favicon.ico|public/|iclock/|m/[^/]+/iclock/|api/zk-handler).*)',
   ],
 };
 

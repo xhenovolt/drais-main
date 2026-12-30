@@ -42,7 +42,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { upsertEnrollment, setCaptureStatus, looksLikeIpAddress } from '@/lib/biometric/enrollment-service';
+import { ensureMachineSchema } from '@/lib/machines/schema';
 import { ensureDevicesCanonicalSchema } from '@/lib/devices/migrations/devices-canonical-schema';
+import { STOPPED_MESSAGE, machineGate, ruleOn } from '@/lib/machines/service';
 import { getEnrolledFingerIndices } from '@/lib/biometric/template-service';
 import { suggestNextFinger, fingerLabel } from '@/lib/biometric/fingers';
 
@@ -209,6 +211,8 @@ export async function POST(req: NextRequest) {
   // Priority: device's own answer (TCP) → explicit body.device_sn →
   // registered device row matching this LAN IP. Never the IP itself.
   let deviceSn: string | null = await readDeviceSerial(zk);
+  // Only the machine's own answer shows that it is really here; a typed serial number must not link anything.
+  const answered = !!deviceSn;
   if (!deviceSn && explicitSn) deviceSn = explicitSn;
   if (!deviceSn) {
     try {
@@ -234,18 +238,27 @@ export async function POST(req: NextRequest) {
   // Register/refresh the device row so the serial↔school binding exists.
   try {
     await ensureDevicesCanonicalSchema();
+    await ensureMachineSchema();
     await query(
       `INSERT INTO devices (sn, ip_address, school_id, status, last_seen)
        VALUES (?, ?, ?, 'active', NOW())
        ON DUPLICATE KEY UPDATE
          ip_address = VALUES(ip_address),
+         linked_at = IF(school_id IS NULL AND VALUES(school_id) IS NOT NULL, UTC_TIMESTAMP(), linked_at),
          school_id = COALESCE(school_id, VALUES(school_id)),
          last_seen = NOW(),
          updated_at = CURRENT_TIMESTAMP`,
-      [deviceSn, device_ip, schoolId],
+      [deviceSn, device_ip, answered ? schoolId : null],
     );
   } catch (e: any) {
     console.warn('[LOCAL-ENROLL] device upsert (non-fatal):', e.message);
+  }
+
+  const gate = await machineGate(deviceSn);
+  const elsewhere = gate.schoolId != null && gate.schoolId !== schoolId;
+  if (!gate.allowed || elsewhere || (gate.schoolId == null && await ruleOn())) {
+    try { await zk.disconnect(); } catch {}
+    return NextResponse.json({ error: STOPPED_MESSAGE[elsewhere ? 'unlinked' : gate.reason ?? 'unlinked'] }, { status: 403 });
   }
 
   // ── 3. Fetch all device users — REQUIRED, fatal on failure ────────────────

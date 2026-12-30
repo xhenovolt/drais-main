@@ -48,7 +48,8 @@ export async function GET(req: NextRequest) {
 
   // Worst first, so a caller that shows one line shows the one that matters.
   const alerts = limits
-    .filter((l) => l.severity !== 'ok')
+    // Machines say so on their own page, where one beyond the plan can be paid for; nothing else is refused because of them.
+    .filter((l) => l.severity !== 'ok' && l.key !== 'devices')
     .sort((a, b) => b.percent - a.percent);
 
   return NextResponse.json({

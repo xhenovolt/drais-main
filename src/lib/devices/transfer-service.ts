@@ -57,6 +57,7 @@
  */
 import { query } from '@/lib/db';
 import { logAudit, AuditAction } from '@/lib/audit';
+import { ensureMachineSchema } from '@/lib/machines/schema';
 import { ensureDeviceOwnershipSchema } from '@/lib/devices/migrations/devices-ownership-schema';
 
 export interface TransferActor {
@@ -264,10 +265,13 @@ async function finishAcquire(
     } catch { /* table may be absent on older deploys — best effort */ }
   }
 
-  // 2. Move device ownership.
+  // 2. Move device ownership. What the last school paid for, was allowed or kept secret stays behind.
+  await ensureMachineSchema();
   await query(
     `UPDATE devices
-        SET school_id = ?, status = 'active', updated_at = CURRENT_TIMESTAMP
+        SET school_id = ?, status = 'active', updated_at = CURRENT_TIMESTAMP,
+            linked_at = UTC_TIMESTAMP(), fee_paid_until = NULL, allowed_until = NULL, block_reason = NULL,
+            access_key_hash = NULL, access_key_at = NULL, access_key_used_at = NULL
       WHERE sn = ?`,
     [toSchoolId, deviceSn],
   );

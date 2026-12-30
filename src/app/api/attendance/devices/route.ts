@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
 
     // Fetch generic biometric devices
     if (deviceType === 'all' || (deviceType !== 'dahua')) {
-      const typeFilter = deviceType === 'all' ? '' : `AND device_type = '${deviceType}'`;
+      const typeFilter = deviceType === 'all' ? '' : 'AND b.device_type = ?';
       const [biometricDevices] = await connection.execute(
         `SELECT 
           b.id,
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
           b.updated_at
         FROM biometric_devices b
         WHERE b.school_id = ? ${status ? 'AND b.status = ?' : ''} ${typeFilter}`,
-        status ? [schoolId, status] : [schoolId]
+        [schoolId, ...(status ? [status] : []), ...(typeFilter ? [deviceType] : [])]
       );
       devices = [...devices, ...(biometricDevices as any[])];
     }

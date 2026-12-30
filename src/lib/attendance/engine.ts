@@ -280,6 +280,8 @@ export async function evaluateDay(
   personId: number,
   roleType: 'student' | 'staff',
   attendanceDate: Date,
+  /** quiet: only work out the day. No messages and no live events, for days brought back long afterwards. */
+  opts: { quiet?: boolean } = {},
 ): Promise<void> {
   await ensureAttendanceEngineSchema();
 
@@ -491,7 +493,7 @@ export async function evaluateDay(
     // component — see fanoutDeparture) makes this safe to call on every re-evaluation
     // of the day: only the first genuine departure per day per policy sends.
     const lastEvent = finalDepartureEvent(events);
-    if (lastEvent) {
+    if (lastEvent && !opts.quiet) {
       const departureEvent: AttendanceDepartureRecordedEvent = {
         schoolId, personId, roleType,
         attendanceDate: formatDate(dayStart),
@@ -516,6 +518,8 @@ export async function evaluateDay(
   } catch (err) {
     console.warn('[attendance-engine] derived-event stamp failed', err);
   }
+
+  if (opts.quiet) return;
 
   // 7. PHASE 5 — emit attendance.record.upserted onto the event bus.
   //    The fanout subscriber matches policies and enqueues outbox

@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const { reference } = await ctx.params;
   const own = isReference(reference) ? await getPayment(reference, s.schoolId) : null;
   if (!own) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const may = own.purpose === 'subscription' ? await mayPaySubscription(s) : await canAny(s, ['comm.settings.manage', 'comm.dispatch.send'], ['admin']);
+  const may = own.purpose === 'subscription' || own.purpose === 'machine' ? await mayPaySubscription(s) : await canAny(s, ['comm.settings.manage', 'comm.dispatch.send'], ['admin']);
   if (!may) return NextResponse.json({ error: 'Only a school administrator can view payments' }, { status: 403 });
 
   // If the check fails, show what we know; the scheduled check tries again.

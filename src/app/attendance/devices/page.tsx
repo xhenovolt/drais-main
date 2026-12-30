@@ -18,6 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import DeviceReconciliationModal from '@/components/attendance/DeviceReconciliationModal';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import PushTemplatesModal from '@/components/attendance/PushTemplatesModal';
+import { MachinesPanel } from '@/components/machines/MachinesPanel';
 import DeviceUptimePanel from '@/components/attendance/DeviceUptimePanel';
 
 function formatTimeAgo(t: (k: string, v?: any) => string, seconds: number): string {
@@ -131,6 +132,8 @@ export default function DevicesPage() {
             {t('devicesPages.devices.refresh')}
           </button>
         </div>
+
+        <MachinesPanel onChange={() => mutate()} />
 
         {/* Summary */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">

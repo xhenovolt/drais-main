@@ -22,6 +22,7 @@
  * derived layer is fed exactly like live ingestion via evaluatePunch.
  */
 import { query, withTransaction } from '@/lib/db';
+import { STOPPED_MESSAGE, machineGate } from '@/lib/machines/service';
 import { evaluatePunch } from '@/lib/attendance/engine';
 import { resolveTimePolicy, getDeviceTimeContext } from '@/lib/attendance/device-clock';
 import { ensureAcquisitionSchema } from './schema';
@@ -103,6 +104,9 @@ export async function commitAcquisition(args: {
     throw new Error(`Only a validated batch can be saved (current status: ${batch.status})`);
   }
   if (!batch.device_sn) throw new Error('Batch has no device serial — cannot attribute punches');
+
+  const gate = await machineGate(batch.device_sn);
+  if (!gate.allowed) throw new Error(STOPPED_MESSAGE[gate.reason!]);
 
   const deviceCtx = await getDeviceTimeContext(batch.device_sn);
   const policy = await resolveTimePolicy(schoolId);

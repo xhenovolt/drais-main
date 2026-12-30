@@ -491,6 +491,7 @@
   {"path":"/api/localization/coverage","methods":["GET"]},
   {"path":"/api/localization/reference","methods":["GET","PATCH"]},
   {"path":"/api/lookups/student-profile","methods":["GET"]},
+  {"path":"/api/machines","methods":["GET","POST"]},
   {"path":"/api/marks-migration/analyze","methods":["POST"]},
   {"path":"/api/marks-migration/execute","methods":["POST"]},
   {"path":"/api/marks-migration/history","methods":["GET"]},

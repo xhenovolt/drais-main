@@ -16,6 +16,7 @@ import { schoolLocalToday } from '@/lib/datetime/local-date';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { resolveIdentity } from '@/lib/biometric/identity/resolve';
+import { STOPPED_MESSAGE, machineGate, ruleOn } from '@/lib/machines/service';
 import { recordRawEvent } from '@/lib/attendance/engine';
 import { decidePunchTime, getDeviceTimeContext, resolveTimePolicy, measureBatchOffsetSeconds, persistDeviceClockOffset } from '@/lib/attendance/device-clock';
 import { normalizeDeviceDateTime } from '@/lib/attendance/adms-protocol';
@@ -513,6 +514,13 @@ export async function POST(req: NextRequest) {
 
   if (!ip) {
     return NextResponse.json({ error: 'Provide device_ip or a valid device_sn' }, { status: 400 });
+  }
+
+  // Reading scans or enrolling people straight from a machine follows the same rule as scans it sends itself.
+  if (['pull_attendance', 'stage_pull', 'enroll', 'capture_finger', 'save_template'].includes(action)) {
+    const known = device_sn || (await query('SELECT sn FROM devices WHERE lan_ip = ? AND school_id = ? LIMIT 1', [ip, session.schoolId]))?.[0]?.sn;
+    const gate = known ? await machineGate(String(known)) : { allowed: !(await ruleOn()), reason: 'unlinked' as const };
+    if (!gate.allowed) return NextResponse.json({ error: STOPPED_MESSAGE[gate.reason!] }, { status: 403 });
   }
 
   try {

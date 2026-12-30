@@ -21,6 +21,7 @@
  */
 import { isClosedByEnteredHoliday, isClosedPublicHoliday } from '@/lib/attendance/insights/school-days';
 import { query } from '@/lib/db';
+import { heldBetween } from '@/lib/machines/service';
 import { resolveTimePolicy } from '@/lib/attendance/device-clock';
 import { evaluateDay } from '@/lib/attendance/engine';
 
@@ -97,6 +98,9 @@ export async function finalizeDay(schoolId: number, dateStr?: string, opts: { mi
     [schoolId, utcStart, utcEnd],
   ).catch(() => [{ n: 0 }])) as any[];
   if (Number(punchRows[0]?.n || 0) < 3) return { date, staff: 0, students: 0, skipped: true };
+
+  // A stopped machine kept scans aside that day: the people who used it would wrongly be called absent.
+  if (await heldBetween(schoolId, utcStart, utcEnd)) return { date, staff: 0, students: 0, skipped: true };
 
   const dateObj = new Date(`${date}T00:00:00`);
 

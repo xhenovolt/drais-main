@@ -21,6 +21,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { STOPPED_MESSAGE, machineGate } from '@/lib/machines/service';
 import { getEnrolledFingerIndices } from '@/lib/biometric/template-service';
 import { suggestNextFinger, fingerLabel } from '@/lib/biometric/fingers';
 
@@ -69,6 +70,8 @@ export async function POST(req: NextRequest) {
   if (!deviceRows?.length) {
     return NextResponse.json({ error: 'Device not found' }, { status: 404 });
   }
+  const gate = await machineGate(device_sn);
+  if (!gate.allowed) return NextResponse.json({ error: STOPPED_MESSAGE[gate.reason!] }, { status: 403 });
   const deviceSchoolId = Number(deviceRows[0].school_id) || session.schoolId;
 
   // Which finger? Same rule as local-enroll: a second click adds a NEW finger by default rather than

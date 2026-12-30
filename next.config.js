@@ -180,6 +180,11 @@ const nextConfig = {
         source: '/iclock/:path*',
         destination: '/api/zk-handler',
       },
+      // The same, for a machine that was given its own secret address.
+      {
+        source: '/m/:machine_key/iclock/:path*',
+        destination: '/api/zk-handler',
+      },
     ];
   },
 };

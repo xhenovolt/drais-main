@@ -30,6 +30,7 @@ import { drainOutboxOpportunistically, drainNotificationOutbox } from '@/lib/not
 import { runDeviceStatusSweepOpportunistically } from '@/lib/devices/device-status-sweep';
 import { reconcileOpportunistically } from '@/lib/payments/service';
 import { ensureDevicesCanonicalSchema, ensureDeviceSchoolIdNullable } from '@/lib/devices/migrations/devices-canonical-schema';
+import { holdUpload, machineGate, proveClaim, type Gate } from '@/lib/machines/service';
 import { admsUploadAck, normalizeDeviceDateTime, parseZKBody } from '@/lib/attendance/adms-protocol';
 
 /**
@@ -63,6 +64,20 @@ function getSerialNumber(req: NextRequest): string | null {
 }
 
 /** Get client IP for logging. */
+/**
+ * What the machine called: /iclock/<path>, or /m/<secret>/iclock/<path> when it has its own secret address. Depending on
+ * the host, a rewrite leaves these in the address or turns them into query parameters, so both are read. The secret is
+ * taken out of what gets logged.
+ */
+function readAddress(url: URL): { qs: string; machineKey: string | null; path: string } {
+  const own = /^\/m\/([^/]+)\/iclock\//.exec(url.pathname);
+  const path = (url.searchParams.get('path') || /\/iclock\/(.+)$/.exec(url.pathname)?.[1] || '').toLowerCase();
+  const machineKey = own?.[1] ?? url.searchParams.get('machine_key');
+  const rest = new URLSearchParams(url.searchParams);
+  rest.delete('machine_key');
+  return { qs: url.searchParams.has('machine_key') ? `?${rest}` : url.search, machineKey, path };
+}
+
 function getClientIP(req: NextRequest): string {
   return (
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -607,8 +622,9 @@ async function upsertDevice(
          -- A device the platform (Xhenvolt Control) has deliberately suspended
          -- or retired must NOT be auto-resurrected by its own heartbeat; only a
          -- normal 'active'/other device gets flipped back to active.
-         status = IF(status IN ('suspended','retired'), status, 'active'),
-         deleted_at = IF(status IN ('suspended','retired'), deleted_at, NULL),
+         -- 'released' too: it waits for its next school and must not go back to the last one.
+         status = IF(status IN ('suspended','retired','released'), status, 'active'),
+         deleted_at = IF(status IN ('suspended','retired','released'), deleted_at, NULL),
          school_id = COALESCE(school_id, VALUES(school_id)),
          updated_at = CURRENT_TIMESTAMP`,
       [sn, ip, options, pushVer, schoolId],
@@ -1191,7 +1207,7 @@ async function processFingerprint(
 async function handleGET(req: NextRequest) {
   const sn = getSerialNumber(req);
   const url = new URL(req.url);
-  const qs = url.search;
+  const { qs, machineKey } = readAddress(url);
   const ip = getClientIP(req);
   const ua = req.headers.get('user-agent') || '';
   const options = url.searchParams.get('options');
@@ -1275,8 +1291,8 @@ async function handleGET(req: NextRequest) {
     });
     const syncStatePromise = updateDeviceSyncState(sn, schoolId);
 
-    // Check command queue
-    const pending = await getPendingCommand(sn);
+    // Check command queue. A stopped machine gets no commands; they wait for it.
+    const pending = (await machineGate(sn, machineKey)).allowed ? await getPendingCommand(sn) : null;
 
     // Await background writes (don't block response but ensure they complete)
     await Promise.allSettled([rawLogPromise, upsertPromise, sysLogPromise, heartbeatLogPromise, syncStatePromise]);
@@ -1333,11 +1349,10 @@ async function handleGET(req: NextRequest) {
 async function handlePOST(req: NextRequest) {
   const sn = getSerialNumber(req);
   const url = new URL(req.url);
-  const qs = url.search;
+  const { qs, machineKey, path } = readAddress(url);
   const ip = getClientIP(req);
   const ua = req.headers.get('user-agent') || '';
   const table = (url.searchParams.get('table') || 'ATTLOG').toUpperCase();
-  const path = (url.searchParams.get('path') || '').toLowerCase();
 
   // Same self-heal as GET — POST can arrive first (e.g. a device that
   // reconnects mid-sync) and would hit the same NOT NULL violation.
@@ -1354,7 +1369,7 @@ async function handlePOST(req: NextRequest) {
   let rawBody = '';
   let rawLogId: number | null = null;
   let schoolId: number | null = null; // resolved from device record
-  let deviceStatus: string | null = null; // 'active' | 'suspended' | 'retired' | ...
+  let gate: Gate = { allowed: true, reason: null, schoolId: null };
 
   try {
     // ════════════════════════════════════════════════════════════════════════
@@ -1368,14 +1383,18 @@ async function handlePOST(req: NextRequest) {
       bodyPreview: rawBody.substring(0, 200),
     });
 
-    // Resolve school + platform status ASAP (needed for raw log + the
-    // suspended/retired ingest gate below).
+    // Resolve school + whether this machine may count scans ASAP (needed for
+    // the raw log and for the gate below).
     if (sn) {
       const drow = (await query(
         'SELECT school_id, status FROM devices WHERE sn = ? LIMIT 1', [sn],
       ).catch(() => [])) as any[];
       schoolId = drow[0]?.school_id ?? null;
-      deviceStatus = drow[0]?.status ?? null;
+      // Nobody's machine: a scan now may be the proof a school is waiting for (Add New Machine).
+      if (table === 'ATTLOG' && path !== 'devicecmd' && (schoolId == null || drow[0]?.status === 'released')) {
+        schoolId = (await proveClaim(sn, parseZKBody(rawBody, table).records.filter((x) => x.USERID && normalizeCheckTime(x.CHECKTIME ?? '')).length)) ?? schoolId;
+      }
+      gate = await machineGate(sn, machineKey);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -1546,7 +1565,14 @@ async function handlePOST(req: NextRequest) {
     // After a successful ENROLL_BIO, the device POSTs fingerprint templates
     // via table=templatev10 or table=biodata. The payload may contain:
     //   PIN, FID, SIZE, VALID, TMP (same fields as FP lines in OPERLOG)
-    if (table === 'TEMPLATEV10' || table === 'BIODATA') {
+    if (!gate.allowed) {
+      // Not linked, not paid for, or taken out of service. It is still
+      // acknowledged below so it moves on instead of re-sending forever, and
+      // its scans are kept so a super admin can bring them back later.
+      if (table === 'ATTLOG') await holdUpload({ sn, schoolId, rawLogId, reason: gate.reason!, records: records.length, body: rawBody });
+      await logSystemEvent(sn, 'PUNCH', 'SKIPPED_DEVICE_OUT_OF_SERVICE',
+        JSON.stringify({ reason: gate.reason, table, recordCount: records.length }), ip, ua);
+    } else if (table === 'TEMPLATEV10' || table === 'BIODATA') {
       await logSystemEvent(sn, 'SYSTEM', 'INCOMING', rawBody.substring(0, 2000), ip, ua);
 
       for (let i = 0; i < records.length; i++) {
@@ -1681,14 +1707,6 @@ async function handlePOST(req: NextRequest) {
           }).catch(() => {});
         }
       });
-    } else if (deviceStatus === 'suspended' || deviceStatus === 'retired') {
-      // Platform (Xhenvolt Control) has taken this device out of service — it
-      // must record NO attendance. The raw payload is already persisted (STEP 2)
-      // for the audit trail; we simply do not turn these punches into attendance.
-      // The device is still ACK'd below so it advances its cursor rather than
-      // retrying forever.
-      await logSystemEvent(sn, 'PUNCH', 'SKIPPED_DEVICE_OUT_OF_SERVICE',
-        JSON.stringify({ status: deviceStatus, recordCount: records.length }), ip, ua);
     } else {
       // ATTLOG (or OPERLOG mixed in) — process each record individually
       await logSystemEvent(sn, 'PUNCH', 'INCOMING',
