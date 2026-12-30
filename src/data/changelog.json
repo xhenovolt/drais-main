@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T17:21:22.030Z",
-  "last_commit": "ea63eb4d8bb9aeced84f6e990cd89a420733b6db",
+  "generated_at": "2026-12-30T17:40:59.454Z",
+  "last_commit": "25918c463a7d6a2a5a811e1771c6c2cf1130683b",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11152,7 +11152,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.1",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Control Center: pay electricity, water and TV bills and buy airtime or data from the MarzPay balance, with the customer's name shown first and the electricity code kept; bank withdrawal fees match MarzPay's current price list; rechecking a settled withdrawal no longer reopens it",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center: pay electricity, water and TV bills and buy airtime or data from the MarzPay balance, with the customer's name shown first and the electricity code kept; bank withdrawal fees match MarzPay's current price list; rechecking a settled withdrawal no longer reopens it"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.0"
+  "app_version": "2.54.1"
 }

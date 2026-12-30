@@ -8,8 +8,8 @@ export const MIN_WITHDRAWAL_UGX = 500;
 export const MAX_WITHDRAWAL_UGX = 10_000_000;
 export const MIN_BANK_UGX = 2_500;
 
-/** MarzPay's published fee for a bank transfer (wallet.wearemarz.com, Public Pricing). It has no way to ask beforehand. */
-export const bankFeeUgx = (amount: number): number => (amount <= 250_000 ? 5_000 : amount <= 1_000_000 ? 7_500 : amount <= 5_000_000 ? 10_000 : 15_000);
+/** MarzPay's published fee for a bank transfer (wallet.wearemarz.com/pricing, read December 2026). It has no way to ask beforehand. */
+export const bankFeeUgx = (amount: number): number => (amount <= 250_000 ? 5_000 : amount <= 500_000 ? 6_000 : amount <= 1_000_000 ? 9_000 : amount <= 2_000_000 ? 13_500 : 16_500);
 /** The published phone fee. Only a stand-in until a number is chosen and MarzPay can be asked for the exact one. */
 export const phoneFeeUgx = (amount: number): number => (amount <= 50_000 ? 1_000 : amount <= 300_000 ? 1_500 : amount <= 750_000 ? 2_800 : 5_000);
 
@@ -84,8 +84,8 @@ export function effectiveLimit(i: LimitInput): EffectiveLimit {
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 const WHY: Record<LimitedBy, string> = {
-  none_set: 'No withdrawal limits have been set for you, so you cannot withdraw. Ask a super admin.',
-  per_withdrawal: 'your limit per withdrawal',
+  none_set: 'No withdrawal limits have been set for you, so you cannot take money out. Ask a super admin.',
+  per_withdrawal: 'your limit for one withdrawal or payment',
   percent: 'your share of the current balance',
   daily: 'what is left of your daily limit',
   monthly: 'what is left of your monthly limit',
@@ -95,10 +95,10 @@ const WHY: Record<LimitedBy, string> = {
 export const limitReason = (by: LimitedBy): string => WHY[by];
 
 /** Null when allowed, otherwise the reason in plain words. The fee must fit in the free balance as well. */
-export function refuseWithdrawal(amount: number, chargeUgx: number, e: EffectiveLimit): string | null {
-  if (!Number.isInteger(amount) || amount < MIN_WITHDRAWAL_UGX) return `The least you can withdraw is UGX ${fmt(MIN_WITHDRAWAL_UGX)}`;
+export function refuseWithdrawal(amount: number, chargeUgx: number, e: EffectiveLimit, verb: 'withdraw' | 'spend' = 'withdraw'): string | null {
+  if (!Number.isInteger(amount) || amount < MIN_WITHDRAWAL_UGX) return `The least you can ${verb} is UGX ${fmt(MIN_WITHDRAWAL_UGX)}`;
   if (e.by === 'none_set') return WHY.none_set;
-  if (amount > e.maxUgx) return `You can withdraw at most UGX ${fmt(e.maxUgx)} now (${WHY[e.by]})`;
+  if (amount > e.maxUgx) return `You can ${verb} at most UGX ${fmt(e.maxUgx)} now (${WHY[e.by]})`;
   if (amount + chargeUgx > e.freeUgx) return `The balance does not cover UGX ${fmt(amount)} plus MarzPay's fee of UGX ${fmt(chargeUgx)}`;
   return null;
 }
@@ -120,4 +120,36 @@ export function judgePayout(p: { status: string | null; mode: string | null; amo
   if (s !== 'completed') return { kind: 'wait' };
   if (p.currency !== 'UGX' || p.amountRaw !== p.expectedUgx) return { kind: 'review', reason: `MarzPay reports ${p.currency ?? '?'} ${p.amountRaw ?? '?'}, not UGX ${fmt(p.expectedUgx)}` };
   return { kind: 'completed' };
+}
+
+/* ── bills, airtime and data ──────────────────────────────────────────── */
+
+/** `withdrawal` is money sent to an approved number or account; the others buy something. All of them use the same limits. */
+export type SpendKind = 'withdrawal' | 'bill' | 'airtime';
+export const BILLS = ['LIGHT', 'NWSC', 'DSTV', 'GOTV'] as const;
+export type BillService = typeof BILLS[number];
+export type Service = BillService | 'airtime' | 'bundle';
+export const isBill = (s: unknown): s is BillService => (BILLS as readonly unknown[]).includes(s);
+export const isTv = (s: unknown): boolean => s === 'DSTV' || s === 'GOTV';
+export const isService = (s: unknown): s is Service => isBill(s) || s === 'airtime' || s === 'bundle';
+
+export const MIN_BILL_UGX = 1_000;
+export const MIN_AIRTIME_UGX = 500;
+/** MarzPay's published charge for one bill (wallet.wearemarz.com/pricing). Airtime and data are sold at their own price. */
+export const BILL_CHARGE_UGX = 1_200;
+
+/** Meter, water account or smartcard number without spaces or dashes; null when it cannot be one. */
+export function cleanMeter(raw: string): string | null {
+  const n = raw.replace(/[\s-]/g, '');
+  return /^\d{6,20}$/.test(n) ? n : null;
+}
+
+/** What MarzPay says about a purchase. Once it says completed the money is spent, so another amount is noted, not disputed. */
+export function judgePurchase(p: { status: string | null; mode: string | null; amountRaw: number | null; expectedUgx: number }):
+  { kind: 'wait' } | { kind: 'completed'; reason: string | null } | { kind: 'failed'; reason: string } {
+  const s = String(p.status ?? '').toLowerCase();
+  if (s === 'sandbox' || String(p.mode ?? '').toLowerCase() === 'sandbox') return { kind: 'failed', reason: 'MarzPay is in sandbox mode: nothing was bought and no real money moved' };
+  if (s === 'failed' || s === 'cancelled') return { kind: 'failed', reason: 'MarzPay did not complete it and puts the money back in the balance.' };
+  if (s !== 'completed') return { kind: 'wait' };
+  return { kind: 'completed', reason: p.amountRaw == null || p.amountRaw === p.expectedUgx ? null : `MarzPay reports UGX ${fmt(p.amountRaw)}, not UGX ${fmt(p.expectedUgx)}` };
 }

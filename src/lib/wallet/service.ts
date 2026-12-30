@@ -1,5 +1,6 @@
 /**
- * Taking money out of the MarzPay account.
+ * Taking money out of the MarzPay account: withdrawals here, bills and airtime in purchases.ts. Both share this
+ * ledger, its lock, the limits and the follow-up.
  *
  *  - Decisions are made one at a time: a lock is held while the balance is read fresh from MarzPay, the person's limits
  *    and what they already took are counted, and the withdrawal is written down. Two requests can never use the same money.
@@ -13,12 +14,12 @@ import type { Connection } from 'mysql2/promise';
 import { getConnection, query } from '@/lib/control/db';
 import { controlAudit, reauthenticate, type ControlUser } from '@/lib/control/auth';
 import { controlCan } from '@/lib/control/permissions';
-import { checkBankAccount, findBankTransferId, findPayoutId, getBalance, getBankTransfer, getPayout, payoutCharge, sendMoney, sendToBank, type MarzPayout } from '@/lib/payments/marzpay';
+import { checkBankAccount, findBankTransferId, findPayoutId, getBalance, getBankTransfer, getPayout, getPurchase, payoutCharge, sendMoney, sendToBank, type MarzPayout, type MarzPurchase } from '@/lib/payments/marzpay';
 import { MIN_SECONDS_BETWEEN_CHECKS, nextCheckMinutes, ugNetwork } from '@/lib/payments/rules';
 import { normalizeUgPhone } from '@/lib/sms/topup-math';
 import {
-  bankFeeUgx, canMoveWithdrawal, cleanAccountNumber, countsTowardLimits, effectiveLimit, isReserved, judgePayout, sameOwner, kampalaPeriods, limitReason, refuseWithdrawal, validateLimits,
-  phoneFeeUgx, MIN_BANK_UGX, MIN_WITHDRAWAL_UGX, type EffectiveLimit, type Limits, type WithdrawalStatus,
+  bankFeeUgx, canMoveWithdrawal, cleanAccountNumber, countsTowardLimits, effectiveLimit, isReserved, judgePayout, judgePurchase, sameOwner, kampalaPeriods, limitReason, refuseWithdrawal, validateLimits,
+  phoneFeeUgx, MIN_BANK_UGX, MIN_WITHDRAWAL_UGX, type EffectiveLimit, type Limits, type Service, type SpendKind, type WithdrawalStatus,
 } from './rules';
 import { ensureWalletSchema } from './schema';
 
@@ -29,29 +30,33 @@ export interface Withdrawal {
   id: number; reference: string; userId: number; userName: string | null; payeeName: string | null; phone: string | null; bankName: string | null; accountNumber: string | null;
   amountUgx: number; chargeUgx: number | null; balanceUgx: number | null; limitUgx: number | null; status: WithdrawalStatus; reason: string | null;
   providerUuid: string | null; createdAt: string; ageMinutes: number;
+  /** For a bill, airtime or data. `phone` is then the number bought for, or the contact number of a bill. */
+  kind: SpendKind; service: Service | null; meterNumber: string | null; area: string | null; itemName: string | null; token: string | null;
 }
 const COLUMNS = `w.id, w.reference, w.user_id, w.payee_name, w.phone, w.bank_name, w.account_number, w.amount_ugx, w.charge_ugx, w.balance_ugx, w.limit_ugx, w.status, w.reason, w.provider_uuid, w.created_at,
+  w.kind, w.service, w.meter_number, w.area, w.item_name, w.token,
   TIMESTAMPDIFF(MINUTE, w.created_at, NOW()) AS age_min`;
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const toWithdrawal = (r: any): Withdrawal => ({
   id: Number(r.id), reference: r.reference, userId: Number(r.user_id), userName: r.user_name ?? null, payeeName: r.payee_name, phone: r.phone, bankName: r.bank_name, accountNumber: r.account_number,
   amountUgx: Number(r.amount_ugx), chargeUgx: num(r.charge_ugx), balanceUgx: num(r.balance_ugx), limitUgx: num(r.limit_ugx), status: r.status, reason: r.reason,
   providerUuid: r.provider_uuid, createdAt: r.created_at, ageMinutes: Number(r.age_min ?? 0),
+  kind: r.kind, service: r.service, meterNumber: r.meter_number, area: r.area, itemName: r.item_name, token: r.token,
 });
 
-async function getWithdrawal(reference: string): Promise<Withdrawal | null> {
+export async function getWithdrawal(reference: string): Promise<Withdrawal | null> {
   const r = (await query(`SELECT ${COLUMNS}, u.name AS user_name FROM wallet_withdrawals w LEFT JOIN control_users u ON u.id = w.user_id WHERE w.reference = ? LIMIT 1`, [reference]) as any[])[0];
   return r ? toWithdrawal(r) : null;
 }
 
-export async function listWithdrawals(limit = 50): Promise<Withdrawal[]> {
+export async function listWithdrawals(what: 'withdrawals' | 'purchases' = 'withdrawals', limit = 50): Promise<Withdrawal[]> {
   await ensureWalletSchema();
-  return (await query(`SELECT ${COLUMNS}, u.name AS user_name FROM wallet_withdrawals w LEFT JOIN control_users u ON u.id = w.user_id ORDER BY w.id DESC LIMIT ?`, [limit]) as any[]).map(toWithdrawal);
+  return (await query(`SELECT ${COLUMNS}, u.name AS user_name FROM wallet_withdrawals w LEFT JOIN control_users u ON u.id = w.user_id WHERE w.kind ${what === 'withdrawals' ? '=' : '<>'} 'withdrawal' ORDER BY w.id DESC LIMIT ?`, [limit]) as any[]).map(toWithdrawal);
 }
 
 /* ── one transaction, holding the lock ────────────────────────────────── */
 
-async function locked<T>(work: (conn: Connection) => Promise<T>): Promise<T> {
+export async function locked<T>(work: (conn: Connection) => Promise<T>): Promise<T> {
   await ensureWalletSchema();
   const conn = await getConnection();
   try {
@@ -69,7 +74,7 @@ async function locked<T>(work: (conn: Connection) => Promise<T>): Promise<T> {
 }
 
 /** Unlike controlAudit this one must succeed: no record, no change. */
-const audit = (conn: Connection, userId: number | null, action: string, resource: string, metadata: Record<string, unknown>, ip: string | null) =>
+export const audit = (conn: Connection, userId: number | null, action: string, resource: string, metadata: Record<string, unknown>, ip: string | null) =>
   conn.query(`INSERT INTO control_audit_logs (user_id, action, resource, metadata, ip) VALUES (?, ?, ?, ?, ?)`, [userId, action, resource, JSON.stringify(metadata), ip]);
 
 /* ── what a person may take right now ─────────────────────────────────── */
@@ -79,7 +84,7 @@ const toLimits = (r: any): Limits | null => (r ? { maxUgx: Number(r.max_ugx), ma
 export interface Position { limits: Limits | null; usedTodayUgx: number; usedMonthUgx: number; reservedUgx: number; effective: EffectiveLimit }
 
 /** With `conn` (holding the lock) the rows are read FOR UPDATE, which always sees the latest saved data. */
-async function position(user: { id: number; role: string }, availableUgx: number, conn?: Connection): Promise<Position> {
+export async function position(user: { id: number; role: string }, availableUgx: number, conn?: Connection): Promise<Position> {
   const run = async (sql: string, p: unknown[]) => (conn ? ((await conn.query(`${sql} FOR UPDATE`, p)) as any)[0] : await query(sql, p)) as any[];
   const { dayStart, monthStart } = kampalaPeriods(Date.now());
   const limits = toLimits((await run(`SELECT max_ugx, max_percent, daily_ugx, monthly_ugx FROM wallet_limits WHERE user_id = ?`, [user.id]))[0]);
@@ -223,16 +228,19 @@ export async function withdrawalFees(amount: number, payeeId: number | null): Pr
   return { phone: live?.ok ? { feeUgx: live.chargeUgx, exact: true } : { feeUgx: phoneFeeUgx(amount), exact: false }, bank: { feeUgx: bankFeeUgx(amount), exact: false } };
 }
 
-async function move(reference: string, to: WithdrawalStatus, by: number | null, o: { reason?: string | null; payout?: MarzPayout; ip?: string | null } = {}): Promise<boolean> {
+/** Electricity that is paid but whose meter code has not come yet: keep asking. */
+const awaitsToken = (w: { service: string | null; status: string; token: string | null }) => w.service === 'LIGHT' && w.status === 'completed' && !w.token;
+
+export async function move(reference: string, to: WithdrawalStatus, by: number | null, o: { reason?: string | null; payout?: Pick<MarzPayout, 'status' | 'chargeUgx'>; ip?: string | null } = {}): Promise<boolean> {
   return locked(async (conn) => {
-    const [[w]]: any = await conn.query(`SELECT id, status, amount_ugx, payee_name FROM wallet_withdrawals WHERE reference = ? FOR UPDATE`, [reference]);
+    const [[w]]: any = await conn.query(`SELECT id, status, amount_ugx, payee_name, kind, service, token FROM wallet_withdrawals WHERE reference = ? FOR UPDATE`, [reference]);
     if (!w || !canMoveWithdrawal(w.status, to)) return false;
     const open = to === 'pending';
     await conn.query(
       `UPDATE wallet_withdrawals SET status = ?, reason = ?, provider_status = COALESCE(?, provider_status), charge_ugx = COALESCE(?, charge_ugx), next_check_at = IF(?, next_check_at, NULL) WHERE id = ?`,
-      [to, o.reason?.slice(0, 250) ?? null, o.payout?.status?.slice(0, 24) ?? null, o.payout?.chargeUgx ?? null, open ? 1 : 0, w.id],
+      [to, o.reason?.slice(0, 250) ?? null, o.payout?.status?.slice(0, 24) ?? null, o.payout?.chargeUgx ?? null, open || awaitsToken({ ...w, status: to }) ? 1 : 0, w.id],
     );
-    if (!open) await audit(conn, by, `withdrawal_${to}`, `withdrawal:${reference}`, { from: w.status, to, amountUgx: Number(w.amount_ugx), payee: w.payee_name, reason: o.reason ?? null }, o.ip ?? null);
+    if (!open) await audit(conn, by, `${w.kind}_${to}`, `${w.kind}:${reference}`, { from: w.status, to, amountUgx: Number(w.amount_ugx), payee: w.payee_name, reason: o.reason ?? null }, o.ip ?? null);
     return true;
   });
 }
@@ -243,11 +251,19 @@ async function move(reference: string, to: WithdrawalStatus, by: number | null, 
 export async function syncWithdrawal(reference: string, source: 'page' | 'callback' | 'schedule' | 'control', o: { uuidHint?: string | null; by?: number; ip?: string | null } = {}): Promise<Withdrawal | null> {
   await ensureWalletSchema();
   const w = await getWithdrawal(reference);
-  if (!w || w.status === 'completed' || w.status === 'rejected') return w;
-  if (w.status !== 'initiated' && w.status !== 'pending' && source !== 'callback' && source !== 'control') return w;
+  if (!w || w.status === 'rejected' || (w.status === 'completed' && !awaitsToken(w))) return w;
+  if (!['initiated', 'pending', 'completed'].includes(w.status) && source !== 'callback' && source !== 'control') return w;
   if (source === 'page') {
     const turn: any = await query(`UPDATE wallet_withdrawals SET updated_at = NOW() WHERE id = ? AND updated_at <= DATE_SUB(NOW(), INTERVAL ? SECOND)`, [w.id, MIN_SECONDS_BETWEEN_CHECKS]);
     if (!turn?.affectedRows) return w;
+  }
+  // Only something still open. Hearing nothing about one that was settled as not sent changes nothing.
+  const overdue = (w.status === 'initiated' || w.status === 'pending') && !w.providerUuid && w.ageMinutes >= REVIEW_AFTER_MINUTES;
+  if (w.kind !== 'withdrawal') {
+    const p = await getPurchase(w.kind, reference);
+    if (p) await recordPurchase(w, p, o);
+    else if (overdue) await move(reference, 'review', o.by ?? null, { reason: 'MarzPay has not confirmed this purchase. Look for it in the MarzPay dashboard.' });
+    return getWithdrawal(reference);
   }
   let uuid = w.providerUuid;
   const [find, get] = w.accountNumber ? [findBankTransferId, getBankTransfer] : [findPayoutId, getPayout];
@@ -262,11 +278,19 @@ export async function syncWithdrawal(reference: string, source: 'page' | 'callba
   const verdict = payout ? judgePayout({ ...payout, expectedUgx: w.amountUgx }) : { kind: 'wait' as const };
   if (verdict.kind === 'completed') await move(reference, 'completed', o.by ?? null, { payout: payout!, ip: o.ip });
   else if (verdict.kind === 'failed' || verdict.kind === 'review') await move(reference, verdict.kind, o.by ?? null, { reason: verdict.reason, payout: payout!, ip: o.ip });
-  else if (!uuid && w.ageMinutes >= REVIEW_AFTER_MINUTES) await move(reference, 'review', o.by ?? null, { reason: 'MarzPay has not confirmed this withdrawal. Look for it in the MarzPay dashboard.' });
+  else if (!uuid && overdue) await move(reference, 'review', o.by ?? null, { reason: 'MarzPay has not confirmed this withdrawal. Look for it in the MarzPay dashboard.' });
   return getWithdrawal(reference);
 }
 
-/** Which of our withdrawals a MarzPay callback is about. */
+/** Bring a bill or airtime purchase in line with what MarzPay itself answered. */
+export async function recordPurchase(w: Withdrawal, p: MarzPurchase, o: { by?: number | null; ip?: string | null } = {}): Promise<void> {
+  if (p.uuid && !w.providerUuid) await query(`UPDATE wallet_withdrawals SET provider_uuid = ? WHERE id = ? AND provider_uuid IS NULL`, [p.uuid.slice(0, 64), w.id]);
+  const verdict = judgePurchase({ ...p, expectedUgx: w.amountUgx });
+  if (verdict.kind === 'completed' && p.token) await query(`UPDATE wallet_withdrawals SET token = ?, next_check_at = NULL WHERE id = ? AND token IS NULL`, [p.token, w.id]);
+  if (verdict.kind !== 'wait' && w.status !== verdict.kind) await move(w.reference, verdict.kind, o.by ?? null, { reason: verdict.reason, payout: p, ip: o.ip });
+}
+
+/** Which of our withdrawals or purchases a MarzPay callback is about. */
 export async function withdrawalFor(refs: string[]): Promise<string | null> {
   const ours = refs.filter((r) => /^[0-9a-f-]{36}$/i.test(r));
   if (!ours.length) return null;
@@ -276,10 +300,11 @@ export async function withdrawalFor(refs: string[]): Promise<string | null> {
 
 export async function reconcileWithdrawals(limit = 20): Promise<number> {
   await ensureWalletSchema();
-  const due = await query(`SELECT id, reference, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS age_min FROM wallet_withdrawals WHERE status IN ('initiated','pending') AND next_check_at <= NOW() ORDER BY next_check_at LIMIT ?`, [limit]) as any[];
+  const due = await query(`SELECT id, reference, status, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS age_min FROM wallet_withdrawals WHERE status IN ('initiated','pending','completed') AND next_check_at <= NOW() ORDER BY next_check_at LIMIT ?`, [limit]) as any[];
   for (const r of due) {
     // Unlike a payment, money that left is never given up on: after three days it is still checked every few hours.
-    const claim: any = await query(`UPDATE wallet_withdrawals SET next_check_at = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id = ? AND next_check_at <= NOW()`, [nextCheckMinutes(Number(r.age_min)) ?? 180, r.id]);
+    // Only a missing electricity code is: that purchase is already settled.
+    const claim: any = await query(`UPDATE wallet_withdrawals SET next_check_at = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id = ? AND next_check_at <= NOW()`, [nextCheckMinutes(Number(r.age_min)) ?? (r.status === 'completed' ? null : 180), r.id]);
     if (claim?.affectedRows) await syncWithdrawal(r.reference, 'schedule').catch((e) => console.error(`[wallet] check failed for withdrawal ${r.id}:`, e?.message));
   }
   return due.length;
@@ -298,16 +323,16 @@ export async function markNotSent(user: ControlUser, reference: string, ip: stri
   return (await move(reference, 'failed', user.id, { reason: `Marked as not sent by ${user.name}`, ip })) ? { ok: true } : no(409, 'It changed in the meantime. Refresh the page.');
 }
 
-export interface OperatorLimits { userId: number; name: string; email: string; isSuperAdmin: boolean; canWithdraw: boolean; limits: Limits | null }
+export interface OperatorLimits { userId: number; name: string; email: string; isSuperAdmin: boolean; canWithdraw: boolean; canPayBills: boolean; limits: Limits | null }
 export async function listOperatorLimits(): Promise<OperatorLimits[]> {
   await ensureWalletSchema();
   const rows = await query(
     `SELECT u.id, u.name, u.email, u.role, u.permissions, u.school_scope, l.max_ugx, l.max_percent, l.daily_ugx, l.monthly_ugx
        FROM control_users u LEFT JOIN wallet_limits l ON l.user_id = u.id WHERE u.status = 'active' ORDER BY u.name`, []) as any[];
   const list = (v: any) => (typeof v === 'string' ? JSON.parse(v) : v) ?? null;
+  const may = (r: any, permission: string) => controlCan({ role: r.role, permissions: list(r.permissions), schoolScope: list(r.school_scope) }, permission);
   return rows.map((r) => ({
-    userId: Number(r.id), name: r.name, email: r.email, isSuperAdmin: isSuper(r),
-    canWithdraw: controlCan({ role: r.role, permissions: list(r.permissions), schoolScope: list(r.school_scope) }, 'wallet.withdraw'),
+    userId: Number(r.id), name: r.name, email: r.email, isSuperAdmin: isSuper(r), canWithdraw: may(r, 'wallet.withdraw'), canPayBills: may(r, 'bills.pay'),
     limits: r.max_ugx == null ? null : toLimits(r),
   }));
 }

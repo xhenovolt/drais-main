@@ -69,6 +69,12 @@ export const CONTROL_AREAS: ControlArea[] = [
       withdraw: 'Withdraw money, within the limits a super admin sets',
       limits: 'Set withdrawal limits and the numbers money may go to',
     } },
+  { key: 'bills', label: 'Bills & Airtime', group: 'Schools', pages: ['/control/bills'],
+    description: 'Electricity, water and TV bills, airtime and data, paid from the MarzPay balance.',
+    actions: {
+      view: 'See what was paid and the electricity codes',
+      pay: 'Pay bills and buy airtime and data, within the withdrawal limits a super admin sets',
+    } },
   { key: 'id_cards', label: 'ID Card Watermark', group: 'Schools', pages: ['/control/id-cards'],
     description: 'The platform watermark printed on school ID cards.',
     actions: { view: 'See the watermark settings', edit: 'Change the watermark' } },

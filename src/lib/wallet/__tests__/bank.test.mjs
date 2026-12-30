@@ -9,7 +9,7 @@ const REF = 'b0faa118-3e00-40ee-9513-67e371f9a32f'; const OURS = '123e4567-e89b-
 
 describe('withdrawing to a bank', () => {
   it("uses MarzPay's published fees", () => {
-    assert.deepEqual([2500, 250000, 250001, 1000000, 1000001, 5000000, 5000001].map(bankFeeUgx), [5000, 5000, 7500, 7500, 10000, 10000, 15000]);
+    assert.deepEqual([2500, 250000, 250001, 500000, 500001, 1000000, 1000001, 2000000, 2000001].map(bankFeeUgx), [5000, 5000, 6000, 6000, 9000, 9000, 13500, 13500, 16500]);
     assert.deepEqual([500, 50000, 50001, 300000, 300001, 750000, 750001].map(phoneFeeUgx), [1000, 1000, 1500, 1500, 2800, 2800, 5000]);
   });
   it('cleans account numbers', () => {

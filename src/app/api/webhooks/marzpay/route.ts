@@ -1,5 +1,6 @@
 /**
- * MarzPay callback: money in (collection.*) and withdrawals (disbursement.*).
+ * MarzPay callback: money in (collection.*), withdrawals (disbursement.*) and bills (bill_payment.*).
+ * Airtime and data have no callback: they are looked up.
  *
  * A callback body is NEVER trusted to deliver anything. It is only a nudge: we find our payment by the reference
  * and then ask MarzPay directly (authenticated) what really happened (syncPayment). If a signing secret is
@@ -8,7 +9,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { marzConfig, readPayout, readTransaction, verifyWebhookSignature } from '@/lib/payments/marzpay';
+import { marzConfig, readPayout, readPurchase, readTransaction, verifyWebhookSignature } from '@/lib/payments/marzpay';
 import { getPayment, syncPayment } from '@/lib/payments/service';
 import { syncWithdrawal, withdrawalFor } from '@/lib/wallet/service';
 import { syncTopup } from '@/lib/sms/topup';
@@ -29,8 +30,9 @@ export async function POST(req: NextRequest) {
 
   let body: any = null;
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ success: true, ignored: 'not json' }); }
-  if (String(body?.event_type ?? '').startsWith('disbursement.')) {
-    const payout = readPayout(body);
+  const event = String(body?.event_type ?? '');
+  if (event.startsWith('disbursement.') || event.startsWith('bill_payment.')) {
+    const payout = event.startsWith('bill') ? readPurchase(body) : readPayout(body);
     const ours = await withdrawalFor(payout.uuid ? [...payout.refs, payout.uuid] : payout.refs);
     if (!ours) return NextResponse.json({ success: true, ignored: 'unknown withdrawal' });
     const w = await syncWithdrawal(ours, 'callback', { uuidHint: payout.uuid });

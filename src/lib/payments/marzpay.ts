@@ -310,3 +310,133 @@ export async function findBankTransferId(reference: string): Promise<string | nu
   const hit = Array.isArray(list) ? list.find((t: any) => String(t?.description ?? '').includes(reference)) : null;
   return typeof hit?.uuid === 'string' ? hit.uuid : null;
 }
+
+/* ── bills, airtime and data ──────────────────────────────────────────── */
+/*
+ * Documented: the paths, what to send, and the reply of a payment. NOT documented: the layout of the area, package and
+ * bundle lists and of an account check. Those are read by field name wherever it stands, and an entry without a code or
+ * a whole price is left out, so nothing is ever offered at a guessed price.
+ */
+
+type Answer<T> = ({ ok: true } & T) | { ok: false; error: string };
+const refusedBody = (j: any): boolean => String(j?.status ?? '').toLowerCase() === 'error' || j?.success === false;
+/** Amounts come as { raw } or as a plain number. */
+const amountOf = (v: any): number | null => {
+  const n = v != null && typeof v === 'object' ? v.raw : v;
+  return n == null || n === '' || !Number.isFinite(Number(n)) ? null : Number(n);
+};
+const text = (v: unknown, max: number): string | null => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) || null : null);
+const networkName = (v: unknown): string | null => /mtn|airtel|lyca/i.exec(typeof v === 'string' ? v : '')?.[0].toLowerCase() ?? null;
+
+/**
+ * Every object in a reply, with the network it stands under. A name counts only on an entry that holds a list: a
+ * bundle's own name may mention another network ("Airtel to MTN").
+ */
+function* objects(v: any, network: string | null = null, depth = 0): Generator<{ o: any; network: string | null }> {
+  if (v == null || typeof v !== 'object' || depth > 8) return;
+  const net = Array.isArray(v) ? network : networkName(v.network) ?? (Object.values(v).some(Array.isArray) ? networkName(v.code) ?? networkName(v.name) : null) ?? network;
+  if (!Array.isArray(v)) yield { o: v, network: net };
+  for (const [k, x] of Object.entries(v)) yield* objects(x, networkName(k) ?? net, depth + 1);
+}
+const first = (body: any, keys: string[], max = 160): string | null => {
+  for (const { o } of objects(body)) for (const k of keys) { const v = text(o[k], max); if (v) return v; }
+  return null;
+};
+
+export interface MarzItem { code: string; name: string; priceUgx: number; network: string | null }
+export function readItems(body: any, codeKeys: string[], priceKeys: string[]): MarzItem[] {
+  const out = new Map<string, MarzItem>();
+  for (const { o, network } of objects(body)) {
+    const code = codeKeys.map((k) => text(o[k], 80)).find(Boolean);
+    const price = priceKeys.map((k) => amountOf(o[k])).find((n) => n != null);
+    if (!code || price == null || !Number.isInteger(price) || price <= 0) continue;
+    out.set(code, { code, name: text(o.bouquet_name ?? o.product_name ?? o.name ?? o.description, 160) ?? code, priceUgx: price, network });
+  }
+  return [...out.values()].sort((a, b) => a.priceUgx - b.priceUgx);
+}
+
+export interface BillAccount { customerName: string | null; packageCode: string | null; packageName: string | null; packageUgx: number | null }
+/** Whose meter, water account or smartcard this is. Moves nothing. */
+export async function checkBill(i: { service: string; meter: string; area: string | null }): Promise<Answer<{ account: BillAccount }>> {
+  const r = await call('POST', '/bill-payment/verify', { utility_code: i.service, meter_number: i.meter, ...(i.area ? { area: i.area } : {}) });
+  if (!r.ok || refusedBody(r.json)) return { ok: false, error: failure(r) };
+  const price = Number(first(r.json, ['bouquet_price']) ?? NaN);
+  return { ok: true, account: {
+    customerName: first(r.json, ['customer_name', 'account_name'], 120), packageCode: first(r.json, ['bouquet_code'], 80), packageName: first(r.json, ['bouquet_name']),
+    packageUgx: Number.isInteger(price) && price > 0 ? price : null,
+  } };
+}
+
+export async function waterAreas(): Promise<Answer<{ areas: string[] }>> {
+  const r = await call('GET', '/bill-payment/nwsc/areas');
+  const areas = new Set<string>();
+  for (const { o } of objects(r.json?.data ?? r.json)) {
+    const own = text(o.area ?? o.area_name ?? o.name, 80);
+    if (own) areas.add(own);
+    for (const v of Object.values(o)) if (Array.isArray(v)) for (const x of v) if (typeof x === 'string' && x.trim()) areas.add(x.trim().slice(0, 80));
+  }
+  if (Array.isArray(r.json?.data)) for (const x of r.json.data) if (typeof x === 'string' && x.trim()) areas.add(x.trim().slice(0, 80));
+  if (!r.ok || refusedBody(r.json)) return { ok: false, error: failure(r) };
+  return areas.size ? { ok: true, areas: [...areas].sort() } : { ok: false, error: 'MarzPay sent no list of water areas' };
+}
+
+export async function tvPackages(service: 'DSTV' | 'GOTV'): Promise<Answer<{ items: MarzItem[] }>> {
+  const r = await call('GET', `/bill-payment/${service.toLowerCase()}/bouquet-codes`);
+  if (!r.ok || refusedBody(r.json)) return { ok: false, error: failure(r) };
+  const items = readItems(r.json, ['bouquet_code', 'code'], ['bouquet_price', 'price', 'amount']);
+  return items.length ? { ok: true, items } : { ok: false, error: 'MarzPay sent no list of packages with prices' };
+}
+
+export async function dataBundles(): Promise<Answer<{ items: MarzItem[] }>> {
+  const r = await call('GET', '/airtime-data/catalog');
+  if (!r.ok || refusedBody(r.json)) return { ok: false, error: failure(r) };
+  const items = readItems(r.json, ['product_id'], ['price']); // not `amount`: for data that could be megabytes
+  return items.length ? { ok: true, items } : { ok: false, error: 'MarzPay sent no list of data bundles with prices' };
+}
+
+/** mtn, airtel or lyca, as MarzPay itself will route it. */
+export async function detectNetwork(phone: string): Promise<Answer<{ network: string }>> {
+  const r = await call('GET', `/airtime-data/detect-network?msisdn=${encodeURIComponent(phone.replace('+', ''))}`);
+  if (!r.ok || refusedBody(r.json)) return { ok: false, error: failure(r) };
+  for (const { o } of objects(r.json)) { const n = networkName(o.network) ?? networkName(o.network?.name ?? o.network?.code) ?? networkName(o.provider); if (n) return { ok: true, network: n }; }
+  return { ok: false, error: 'MarzPay did not say which network this number is on' };
+}
+
+export interface MarzPurchase extends Omit<MarzPayout, 'currency'> { meter: string | null; token: string | null }
+/** The reply to a bill or airtime purchase, a look-up of one, or its callback. */
+export function readPurchase(body: any): MarzPurchase {
+  const root = body?.data ?? body ?? {};
+  const t = root.transaction ?? root;
+  const d = root.bill_payment ?? root.airtime_data ?? {};
+  return {
+    uuid: t.uuid ?? null, refs: [t.uuid, t.reference].filter((x): x is string => typeof x === 'string'),
+    status: t.status ?? d.status ?? null, mode: d.mode ?? t.mode ?? null, amountRaw: amountOf(t.amount ?? d.amount), chargeUgx: amountOf(d.charge ?? t.charge),
+    meter: text(d.meter_number, 40), token: text(d.uedcl_token, 80),
+  };
+}
+
+const started = (r: { ok: boolean; status: number; json: any }): { outcome: 'started' | 'refused' | 'unknown'; purchase: MarzPurchase | null; error?: string } => {
+  const p = r.ok ? readPurchase(r.json) : null;
+  const outcome = startOutcome({ ok: r.ok, status: r.status, bodyStatus: r.json?.status, errorCode: r.json?.error_code, uuid: p?.refs[0] });
+  return outcome === 'started' ? { outcome, purchase: p } : { outcome, purchase: null, error: failure(r) };
+};
+
+export const payBill = async (i: { reference: string; service: string; meter: string; phone: string; amountUgx: number; area: string | null; packageCode: string | null; customerName: string | null; callbackUrl: string | null }) =>
+  started(await call('POST', '/bill-payment', {
+    reference: i.reference, utility_code: i.service, meter_number: i.meter, phone_number: i.phone, amount: i.amountUgx,
+    ...(i.area ? { area: i.area } : {}), ...(i.packageCode ? { bouquet_code: i.packageCode } : {}), ...(i.customerName ? { customer_name: i.customerName } : {}),
+    ...(i.callbackUrl ? { callback_url: i.callbackUrl.slice(0, 255) } : {}),
+  }));
+
+/** A bundle is billed at its list price: MarzPay refuses an amount with it. */
+export const buyAirtime = async (i: { reference: string; phone: string; amountUgx: number; bundleId: string | null }) =>
+  started(await call('POST', '/airtime-data', {
+    reference: i.reference, msisdn: i.phone.replace('+', ''), ...(i.bundleId ? { purchase_type: 'bundle', bundle_id: i.bundleId } : { purchase_type: 'airtime', amount: i.amountUgx }),
+  }));
+
+/** A purchase looked up by our own reference. Null: no answer, or an answer that is not about this purchase. */
+export async function getPurchase(kind: 'bill' | 'airtime', reference: string): Promise<MarzPurchase | null> {
+  const r = await call('GET', `/${kind === 'bill' ? 'bill-payment' : 'airtime-data'}/${encodeURIComponent(reference)}`);
+  const p = r.ok && !refusedBody(r.json) ? readPurchase(r.json) : null;
+  return p?.refs.some((x) => x.toLowerCase() === reference.toLowerCase()) ? p : null;
+}

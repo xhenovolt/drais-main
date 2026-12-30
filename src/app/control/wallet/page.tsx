@@ -7,13 +7,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
-import { ArrowUpRight, CheckCircle2, Loader2, RefreshCw, ShieldAlert, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, Loader2, RefreshCw, Wallet } from 'lucide-react';
 import { useControlAccess } from '@/components/control/ControlAccess';
+import { Banner, call, card, Confirm, digitsOnly, input, LookupLine, newKey, plain, primary, TONE, ugx, useLookup, when, type Ask, type Lookup } from '../_components/WalletParts';
 
 interface Limits { maxUgx: number; maxPercent: number; dailyUgx: number; monthlyUgx: number }
 interface Payee { id: number; name: string; phone: string | null; network: string; bankName: string | null; accountNumber: string | null; active: boolean }
 interface Withdrawal { reference: string; userName: string | null; payeeName: string | null; phone: string | null; bankName: string | null; accountNumber: string | null; amountUgx: number; chargeUgx: number | null; status: string; reason: string | null; providerUuid: string | null; createdAt: string }
-interface Operator { userId: number; name: string; email: string; isSuperAdmin: boolean; canWithdraw: boolean; limits: Limits | null }
+interface Operator { userId: number; name: string; email: string; isSuperAdmin: boolean; canWithdraw: boolean; canPayBills: boolean; limits: Limits | null }
 interface Data {
   configured: boolean; readAt: string; meId: number; twoFactorOn: boolean;
   balance: { availableUgx: number; totalUgx: number | null; cardUgx: number | null; cardHeldUgx: number | null; frozen: boolean; freezeReason: string | null; mode: string | null; updatedAt: string | null } | null;
@@ -24,57 +25,10 @@ interface Data {
 }
 
 const URL = '/api/control-center/wallet';
-const card = 'bg-slate-900 border border-slate-800 rounded-xl';
-const input = 'px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-100 text-sm outline-none focus:ring-2 focus:ring-indigo-500';
-const primary = 'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm disabled:opacity-40';
-const plain = 'px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 text-xs hover:bg-slate-800 disabled:opacity-40';
-const ugx = (n: number | null | undefined) => (n == null ? '–' : `UGX ${n.toLocaleString('en-US')}`);
+type Owner = { accountName: string };
+const OwnerLine = ({ owner, retry }: { owner: Lookup<Owner>; retry: () => void }) => <LookupLine look={owner} retry={retry} asking="Asking the bank who owns this account…" found={(o) => <>Account holder: <b className="text-white">{o.accountName}</b></>} />;
 const where = (p: { phone: string | null; bankName: string | null; accountNumber: string | null }) => (p.accountNumber ? `${p.bankName} ${p.accountNumber}` : p.phone ?? '');
-const when = (d: string | null) => (d ? new Date(d).toLocaleString() : '');
-const digitsOnly = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
-const newKey = () => (typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
 const LABEL: Record<string, string> = { rejected: 'Refused', initiated: 'Starting', pending: 'Being sent', completed: 'Sent', failed: 'Not sent', review: 'Needs review' };
-const TONE: Record<string, string> = { completed: 'text-emerald-400', pending: 'text-amber-300', initiated: 'text-amber-300', review: 'text-red-300' };
-
-async function call<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
-  const b = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(b.error || `The server answered ${r.status}`), { answered: true });
-  return b;
-}
-
-type Owner = { state: 'none' | 'checking' } | { state: 'found'; name: string } | { state: 'failed'; error: string };
-/**
- * Asks the bank whose account this is as soon as the details stop changing. The answer belongs to exactly these
- * details: change anything and the name is gone until the bank answers again.
- */
-function useAccountOwner(details: Record<string, unknown> | null, delay: number): [Owner, () => void] {
-  const [turn, setTurn] = useState(0); const [got, setGot] = useState<{ key: string; owner: Owner } | null>(null);
-  const key = details ? JSON.stringify([details, turn]) : '';
-  useEffect(() => {
-    if (!key) return;
-    let on = true;
-    const timer = setTimeout(() => {
-      call<{ accountName: string }>(URL, JSON.parse(key)[0]).then((r): Owner => ({ state: 'found', name: r.accountName }), (e): Owner => ({ state: 'failed', error: e.message }))
-        .then((owner) => { if (on) setGot({ key, owner }); });
-    }, delay);
-    return () => { on = false; clearTimeout(timer); };
-  }, [key, delay]);
-  return [!key ? { state: 'none' } : got?.key === key ? got.owner : { state: 'checking' }, () => setTurn((n) => n + 1)];
-}
-
-function OwnerLine({ owner, retry }: { owner: Owner; retry: () => void }) {
-  return (
-    <div className="w-full text-sm" aria-live="polite">
-      {owner.state === 'checking' && <p className="flex items-center gap-2 text-slate-400"><Loader2 className="w-4 h-4 animate-spin" /> Asking the bank who owns this account…</p>}
-      {owner.state === 'found' && <p className="flex items-center gap-2 text-emerald-300"><CheckCircle2 className="w-4 h-4 shrink-0" /><span>Account holder: <b className="text-white">{owner.name}</b></span></p>}
-      {owner.state === 'failed' && <p className="text-red-300">{owner.error} <button type="button" onClick={retry} className="underline text-slate-200">Try again</button></p>}
-    </div>
-  );
-}
-
-/** What still has to be confirmed with the password and authenticator code. */
-interface Ask { title: string; lines: Array<[string, string]>; button: string; body: Record<string, unknown>; done: (r: any) => string }
 
 export default function WalletPage() {
   const { can } = useControlAccess();
@@ -114,7 +68,7 @@ export default function WalletPage() {
               <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-xs text-slate-400">
                 {b.totalUgx != null && b.totalUgx !== b.availableUgx && <span>Total reported by MarzPay: {ugx(b.totalUgx)}</span>}
                 {!!b.cardUgx && <span>Card wallet: {ugx(b.cardUgx)}{b.cardHeldUgx ? ` (${ugx(b.cardHeldUgx)} still held)` : ''}</span>}
-                {!!data.mine?.reservedUgx && <span>Withdrawals not finished: {ugx(data.mine.reservedUgx)}</span>}
+                {!!data.mine?.reservedUgx && <span>Withdrawals and bills not finished: {ugx(data.mine.reservedUgx)}</span>}
                 <span>Last updated: {when(data.readAt)}</span>
               </div>
             </section>
@@ -168,12 +122,10 @@ export default function WalletPage() {
           </section>
         </>
       )}
-      {ask && <Confirm ask={ask} onClose={() => setAsk(null)} onDone={(text) => { setAsk(null); setNote({ ok: true, text }); void mutate(); }} onRefused={() => mutate()} />}
+      {ask && <Confirm url={URL} ask={ask} onClose={() => setAsk(null)} onDone={(text) => { setAsk(null); setNote({ ok: true, text }); void mutate(); }} onRefused={() => mutate()} />}
     </div>
   );
 }
-
-const Banner = ({ children }: { children: React.ReactNode }) => <div className="flex gap-2 text-sm text-amber-200 bg-amber-900/20 border border-amber-800/50 rounded-lg p-3"><ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" /><div>{children}</div></div>;
 
 type Way = 'phone' | 'bank';
 type Fees = Record<Way, { feeUgx: number; exact: boolean }>;
@@ -185,7 +137,7 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
   const attempt = useRef(newKey());
   const active = data.payees.filter((p) => p.active); const choices = active.filter((p) => (way === 'bank') === !!p.accountNumber);
   const to = choices.find((p) => String(p.id) === payee); const n = digitsOnly(amount); const max = m.effective.maxUgx;
-  const [owner, askAgain] = useAccountOwner(to?.accountNumber ? { action: 'check_payee', payeeId: to.id } : null, 0);
+  const [owner, askAgain] = useLookup<Owner>(URL, to?.accountNumber ? { action: 'check_payee', payeeId: to.id } : null, 0);
   const named = !to?.accountNumber || owner.state === 'found';
   // Both prices as soon as an amount is typed, so the cheaper way is visible before choosing.
   useEffect(() => {
@@ -202,7 +154,7 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
       const key = attempt.current;
       onAsk({
         title: 'Confirm withdrawal', button: `Withdraw ${ugx(n)}`, body: { action: 'withdraw', payeeId: to!.id, amount: n, clientKey: key },
-        lines: [['Amount', ugx(n)], ["MarzPay's fee", `${ugx(feeUgx)}${exact ? '' : ' (published price)'}`], ['Leaves the balance', ugx(n + feeUgx)], ['To', `${owner.state === 'found' ? owner.name : to!.name}, ${where(to!)}`]],
+        lines: [['Amount', ugx(n)], ["MarzPay's fee", `${ugx(feeUgx)}${exact ? '' : ' (published price)'}`], ['Leaves the balance', ugx(n + feeUgx)], ['To', `${owner.state === 'found' ? owner.data.accountName : to!.name}, ${where(to!)}`]],
         done: (r) => {
           attempt.current = newKey(); setAmount('');
           const w: Withdrawal = r.withdrawal;
@@ -259,14 +211,14 @@ function LimitsSection({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void })
   return (
     <section className={card}>
       <div className="px-4 py-3 border-b border-slate-800"><h2 className="text-sm font-semibold text-slate-100">Withdrawal limits</h2>
-        <p className="text-xs text-slate-500 mt-0.5">The lowest limit always applies. Operators without limits cannot withdraw. Nobody can change their own.</p></div>
+        <p className="text-xs text-slate-500 mt-0.5">The lowest limit always applies. Withdrawals, bills and airtime count together. Operators without limits cannot take money out. Nobody can change their own.</p></div>
       <ul className="divide-y divide-slate-800">
         {data.operators!.map((o) => (
           <li key={o.userId} className="px-4 py-3 text-sm">
             <div className="flex flex-wrap justify-between gap-3">
               <div><div className="text-slate-100">{o.name}{o.userId === data.meId && ' (you)'}</div>
                 <div className="text-xs text-slate-500">{o.limits ? `${ugx(o.limits.maxUgx)} each time, ${o.limits.maxPercent}% of the balance, ${ugx(o.limits.dailyUgx)} a day, ${ugx(o.limits.monthlyUgx)} a month`
-                  : o.isSuperAdmin ? 'Super admin, no limits set' : 'No limits set, cannot withdraw'}{!o.canWithdraw && '. Not allowed to withdraw: give the permission under Operators.'}</div></div>
+                  : o.isSuperAdmin ? 'Super admin, no limits set' : 'No limits set, cannot take money out'}{!o.canWithdraw && `. ${o.canPayBills ? 'May pay bills but not withdraw' : 'Not allowed to withdraw or pay bills'}: permissions are under Operators.`}</div></div>
               {o.userId !== data.meId && <button className={plain} onClick={() => setEdit(edit === o.userId ? null : o.userId)}>{edit === o.userId ? 'Close' : o.limits ? 'Change' : 'Set limits'}</button>}
             </div>
             {edit === o.userId && <LimitForm o={o} onAsk={(a) => { setEdit(null); onAsk(a); }} />}
@@ -285,7 +237,7 @@ function LimitForm({ o, onAsk }: { o: Operator; onAsk: (a: Ask) => void }) {
     <form className="mt-3 flex flex-wrap gap-3 items-end" onSubmit={(e) => { e.preventDefault(); onAsk({ title: `Limits for ${o.name}`, button: 'Save limits', body: { action: 'limits', userId: o.userId, limits: l }, done: () => `Limits saved for ${o.name}.`, lines: [['Each withdrawal', ugx(l.maxUgx)], ['Share of balance', `${l.maxPercent}%`], ['Per day', ugx(l.dailyUgx)], ['Per month', ugx(l.monthlyUgx)]] }); }}>
       {F.map(([k, label]) => <label key={k} className="text-xs text-slate-400">{label}<input className={`${input} block mt-1 w-40`} inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>)}
       <button className={primary} disabled={Object.values(l).some((x) => x <= 0)}>Save</button>
-      {o.limits && <button type="button" className={plain} onClick={() => onAsk({ title: `Remove limits for ${o.name}`, button: 'Remove limits', body: { action: 'limits', userId: o.userId, limits: null }, done: () => `Limits removed for ${o.name}.`, lines: [['Result', o.isSuperAdmin ? 'Only the balance will hold this super admin back.' : `${o.name} will not be able to withdraw.`]] })}>Remove</button>}
+      {o.limits && <button type="button" className={plain} onClick={() => onAsk({ title: `Remove limits for ${o.name}`, button: 'Remove limits', body: { action: 'limits', userId: o.userId, limits: null }, done: () => `Limits removed for ${o.name}.`, lines: [['Result', o.isSuperAdmin ? 'Only the balance will hold this super admin back.' : `${o.name} will not be able to withdraw or pay bills.`]] })}>Remove</button>}
     </form>
   );
 }
@@ -317,10 +269,10 @@ function NumbersSection({ payees, onAsk, onBlock }: { payees: Payee[]; onAsk: (a
 function BankForm({ onAsk }: { onAsk: (a: Ask) => void }) {
   const { data, error } = useSWR<{ banks: string[] }>(`${URL}?banks=1`, (u: string) => call<{ banks: string[] }>(u), { revalidateOnFocus: false, shouldRetryOnError: false });
   const [bank, setBank] = useState(''); const [account, setAccount] = useState(''); const number = account.replace(/[\s-]/g, '');
-  const [owner, askAgain] = useAccountOwner(bank && number.length >= 6 ? { action: 'check_account', bankName: bank, accountNumber: number } : null, 800);
+  const [owner, askAgain] = useLookup<Owner>(URL, bank && number.length >= 6 ? { action: 'check_account', bankName: bank, accountNumber: number } : null, 800);
   const approve = () => {
     if (owner.state !== 'found') return;
-    onAsk({ title: 'Approve a bank account', button: 'Approve account', body: { action: 'add_account', bankName: bank, accountNumber: number, accountName: owner.name }, done: () => { setAccount(''); return `${owner.name}'s account was added.`; }, lines: [['Account holder', owner.name], ['Bank', bank], ['Account number', number], ['Check', 'Only continue if this is the right person or business.']] });
+    onAsk({ title: 'Approve a bank account', button: 'Approve account', body: { action: 'add_account', bankName: bank, accountNumber: number, accountName: owner.data.accountName }, done: () => { setAccount(''); return `${owner.data.accountName}'s account was added.`; }, lines: [['Account holder', owner.data.accountName], ['Bank', bank], ['Account number', number], ['Check', 'Only continue if this is the right person or business.']] });
   };
   if (error) return <p className="p-4 text-xs text-slate-500 border-t border-slate-800">Bank accounts are not available: {(error as Error).message}</p>;
   return (
@@ -333,25 +285,3 @@ function BankForm({ onAsk }: { onAsk: (a: Ask) => void }) {
   );
 }
 
-function Confirm({ ask, onClose, onDone, onRefused }: { ask: Ask; onClose: () => void; onDone: (text: string) => void; onRefused: () => void }) {
-  const [password, setPassword] = useState(''); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [busy, onClose]);
-  const go = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true); setErr('');
-    try { onDone(ask.done(await call(URL, { ...ask.body, password, code }))); } catch (x: any) {
-      setErr(x.answered ? x.message : 'The connection dropped. Press the button again: the same request is never carried out twice.'); setCode(''); setBusy(false); onRefused();
-    }
-  };
-  return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center sm:p-4">
-      <form onSubmit={go} role="dialog" aria-modal="true" aria-label={ask.title} className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-xl sm:rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-4 text-sm">
-        <div className="flex justify-between"><h2 className="text-white font-semibold">{ask.title}</h2><button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button></div>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">{ask.lines.map(([k, v]) => <React.Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="text-slate-100">{v}</dd></React.Fragment>)}</dl>
-        <label className="block text-xs text-slate-400">Your Control Center password<input type="password" autoComplete="current-password" className={`${input} block w-full mt-1`} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></label>
-        <label className="block text-xs text-slate-400">Code from your authenticator app<input inputMode="numeric" autoComplete="one-time-code" maxLength={7} className={`${input} block w-full mt-1 tracking-widest`} value={code} onChange={(e) => setCode(e.target.value)} /></label>
-        {err && <p role="alert" className="text-red-300">{err}</p>}
-        <button className={`${primary} w-full`} disabled={busy || !password || code.replace(/\D/g, '').length !== 6}>{busy ? <><Loader2 className="w-4 h-4 animate-spin" /> Working…</> : ask.button}</button>
-      </form>
-    </div>
-  );
-}

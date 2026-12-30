@@ -68,13 +68,27 @@ export const WALLET_ALTERS = [
   `ALTER TABLE wallet_withdrawals ADD COLUMN account_number VARCHAR(40) DEFAULT NULL`,
 ];
 
+/** Bills, airtime and data (migration 070) are kept with the withdrawals: the same balance, limits and follow-up. */
+export const PURCHASE_ALTERS = [
+  `ALTER TABLE wallet_withdrawals ADD COLUMN kind VARCHAR(12) NOT NULL DEFAULT 'withdrawal'`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN service VARCHAR(12) DEFAULT NULL`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN meter_number VARCHAR(40) DEFAULT NULL`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN area VARCHAR(80) DEFAULT NULL`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN item_code VARCHAR(80) DEFAULT NULL`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN item_name VARCHAR(160) DEFAULT NULL`,
+  `ALTER TABLE wallet_withdrawals ADD COLUMN token VARCHAR(80) DEFAULT NULL`,
+];
+
 let ready: Promise<void> | null = null;
 export function ensureWalletSchema(): Promise<void> {
   ready ??= (async () => {
     for (const ddl of WALLET_TABLES) await query(ddl, []);
-    const have = await query(`SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'wallet_withdrawals' AND column_name = 'account_number'`, []) as any[];
-    if (Number(have[0]?.n) > 0) return;
-    for (const ddl of WALLET_ALTERS) await query(ddl, []).catch((e: any) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
+    const have = await query(`SELECT column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'wallet_withdrawals' AND column_name IN ('account_number', 'token')`, []) as any[];
+    // The last column of each list: when it is there, that whole list has been applied.
+    for (const [last, alters] of [['account_number', WALLET_ALTERS], ['token', PURCHASE_ALTERS]] as const) {
+      if (have.some((r) => r.c === last)) continue;
+      for (const ddl of alters) await query(ddl, []).catch((e: any) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
+    }
   })().catch((e) => { ready = null; throw e; });
   return ready;
 }
