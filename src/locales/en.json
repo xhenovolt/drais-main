@@ -11451,6 +11451,32 @@
     "text": "Your data is safe and nothing was deleted. To use it, ask your school's administrator to contact DRAIS support.",
     "back": "Back to the dashboard"
   },
+  "downloadPage": {
+    "nav": "Get DRAIS apps",
+    "back": "Back to DRAIS",
+    "title": "Get DRAIS apps",
+    "version": "Version {{version}}",
+    "size": "{{mb}} MB",
+    "download": "Download",
+    "unavailable": "Downloads are not available right now. Please try again in a few minutes.",
+    "windows": {
+      "name": "Windows",
+      "for": "For computers with Windows 10 or 11",
+      "how": "Open the downloaded file to install DRAIS. If Windows says it protected your PC, choose More info, then Run anyway. The first time, choose Local Server at sign-in and select your school's data file.",
+      "other": "Portable version, runs without installing"
+    },
+    "android": {
+      "name": "Android",
+      "for": "For phones and tablets",
+      "how": "Open the downloaded file and allow the install when Android asks. The app opens your online DRAIS, so it needs internet."
+    },
+    "linux": {
+      "name": "Linux",
+      "for": "For Ubuntu, Debian and Linux Mint",
+      "how": "Open the downloaded file with your software installer. The first time, choose Local Server at sign-in and select your school's data file.",
+      "other": "AppImage, for other Linux systems"
+    }
+  },
   "subscriptionPage": {
     "nav": "Subscription",
     "title": "Subscription",

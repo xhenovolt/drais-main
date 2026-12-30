@@ -48,6 +48,14 @@ learners' files. Never put database settings into a workflow or an app that is p
 
 (Artifact names come from `electron-builder.yml` `artifactName` and already include product name, version and arch.)
 
+## 4b. How schools download
+
+Schools use `/download` in DRAIS (Settings → Get DRAIS apps, and the sign-in page). The files are
+served from DRAIS's own address (`src/lib/downloads/releases.ts`, `src/middleware.ts`) and come from
+the newest published release, whose `latest.json` says which file is for which device. The
+repository's releases must stay public for this to work. Another place can be set with
+`DRAIS_RELEASES_URL`.
+
 ## 5. Android
 
 The released app opens the online DRAIS. It holds no database settings, so it needs internet, and

@@ -177,6 +177,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
             echo "::error::The tag is $GITHUB_REF_NAME but package.json says $version."; exit 1
           fi
+          node scripts/build/release-manifest.mjs files
           (cd files && sha256sum * > SHA256SUMS.txt)
           ls -la files
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -184,3 +185,17 @@ jobs:
           else
             gh release create "$tag" files/* --target "$GITHUB_SHA" --title "DRAIS $version" --notes-file .github/release-notes.md --latest
           fi
+
+  # A school downloads from DRAIS's own address, not from GitHub: check that this works too.
+  site-check:
+    name: Download page works
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/build/check-download-page.sh
+        env:
+          SITE: ${{ vars.DRAIS_APP_URL || 'https://sims.drais.pro' }}
+          RELEASES: https://github.com/${{ github.repository }}/releases

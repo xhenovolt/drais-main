@@ -37,7 +37,7 @@ function RouteScopedI18nProvider({ children }: { children: React.ReactNode }) {
   const isPreConnectionRoute = pathname === '/' || pathname === '/login' || pathname === '/signup' ||
     pathname.startsWith('/auth') || pathname === '/forgot-password' || pathname.startsWith('/reset-password') ||
     pathname === '/unauthorized' || pathname === '/forbidden' || pathname === '/server-error' ||
-    pathname.startsWith('/setup');
+    pathname.startsWith('/setup') || pathname === '/download';
   return <I18nProvider loadSchoolDefault={!isPreConnectionRoute}>{children}</I18nProvider>;
 }
 
@@ -123,6 +123,7 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
     pathname === '/signup' ||                    // Signup page
     pathname.startsWith('/auth') ||              // All auth routes (/auth/login, /auth/signup, etc.)
     pathname === '/forgot-password' ||           // Password reset
+    pathname === '/download' ||                  // Get DRAIS apps, open before signing in too
     pathname.startsWith('/reset-password') ||    // Password reset with token
     pathname === '/unauthorized' ||              // Unauthorized page
     pathname === '/forbidden' ||                 // Forbidden page

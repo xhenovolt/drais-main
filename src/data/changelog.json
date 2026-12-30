@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T18:46:38.167Z",
-  "last_commit": "1db949c7439302199b331a015917ea5f6583446a",
+  "generated_at": "2026-12-30T18:58:38.259Z",
+  "last_commit": "fe2bf3063bb89ccf21676a030facd4b513332dc7",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11243,7 +11243,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.8",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Get DRAIS apps: a download page in the menu and on the sign-in page with the Windows, Linux and Android apps, in English and Arabic; files come from DRAIS's own address",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Get DRAIS apps: a download page in the menu and on the sign-in page with the Windows, Linux and Android apps, in English and Arabic; files come from DRAIS's own address"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.7"
+  "app_version": "2.54.8"
 }

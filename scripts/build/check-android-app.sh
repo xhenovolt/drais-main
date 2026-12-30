@@ -10,7 +10,7 @@ sees() {
   for _ in $(seq 1 24); do
     sleep 5
     adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || continue
-    text=$(adb shell cat /sdcard/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|')
+    text=$(adb shell cat /sdcard/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|' || true)
     if grep -qiE "$want" <<<"$text"; then
       adb exec-out screencap -p > "shots/$name.png"
       echo "$name: ${text:0:400}"

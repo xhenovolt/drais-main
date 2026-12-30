@@ -96,6 +96,9 @@ export const SCHOOL_PUBLIC_ROUTES: readonly string[] = [
   '/forbidden',
   '/server-error',
 
+  // Get DRAIS apps: linked from the sign-in page.
+  '/download',
+
   // First-run local-sqlite setup (Phase 7 sub-effort 41) — reached from the
   // login screen's connection picker, BEFORE any session exists. Installs
   // the real local database the rest of the app then logs into.

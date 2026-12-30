@@ -3,6 +3,7 @@ import { NON_SCHOOL_AUTH_PREFIXES } from '@/lib/routes/auth-scope';
 import { OPEN_ACCESS, decideAccess, isAlwaysOpen, type SchoolAccess } from '@/lib/modules/access';
 import { actionFor, type RoleAccess } from '@/lib/rbac/role-access';
 import { blockedWhileExpired, EXPIRED_MESSAGE } from '@/lib/subscriptions/rules';
+import { downloadIn, fileAddress, headersForFile, headersForVisitor } from '@/lib/downloads/releases';
 import { shouldEnforceForcedPasswordReset } from '@/lib/auth/password-reset-policy';
 
 /**
@@ -45,6 +46,9 @@ const PUBLIC_ROUTES = [
   '/api/auth/impersonation-status',
   '/api/health',
   '/api/feature-flags',
+  // Get DRAIS apps: installers are for everyone, also before signing in.
+  '/download',
+  '/api/downloads',
   // Every surface owned by a DIFFERENT auth domain (Control Center, parent
   // portal) or authenticated per-request by key/token rather than a session
   // cookie. Single source of truth — see src/lib/routes/auth-scope.ts for why
@@ -261,6 +265,19 @@ function refuseIfBlocked(request: NextRequest, access: Access): NextResponse | n
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isApiRoute = pathname.startsWith('/api/');
+
+  // An app download: pass the file through, so the address stays DRAIS's own. On Vercel this is a rewrite, because
+  // a function's time limit would cut a large file off on a slow connection.
+  const download = downloadIn(pathname);
+  if (download) {
+    const address = await fileAddress(download);
+    const headers = headersForFile(request.headers);
+    if (address && process.env.VERCEL) return NextResponse.rewrite(address, { request: { headers } });
+    // Next's own server re-encodes a rewritten address, which breaks its signature: stream the file instead.
+    const file = address && await fetch(address, { headers, cache: 'no-store' }).catch(() => null);
+    if (file && (file.ok || file.status === 304)) return new NextResponse(file.body, { status: file.status, headers: headersForVisitor(file.headers) });
+    return NextResponse.redirect(new URL('/download?failed=1', request.url));
+  }
 
   // ========================================
   // 0. SUBSCRIPTION AND ROLES

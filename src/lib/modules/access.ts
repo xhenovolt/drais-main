@@ -23,7 +23,7 @@ const ALWAYS_OPEN = [
   '/unauthorized', '/forbidden', '/server-error', '/maintenance', '/not-implemented', '/school-selection', '/setup',
   '/api/schools/select', '/api/schools/available', '/api/schools/create', '/api/health', '/api/heartbeat', '/api/db-mode', '/api/version', '/api/desktop', '/api/feature-flags',
   '/api/admin/school-modules', '/api/school-config', '/api/school-info', '/api/system-status', '/api/profile', '/profile',
-  '/api/localization', '/subscription', '/api/subscription',
+  '/download', '/api/downloads', '/api/localization', '/subscription', '/api/subscription',
 ];
 /** Open themselves, while what is below them can still be blocked. */
 const OPEN_EXACT = ['/dashboard', '/api/dashboard', '/api/dashboard/overview'];

@@ -717,6 +717,7 @@ export function getNavigationItems(
         { key: 'nexus',           label: 'Nexus',          icon: <Sparkles className="w-4 h-4" />, href: '/settings/nexus', roles: ['admin', 'super_admin'] },
         { key: 'system-status',   label: 'System Status',  icon: <Activity className="w-4 h-4" />, href: '/settings/system' },
         { key: 'relay-setup',     label: 'Relay Setup',    icon: <Radio className="w-4 h-4" />,    href: '/settings/relay' },
+        { key: 'download-apps',   label: t('downloadPage.nav', 'Get DRAIS apps'), icon: <HardDrive className="w-4 h-4" />, href: '/download' },
         { key: 'about',           label: 'About DRAIS',    icon: <Info className="w-4 h-4" />,     href: '/about' },
       ],
     },

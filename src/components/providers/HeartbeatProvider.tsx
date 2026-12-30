@@ -10,7 +10,7 @@ import { usePathname } from 'next/navigation';
 const HEARTBEAT_INTERVAL_MS = 60_000; // 60 seconds
 
 // Pages where we should NOT send heartbeats (unauthenticated routes)
-const AUTH_PREFIXES = ['/auth', '/login', '/signup', '/forgot-password', '/reset-password'];
+const AUTH_PREFIXES = ['/auth', '/login', '/signup', '/forgot-password', '/reset-password', '/download'];
 
 export default function HeartbeatProvider() {
   const pathname   = usePathname();
