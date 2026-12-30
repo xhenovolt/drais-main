@@ -11461,7 +11461,7 @@
     "unavailable": "Downloads are not available right now. Please try again in a few minutes.",
     "windows": {
       "name": "Windows",
-      "for": "For computers with Windows 10 or 11",
+      "for": "Installer for Windows 10 or 11",
       "how": "Open the downloaded file to install DRAIS. If Windows says it protected your PC, choose More info, then Run anyway. The first time, choose Offline (Local SQLite) at sign-in and select your school's data file.",
       "other": "Portable version, runs without installing"
     },

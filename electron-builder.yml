@@ -162,6 +162,8 @@ mac:
   icon: build/icon.png
 
 nsis:
+  # "Setup" in the name, so it is not mistaken for the portable app.
+  artifactName: ${productName}-Setup-${version}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
@@ -178,7 +180,7 @@ nsis:
   license: build/license.txt
 
 portable:
-  artifactName: ${productName}-${version}-portable.${ext}
+  artifactName: ${productName}-Portable-${version}.${ext}
 
 # Disable auto-update for now (no update server). When ready, switch
 # `publish` to an S3/GitHub Releases provider and electron-updater.

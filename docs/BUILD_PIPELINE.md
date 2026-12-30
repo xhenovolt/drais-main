@@ -42,7 +42,7 @@ learners' files. Never put database settings into a workflow or an app that is p
 
 | OS | Targets | Example artifact (v1.48.0) |
 |----|---------|----------------------------|
-| Windows | NSIS installer + portable | `DRAIS-1.48.0-x64-win.exe`, `DRAIS-1.48.0-portable.exe` |
+| Windows | NSIS installer + portable | `DRAIS-Setup-1.48.0.exe`, `DRAIS-Portable-1.48.0.exe` |
 | Linux | AppImage + deb (+ snap, best-effort) | `DRAIS-1.48.0-x64.AppImage`, `DRAIS-1.48.0-amd64.deb`, `DRAIS-1.48.0-amd64.snap` |
 | macOS | dmg + zip | `DRAIS-1.48.0-arm64.dmg` (+ x64 on Intel runners), `…-arm64.zip` |
 

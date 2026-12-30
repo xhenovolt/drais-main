@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T19:21:12.167Z",
-  "last_commit": "b6cfcac13089415abdf2610d9422baef4c574808",
+  "generated_at": "2026-12-30T19:23:37.310Z",
+  "last_commit": "2d847bfe7569aee983a13badd0bafd37ddc745b6",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11282,7 +11282,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.11",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "The Windows installer is now named DRAIS-Setup and the version that needs no installing DRAIS-Portable",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "The Windows installer is now named DRAIS-Setup and the version that needs no installing DRAIS-Portable"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.10"
+  "app_version": "2.54.11"
 }

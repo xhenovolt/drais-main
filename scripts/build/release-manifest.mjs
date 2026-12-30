@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const KINDS = { 'windows-portable': /portable\.exe$/i, windows: /\.exe$/i, linux: /\.deb$/i, 'linux-appimage': /\.AppImage$/i, android: /\.apk$/i };
+const KINDS = { 'windows-portable': /portable.*\.exe$/i, windows: /setup.*\.exe$/i, linux: /\.deb$/i, 'linux-appimage': /\.AppImage$/i, android: /\.apk$/i };
 
 export function manifest(version, date, found) {
   const files = {}, left = [...found];

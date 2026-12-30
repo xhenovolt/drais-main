@@ -2,7 +2,7 @@
 
 | Your device | File |
 |---|---|
-| Windows computer | `DRAIS-…-x64-win.exe` (installs DRAIS) or `DRAIS-…-portable.exe` (runs without installing) |
+| Windows computer | `DRAIS-Setup-….exe`, the installer (`DRAIS-Portable-….exe` runs without installing) |
 | Ubuntu, Debian or Linux Mint | the `.deb` file |
 | Other Linux | the `.AppImage` file |
 | Android phone or tablet | the `.apk` file |
