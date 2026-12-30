@@ -11462,7 +11462,7 @@
     "windows": {
       "name": "Windows",
       "for": "For computers with Windows 10 or 11",
-      "how": "Open the downloaded file to install DRAIS. If Windows says it protected your PC, choose More info, then Run anyway. The first time, choose Local Server at sign-in and select your school's data file.",
+      "how": "Open the downloaded file to install DRAIS. If Windows says it protected your PC, choose More info, then Run anyway. The first time, choose Offline (Local SQLite) at sign-in and select your school's data file.",
       "other": "Portable version, runs without installing"
     },
     "android": {
@@ -11473,7 +11473,7 @@
     "linux": {
       "name": "Linux",
       "for": "For Ubuntu, Debian and Linux Mint",
-      "how": "Open the downloaded file with your software installer. The first time, choose Local Server at sign-in and select your school's data file.",
+      "how": "Open the downloaded file with your software installer. The first time, choose Offline (Local SQLite) at sign-in and select your school's data file.",
       "other": "AppImage, for other Linux systems"
     }
   },

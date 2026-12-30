@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T18:58:38.259Z",
-  "last_commit": "fe2bf3063bb89ccf21676a030facd4b513332dc7",
+  "generated_at": "2026-12-30T19:06:21.695Z",
+  "last_commit": "ee0f0c553eb7b4d40ffb5df06c531a77b541d5ee",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11256,7 +11256,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.9",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Download page: name the sign-in choice as it appears",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Download page: name the sign-in choice as it appears"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.8"
+  "app_version": "2.54.9"
 }

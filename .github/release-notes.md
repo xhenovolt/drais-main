@@ -13,6 +13,6 @@
 
 **Android** opens your online DRAIS, so the phone needs internet. Android asks you to allow installs from your browser the first time.
 
-**On a computer**, DRAIS starts without a database. At the sign-in screen, open the connection picker, choose *Local Server (SQLite)* and select your school's `.drs` data file.
+**On a computer**, DRAIS starts without a database. At the sign-in screen, choose *Offline (Local SQLite)* and select your school's `.drs` data file.
 
 What changed in each version is listed inside DRAIS under *About*.
