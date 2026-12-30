@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T16:33:27.472Z",
-  "last_commit": "0fa28ab11435c0d73a602b244d11a1008648915f",
+  "generated_at": "2026-12-30T16:43:37.985Z",
+  "last_commit": "bc58640515fa73cfb688b15ef7f4762c7e391c7a",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11113,7 +11113,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.52.1",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Withdrawals to a bank: the account holder's name now appears by itself once the bank and account number are filled in, and nothing can be approved or sent until the bank has confirmed it",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Withdrawals to a bank: the account holder's name now appears by itself once the bank and account number are filled in, and nothing can be approved or sent until the bank has confirmed it"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.52.0"
+  "app_version": "2.52.1"
 }

@@ -19,6 +19,12 @@ export function cleanAccountNumber(raw: string): string | null {
   return /^[0-9A-Z]{6,30}$/.test(n) && /\d{4}/.test(n) ? n : null;
 }
 
+/** Is this the same account owner? Banks change capitals, punctuation and name order, never the names themselves. */
+export function sameOwner(a: string, b: string): boolean {
+  const names = (s: string) => s.normalize('NFKD').toUpperCase().replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).filter(Boolean).sort().join(' ');
+  return names(a) !== '' && names(a) === names(b);
+}
+
 export const WITHDRAWAL_STATUSES = ['rejected', 'initiated', 'pending', 'completed', 'failed', 'review'] as const;
 export type WithdrawalStatus = typeof WITHDRAWAL_STATUSES[number];
 

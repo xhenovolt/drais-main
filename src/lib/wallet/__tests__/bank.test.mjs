@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bankFeeUgx, cleanAccountNumber, judgePayout, phoneFeeUgx } from '../rules.ts';
+import { bankFeeUgx, cleanAccountNumber, judgePayout, phoneFeeUgx, sameOwner } from '../rules.ts';
 import { readBankTransfer } from '../../payments/marzpay.ts';
 import { WALLET_ALTERS } from '../schema.ts';
 
@@ -15,6 +15,10 @@ describe('withdrawing to a bank', () => {
   it('cleans account numbers', () => {
     assert.equal(cleanAccountNumber(' 6000-1256 421'), '60001256421');
     for (const bad of ['', '123', 'ACCOUNT', "1234567'; --", 'x'.repeat(40)]) assert.equal(cleanAccountNumber(bad), null, bad);
+  });
+  it('knows the same owner written another way, and never accepts another owner', () => {
+    assert.ok(sameOwner('XHENVOLT LTD', 'Xhenvolt  Ltd.')); assert.ok(sameOwner('OKELLO JOHN PAUL', 'John Paul Okello')); assert.ok(sameOwner("NAKATO O'BRIEN", 'Nakato OBrien'));
+    for (const [a, b] of [['XHENVOLT LTD', 'XHENVOLT SMC LTD'], ['JOHN OKELLO', 'JOHN OKELO'], ['', ''], ['...', '-'], ['JOHN OKELLO', '']]) assert.equal(sameOwner(a, b), false, `${a} / ${b}`);
   });
   it('reads the documented reply, and our reference from the description', () => {
     const p = readBankTransfer({ status: 'success', data: { bank_transfer: { reference: REF, description: `DRAIS withdrawal ${OURS}`, status: 'completed', amount: { raw: 100000, currency: 'UGX' }, charge_amount: { raw: 5000, currency: 'UGX' } } } });

@@ -4,7 +4,7 @@
  *                            the signed-in person may withdraw now. Super admins also get everyone's limits.
  *   GET ?fee=1&amount&payee  MarzPay's fee for an amount, to a phone and to a bank
  *   GET ?banks=1             banks MarzPay can send to (super admin)
- *   POST { action }          withdraw | recheck | not_sent | limits | add_number | check_account | add_account | number_active
+ *   POST { action }          withdraw | recheck | not_sent | limits | add_number | check_account | check_payee | add_account | number_active
  * withdraw, and anything that lets money out more easily, needs the password and an authenticator code.
  */
 import { NextRequest, NextResponse } from 'next/server';
@@ -16,7 +16,7 @@ import { paymentCallbackUrl } from '@/lib/payments/callback-url';
 import { isReference } from '@/lib/payments/rules';
 import { cleanAccountNumber } from '@/lib/wallet/rules';
 import {
-  addBankAccount, addPayee, limitReason, listOperatorLimits, listPayees, listWithdrawals, markNotSent, myPosition, setLimits, setPayeeActive, syncWithdrawal, withdraw, withdrawalFees,
+  addBankAccount, addPayee, limitReason, listOperatorLimits, listPayees, listWithdrawals, markNotSent, myPosition, payeeOwner, setLimits, setPayeeActive, syncWithdrawal, withdraw, withdrawalFees,
 } from '@/lib/wallet/service';
 
 export const runtime = 'nodejs';
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null) as any;
   const action = String(body?.action ?? '');
-  const g = await requireControl(req, action === 'withdraw' ? 'wallet.withdraw' : action === 'recheck' ? 'wallet.view' : 'wallet.limits');
+  const g = await requireControl(req, action === 'withdraw' || action === 'check_payee' ? 'wallet.withdraw' : action === 'recheck' ? 'wallet.view' : 'wallet.limits');
   if (g.res) return g.res;
   const { user } = g; const ip = clientIp(req);
   const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -90,6 +90,12 @@ export async function POST(req: NextRequest) {
     return r.ok === true ? NextResponse.json({ success: true, accountName: r.accountName, accountNumber: account }) : bad(r.error);
   }
 
+  // The same question for an account that is already approved, asked before a withdrawal is confirmed.
+  if (action === 'check_payee') {
+    const r = await payeeOwner(Number(body.payeeId));
+    return r.ok === true ? NextResponse.json({ success: true, accountName: r.accountName }) : bad(r.error, r.status);
+  }
+
   // Making it harder to take money out needs no second check; everything else does.
   const tightening = action === 'number_active' && body.active === false;
   if (!['not_sent', 'limits', 'add_number', 'add_account', 'number_active'].includes(action)) return bad('Unknown action');
@@ -104,7 +110,7 @@ export async function POST(req: NextRequest) {
   const r = action === 'not_sent' ? await markNotSent(user, body.reference, ip)
     : action === 'limits' ? await setLimits(user, Number(body.userId), l ? { maxUgx: Number(l.maxUgx), maxPercent: Number(l.maxPercent), dailyUgx: Number(l.dailyUgx), monthlyUgx: Number(l.monthlyUgx) } : null, ip)
     : action === 'add_number' ? await addPayee(user, String(body.name ?? ''), String(body.phone ?? ''), ip)
-    : action === 'add_account' ? await addBankAccount(user, String(body.bankName ?? ''), String(body.accountNumber ?? ''), ip)
+    : action === 'add_account' ? await addBankAccount(user, String(body.bankName ?? ''), String(body.accountNumber ?? ''), String(body.accountName ?? ''), ip)
     : await setPayeeActive(user, Number(body.id), body.active === true, ip);
   return r.ok === true ? NextResponse.json({ success: true }) : bad(r.error, r.status);
 }

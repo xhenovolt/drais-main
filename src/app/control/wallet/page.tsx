@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
-import { ArrowUpRight, Loader2, RefreshCw, ShieldAlert, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Loader2, RefreshCw, ShieldAlert, Wallet, X } from 'lucide-react';
 import { useControlAccess } from '@/components/control/ControlAccess';
 
 interface Limits { maxUgx: number; maxPercent: number; dailyUgx: number; monthlyUgx: number }
@@ -41,6 +41,36 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
   const b = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(b.error || `The server answered ${r.status}`), { answered: true });
   return b;
+}
+
+type Owner = { state: 'none' | 'checking' } | { state: 'found'; name: string } | { state: 'failed'; error: string };
+/**
+ * Asks the bank whose account this is as soon as the details stop changing. The answer belongs to exactly these
+ * details: change anything and the name is gone until the bank answers again.
+ */
+function useAccountOwner(details: Record<string, unknown> | null, delay: number): [Owner, () => void] {
+  const [turn, setTurn] = useState(0); const [got, setGot] = useState<{ key: string; owner: Owner } | null>(null);
+  const key = details ? JSON.stringify([details, turn]) : '';
+  useEffect(() => {
+    if (!key) return;
+    let on = true;
+    const timer = setTimeout(() => {
+      call<{ accountName: string }>(URL, JSON.parse(key)[0]).then((r): Owner => ({ state: 'found', name: r.accountName }), (e): Owner => ({ state: 'failed', error: e.message }))
+        .then((owner) => { if (on) setGot({ key, owner }); });
+    }, delay);
+    return () => { on = false; clearTimeout(timer); };
+  }, [key, delay]);
+  return [!key ? { state: 'none' } : got?.key === key ? got.owner : { state: 'checking' }, () => setTurn((n) => n + 1)];
+}
+
+function OwnerLine({ owner, retry }: { owner: Owner; retry: () => void }) {
+  return (
+    <div className="w-full text-sm" aria-live="polite">
+      {owner.state === 'checking' && <p className="flex items-center gap-2 text-slate-400"><Loader2 className="w-4 h-4 animate-spin" /> Asking the bank who owns this account…</p>}
+      {owner.state === 'found' && <p className="flex items-center gap-2 text-emerald-300"><CheckCircle2 className="w-4 h-4 shrink-0" /><span>Account holder: <b className="text-white">{owner.name}</b></span></p>}
+      {owner.state === 'failed' && <p className="text-red-300">{owner.error} <button type="button" onClick={retry} className="underline text-slate-200">Try again</button></p>}
+    </div>
+  );
 }
 
 /** What still has to be confirmed with the password and authenticator code. */
@@ -155,6 +185,8 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
   const attempt = useRef(newKey());
   const active = data.payees.filter((p) => p.active); const choices = active.filter((p) => (way === 'bank') === !!p.accountNumber);
   const to = choices.find((p) => String(p.id) === payee); const n = digitsOnly(amount); const max = m.effective.maxUgx;
+  const [owner, askAgain] = useAccountOwner(to?.accountNumber ? { action: 'check_payee', payeeId: to.id } : null, 0);
+  const named = !to?.accountNumber || owner.state === 'found';
   // Both prices as soon as an amount is typed, so the cheaper way is visible before choosing.
   useEffect(() => {
     if (n < MIN.phone) return;
@@ -170,7 +202,7 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
       const key = attempt.current;
       onAsk({
         title: 'Confirm withdrawal', button: `Withdraw ${ugx(n)}`, body: { action: 'withdraw', payeeId: to!.id, amount: n, clientKey: key },
-        lines: [['Amount', ugx(n)], ["MarzPay's fee", `${ugx(feeUgx)}${exact ? '' : ' (published price)'}`], ['Leaves the balance', ugx(n + feeUgx)], ['To', `${to!.name}, ${where(to!)}`]],
+        lines: [['Amount', ugx(n)], ["MarzPay's fee", `${ugx(feeUgx)}${exact ? '' : ' (published price)'}`], ['Leaves the balance', ugx(n + feeUgx)], ['To', `${owner.state === 'found' ? owner.name : to!.name}, ${where(to!)}`]],
         done: (r) => {
           attempt.current = newKey(); setAmount('');
           const w: Withdrawal = r.withdrawal;
@@ -211,7 +243,8 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
             })}
           </fieldset>
           <label className="text-xs text-slate-400">Send to<select className={`${input} block mt-1 w-72 max-w-full`} value={payee} onChange={(e) => setPayee(e.target.value)}><option value="">{choices.length ? `Choose an approved ${way === 'bank' ? 'account' : 'number'}` : `No approved ${way === 'bank' ? 'account' : 'number'} yet`}</option>{choices.map((p) => <option key={p.id} value={p.id}>{p.name} · {where(p)}</option>)}</select></label>
-          <button className={primary} disabled={busy || !to || n < MIN[way] || n > max}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />} Continue</button>
+          <button className={primary} disabled={busy || !to || !named || n < MIN[way] || n > max}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />} Continue</button>
+          <OwnerLine owner={owner} retry={askAgain} />
           {n > max && <p className="w-full text-xs text-red-300">That is more than you can withdraw now.</p>}
           {n > 0 && n < MIN[way] && <p className="w-full text-xs text-red-300">The least you can send {way === 'bank' ? 'to a bank' : 'to a phone'} is {ugx(MIN[way])}.</p>}
         </form>
@@ -283,21 +316,19 @@ function NumbersSection({ payees, onAsk, onBlock }: { payees: Payee[]; onAsk: (a
 /** The bank says whose account it is before anyone approves it. */
 function BankForm({ onAsk }: { onAsk: (a: Ask) => void }) {
   const { data, error } = useSWR<{ banks: string[] }>(`${URL}?banks=1`, (u: string) => call<{ banks: string[] }>(u), { revalidateOnFocus: false, shouldRetryOnError: false });
-  const [bank, setBank] = useState(''); const [account, setAccount] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  const check = async () => {
-    setBusy(true); setErr('');
-    try {
-      const r = await call<{ accountName: string; accountNumber: string }>(URL, { action: 'check_account', bankName: bank, accountNumber: account });
-      onAsk({ title: 'Approve a bank account', button: 'Approve account', body: { action: 'add_account', bankName: bank, accountNumber: r.accountNumber }, done: () => { setAccount(''); return `${r.accountName}'s account was added.`; }, lines: [['Account owner', r.accountName], ['Bank', bank], ['Account number', r.accountNumber], ['Check', 'Only continue if this is the right owner.']] });
-    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  const [bank, setBank] = useState(''); const [account, setAccount] = useState(''); const number = account.replace(/[\s-]/g, '');
+  const [owner, askAgain] = useAccountOwner(bank && number.length >= 6 ? { action: 'check_account', bankName: bank, accountNumber: number } : null, 800);
+  const approve = () => {
+    if (owner.state !== 'found') return;
+    onAsk({ title: 'Approve a bank account', button: 'Approve account', body: { action: 'add_account', bankName: bank, accountNumber: number, accountName: owner.name }, done: () => { setAccount(''); return `${owner.name}'s account was added.`; }, lines: [['Account holder', owner.name], ['Bank', bank], ['Account number', number], ['Check', 'Only continue if this is the right person or business.']] });
   };
   if (error) return <p className="p-4 text-xs text-slate-500 border-t border-slate-800">Bank accounts are not available: {(error as Error).message}</p>;
   return (
-    <form className="p-4 flex flex-wrap gap-3 items-end border-t border-slate-800" onSubmit={(e) => { e.preventDefault(); void check(); }}>
+    <form className="p-4 flex flex-wrap gap-3 items-end border-t border-slate-800" onSubmit={(e) => { e.preventDefault(); approve(); }}>
       <label className="text-xs text-slate-400">Bank<select className={`${input} block mt-1 w-56`} value={bank} onChange={(e) => setBank(e.target.value)}><option value="">{data ? 'Choose a bank' : 'Loading…'}</option>{data?.banks.map((b) => <option key={b}>{b}</option>)}</select></label>
       <label className="text-xs text-slate-400">Account number<input className={`${input} block mt-1 w-44`} value={account} onChange={(e) => setAccount(e.target.value)} /></label>
-      <button className={primary} disabled={busy || !bank || account.trim().length < 6}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Check account</button>
-      {err && <p role="alert" className="w-full text-sm text-red-300">{err}</p>}
+      <button className={primary} disabled={owner.state !== 'found'}>Approve account</button>
+      <OwnerLine owner={owner} retry={askAgain} />
     </form>
   );
 }

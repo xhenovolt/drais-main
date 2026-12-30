@@ -17,7 +17,7 @@ import { checkBankAccount, findBankTransferId, findPayoutId, getBalance, getBank
 import { MIN_SECONDS_BETWEEN_CHECKS, nextCheckMinutes, ugNetwork } from '@/lib/payments/rules';
 import { normalizeUgPhone } from '@/lib/sms/topup-math';
 import {
-  bankFeeUgx, canMoveWithdrawal, cleanAccountNumber, countsTowardLimits, effectiveLimit, isReserved, judgePayout, kampalaPeriods, limitReason, refuseWithdrawal, validateLimits,
+  bankFeeUgx, canMoveWithdrawal, cleanAccountNumber, countsTowardLimits, effectiveLimit, isReserved, judgePayout, sameOwner, kampalaPeriods, limitReason, refuseWithdrawal, validateLimits,
   phoneFeeUgx, MIN_BANK_UGX, MIN_WITHDRAWAL_UGX, type EffectiveLimit, type Limits, type WithdrawalStatus,
 } from './rules';
 import { ensureWalletSchema } from './schema';
@@ -104,6 +104,18 @@ export async function myPosition(user: ControlUser, availableUgx: number): Promi
 export interface WithdrawInput { payeeId: number; amountUgx: number; password: string; code: string; clientKey: string | null; ip: string | null; callbackUrl: string | null }
 export type WithdrawResult = { ok: true; withdrawal: Withdrawal } | { ok: false; status: number; error: string };
 
+const OWNER_CHANGED = (now: string, approved: string) => `The bank now says this account belongs to ${now}, but it was approved as ${approved}. Nothing was sent. A super admin must check the account and approve it again.`;
+
+/** Asks the bank who owns an approved account now, so it can be shown before anyone confirms a withdrawal. */
+export async function payeeOwner(id: number): Promise<{ ok: true; accountName: string } | { ok: false; status: number; error: string }> {
+  await ensureWalletSchema();
+  const p = (await query(`SELECT name, bank_name, account_number FROM wallet_payees WHERE id = ? AND is_active = 1 AND account_number IS NOT NULL LIMIT 1`, [id]) as any[])[0];
+  if (!p) return no(404, 'Choose an approved bank account');
+  const owner = await checkBankAccount(p.bank_name, p.account_number);
+  if (owner.ok === false) return no(502, owner.error);
+  return sameOwner(owner.accountName, p.name) ? owner : no(409, OWNER_CHANGED(owner.accountName, p.name));
+}
+
 export async function withdraw(user: ControlUser, i: WithdrawInput): Promise<WithdrawResult> {
   await ensureWalletSchema();
   const amount = Number.isSafeInteger(i.amountUgx) && i.amountUgx > 0 ? i.amountUgx : 0;
@@ -131,6 +143,13 @@ export async function withdraw(user: ControlUser, i: WithdrawInput): Promise<Wit
   if (!payee || Number(payee.is_active) !== 1) return refuse(400, 'Choose an approved number or bank account');
   if (toBank && amount < MIN_BANK_UGX) return refuse(400, `The least you can send to a bank is UGX ${MIN_BANK_UGX.toLocaleString('en-US')}`);
   if (amount < MIN_WITHDRAWAL_UGX) return refuse(400, `The least you can withdraw is UGX ${MIN_WITHDRAWAL_UGX}`);
+  if (toBank) {
+    const owner = await checkBankAccount(payee.bank_name, payee.account_number);
+    const same = owner.ok === true ? null : await already();
+    if (same) return { ok: true, withdrawal: same };
+    if (owner.ok === false) return refuse(502, `The bank did not confirm who owns this account, so nothing was sent. ${owner.error}`);
+    if (!sameOwner(owner.accountName, payee.name)) return refuse(409, OWNER_CHANGED(owner.accountName, payee.name), { bankSays: owner.accountName });
+  }
   const fee = toBank ? { ok: true as const, chargeUgx: bankFeeUgx(amount) } : await payoutCharge(amount, payee.phone);
   if (fee.ok === false) return refuse(502, `Could not get MarzPay's fee, so nothing was sent. ${fee.error}`);
 
@@ -269,7 +288,7 @@ export async function reconcileWithdrawals(limit = 20): Promise<number> {
 /* ── super admin: settling, limits, approved numbers ──────────────────── */
 
 type Done = { ok: true } | { ok: false; status: number; error: string };
-const no = (status: number, error: string): Done => ({ ok: false, status, error });
+const no = (status: number, error: string): { ok: false; status: number; error: string } => ({ ok: false, status, error });
 
 /** A withdrawal MarzPay never confirmed, which the super admin has checked in the dashboard and which was not sent. */
 export async function markNotSent(user: ControlUser, reference: string, ip: string | null): Promise<Done> {
@@ -337,16 +356,26 @@ export async function addPayee(user: ControlUser, name: string, phoneRaw: string
   }
 }
 
-/** Approve a bank account. The bank is asked again here, and the name on file is the bank's, not what was typed. */
-export async function addBankAccount(user: ControlUser, bankName: string, accountRaw: string, ip: string | null): Promise<Done> {
+/**
+ * Approve a bank account. The bank is asked again here, and the name on file is the bank's, not what was typed.
+ * `seenName` is the name the person approving was shown: if the bank has since answered differently, nothing is saved.
+ * An account already on the list is refused, unless the bank now names another owner: then this approves the new name.
+ */
+export async function addBankAccount(user: ControlUser, bankName: string, accountRaw: string, seenName: string, ip: string | null): Promise<Done> {
   const bank = bankName.trim().slice(0, 80); const account = cleanAccountNumber(accountRaw);
   if (!bank) return no(400, 'Choose a bank');
   if (!account) return no(400, 'Enter a valid account number');
   const owner = await checkBankAccount(bank, account);
   if (owner.ok === false) return no(400, owner.error);
+  if (!sameOwner(owner.accountName, seenName)) return no(409, `The bank now says this account belongs to ${owner.accountName}. Check it and try again.`);
   return locked(async (conn) => {
-    const [same]: any = await conn.query(`SELECT id FROM wallet_payees WHERE bank_name = ? AND account_number = ? FOR UPDATE`, [bank, account]);
-    if (same.length) return no(409, 'That account is already on the list');
+    const [same]: any = await conn.query(`SELECT id, name FROM wallet_payees WHERE bank_name = ? AND account_number = ? FOR UPDATE`, [bank, account]);
+    if (same.length) {
+      if (sameOwner(same[0].name, owner.accountName)) return no(409, 'That account is already on the list');
+      await conn.query(`UPDATE wallet_payees SET name = ?, is_active = 1, updated_by = ? WHERE id = ?`, [owner.accountName, user.id, same[0].id]);
+      await audit(conn, user.id, 'withdrawal_account_owner_changed', `wallet_payee:${account}`, { old: same[0].name, new: owner.accountName, bank, account }, ip);
+      return { ok: true } as Done;
+    }
     await conn.query(`INSERT INTO wallet_payees (name, phone, network, bank_name, account_number, updated_by) VALUES (?, NULL, 'bank', ?, ?, ?)`, [owner.accountName, bank, account, user.id]);
     await audit(conn, user.id, 'withdrawal_account_added', `wallet_payee:${account}`, { name: owner.accountName, bank, account }, ip);
     return { ok: true } as Done;
