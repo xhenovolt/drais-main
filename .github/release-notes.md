@@ -15,4 +15,4 @@
 
 **On a computer**, DRAIS starts without a database. At the sign-in screen, open the connection picker, choose *Local Server (SQLite)* and select your school's `.drs` data file.
 
-What changed in each version is listed inside DRAIS under *Changelog*.
+What changed in each version is listed inside DRAIS under *About*.

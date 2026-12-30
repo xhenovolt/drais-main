@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T18:35:50.540Z",
-  "last_commit": "618b1ad236c882b040c3bcb63e5f3ed5e5e5b54a",
+  "generated_at": "2026-12-30T18:36:57.902Z",
+  "last_commit": "2fe0a50d5f8008d55c70431a4d72795f2448da78",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11217,7 +11217,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.6",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Release build: use the Android tools already on the build machine",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Release build: use the Android tools already on the build machine"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.5"
+  "app_version": "2.54.6"
 }
