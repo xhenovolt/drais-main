@@ -1,16 +1,19 @@
 /**
- * Control Center - every mobile money payment.
+ * Control Center - every online payment.
  *   GET  ?status&purpose&q&page        the log, with totals
  *   GET  ?reference=                   one payment with its full history
  *   POST { action: 'recheck', reference, providerId? }  ask MarzPay again. providerId is for a payment MarzPay never
  *        gave us an id for; it is used only if MarzPay says that transaction carries this payment's reference.
+ *   POST { action: 'cards', on }  offer card payment to schools, or stop (super admin)
  * Nothing here can mark a payment as paid by hand.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/control/db';
 import { controlAudit, clientIp } from '@/lib/control/auth';
-import { requireControl } from '@/lib/control/guard';
+import { denied, requireControl } from '@/lib/control/guard';
 import { parsePageParams, totalPages } from '@/lib/control/pagination';
+import { setSetting } from '@/lib/control/platform-settings';
+import { CARD_SWITCH, cardsOn } from '@/lib/payments/cards';
 import { ensurePaymentSchema } from '@/lib/payments/schema';
 import { syncPayment } from '@/lib/payments/service';
 import { isReference, PAYMENT_STATUSES, receiptNumber } from '@/lib/payments/rules';
@@ -54,13 +57,21 @@ export async function GET(req: NextRequest) {
     query(`SELECT p.*, s.name AS school_name ${from} ORDER BY p.id DESC LIMIT ? OFFSET ?`, [...params, limit, offset]) as Promise<any[]>,
   ]);
   const total = Number(sum[0].n);
-  return NextResponse.json({ success: true, payments: rows.map(view), total, page, pages: totalPages(total, limit), paidUgx: Number(sum[0].paid), needReview: Number(sum[0].review) });
+  return NextResponse.json({ success: true, payments: rows.map(view), total, page, pages: totalPages(total, limit), paidUgx: Number(sum[0].paid), needReview: Number(sum[0].review), cards: await cardsOn(), superAdmin: g.user.role === 'XHENVOLT_SUPER_ADMIN' });
 }
 
 export async function POST(req: NextRequest) {
   const g = await requireControl(req, 'payments.recheck');
   if (g.res) return g.res;
   const body = await req.json().catch(() => null) as any;
+  if (body?.action === 'cards') {
+    if (g.user.role !== 'XHENVOLT_SUPER_ADMIN') return denied('payments.recheck');
+    if (typeof body.on !== 'boolean') return NextResponse.json({ error: 'Choose on or off' }, { status: 400 });
+    const old = await cardsOn();
+    await setSetting(CARD_SWITCH, body.on ? 'on' : 'off');
+    await controlAudit(g.user.id, 'card_payments_changed', `platform_settings:${CARD_SWITCH}`, { old, new: body.on }, clientIp(req));
+    return NextResponse.json({ success: true, on: await cardsOn() });
+  }
   if (body?.action !== 'recheck' || !isReference(body.reference)) return NextResponse.json({ error: 'Choose a payment to recheck' }, { status: 400 });
   const providerId = typeof body.providerId === 'string' ? body.providerId.trim() : '';
   if (providerId && !isReference(providerId)) return NextResponse.json({ error: 'That is not a MarzPay transaction ID' }, { status: 400 });

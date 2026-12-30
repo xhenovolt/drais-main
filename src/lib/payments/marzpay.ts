@@ -1,5 +1,5 @@
 /**
- * MarzPay (https://wallet.wearemarz.com) mobile-money collections. Server-side only.
+ * MarzPay (https://wallet.wearemarz.com): mobile money and card collections, payouts. Server-side only.
  *
  * Credentials are read from the environment at call time (never bundled, never returned to a browser):
  *   MARZPAY_API_KEY, MARZPAY_API_SECRET   -> HTTP Basic auth (base64 "key:secret")
@@ -109,6 +109,28 @@ export async function collectMoney(i: CollectInput): Promise<{ outcome: 'started
   const outcome = startOutcome({ ok: r.ok, status: r.status, bodyStatus: r.json?.status, errorCode: r.json?.error_code, uuid: tx?.uuid });
   if (outcome === 'started') return { outcome, tx };
   return { outcome, tx: null, error: String(r.json?.message || r.json?.error || `MarzPay returned HTTP ${r.status}`).slice(0, 240) };
+}
+
+/**
+ * Start a card payment. MarzPay answers with its own page (`redirect_url`) where the payer types the card; its callback_url
+ * is only where the browser returns to. Without that page nobody can pay, so any answer lacking it is a failed start.
+ */
+export async function collectByCard(i: { amountUgx: number; reference: string; description: string; returnUrl: string }): Promise<{ ok: true; tx: MarzTransaction; payUrl: string } | { ok: false; tx: MarzTransaction | null; error: string }> {
+  const r = await call('POST', '/collect-money', {
+    amount: i.amountUgx, method: 'card', country: 'UG', currency: 'UGX', reference: i.reference, description: i.description.slice(0, 255), callback_url: i.returnUrl.slice(0, 255),
+  });
+  const tx = r.ok ? readTransaction(r.json) : null;
+  const payUrl = payPage(r.json?.data?.redirect_url);
+  if (r.ok && r.json?.status !== 'error' && tx && payUrl) return { ok: true, tx, payUrl };
+  return { ok: false, tx, error: String((!r.ok || r.json?.status === 'error') && r.json?.message || 'MarzPay did not open a card page. Try again.').slice(0, 240) };
+}
+
+/** The payer is sent there, so nothing but a plain https address is accepted. */
+export function payPage(url: unknown): string | null {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === '127.0.0.1' && process.env.NODE_ENV !== 'production') ? String(url) : null;
+  } catch { return null; }
 }
 
 /** The MarzPay id of a collection we started but got no answer about, looked up by our own reference. Read-only. */

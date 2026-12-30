@@ -1,5 +1,5 @@
 /**
- * The one way DRAIS takes mobile money. SMS purchases, subscriptions and machine fees all come through here.
+ * The one way DRAIS takes mobile money and card payments. SMS purchases, subscriptions and machine fees all come through here.
  *
  *  - Nothing is delivered until an authenticated lookup with MarzPay says completed, live, UGX and the exact amount.
  *    A callback or a browser can only make us look.
@@ -13,9 +13,10 @@ import { getConnection, query } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { sendCentralSMS } from '@/lib/sms/central';
 import { judgePayment, maskPhone, normalizeUgPhone, MAX_TOPUP_UGX, MIN_TOPUP_UGX } from '@/lib/sms/topup-math';
-import { collectMoney, findCollectionId, getCollection, marzConfigured, type MarzTransaction } from './marzpay';
+import { cardsOn } from './cards';
+import { collectByCard, collectMoney, findCollectionId, getCollection, marzConfigured, type MarzTransaction } from './marzpay';
 import { PURPOSES } from './purposes';
-import { canMove, EXPIRE_AFTER_MINUTES, isOpen, MIN_SECONDS_BETWEEN_CHECKS, nextCheckMinutes, PROMPT_HOLD_MINUTES, receiptNumber, STOP_CHECKING_HOURS, ugNetwork, type PaymentStatus } from './rules';
+import { canMove, CARD, CARD_PAGE_MINUTES, EXPIRE_AFTER_MINUTES, isOpen, MIN_SECONDS_BETWEEN_CHECKS, nextCheckMinutes, PROMPT_HOLD_MINUTES, receiptNumber, STOP_CHECKING_HOURS, ugNetwork, type PaymentStatus } from './rules';
 import { ensurePaymentSchema } from './schema';
 
 export type PaymentSource = 'start' | 'callback' | 'page' | 'schedule' | 'control';
@@ -23,18 +24,19 @@ export type PaymentSource = 'start' | 'callback' | 'page' | 'schedule' | 'contro
 export interface Payment {
   id: number; reference: string; receiptNo: string; schoolId: number; userId: number | null;
   purpose: string; description: string; item: Record<string, unknown>; amountUgx: number;
-  phoneMasked: string | null; network: string | null; status: PaymentStatus; failureReason: string | null;
+  phoneMasked: string | null; network: string | null; /** MarzPay's card page, while the payment can still be made there. */ payUrl: string | null; status: PaymentStatus; failureReason: string | null;
   providerUuid: string | null; providerStatus: string | null; createdAt: string; paidAt: string | null; ageMinutes: number;
 }
 
-const COLUMNS = `id, reference, school_id, user_id, purpose, description, item, amount_ugx, phone_masked, network, status, failure_reason,
+const COLUMNS = `id, reference, school_id, user_id, purpose, description, item, amount_ugx, phone_masked, network, pay_url, status, failure_reason,
   provider_uuid, provider_status, created_at, paid_at, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS age_min`;
 
 function toPayment(r: any): Payment {
   return {
     id: Number(r.id), reference: r.reference, receiptNo: receiptNumber(Number(r.id)), schoolId: Number(r.school_id), userId: r.user_id == null ? null : Number(r.user_id),
     purpose: r.purpose, description: r.description, item: (typeof r.item === 'string' ? JSON.parse(r.item) : r.item) ?? {}, amountUgx: Number(r.amount_ugx),
-    phoneMasked: r.phone_masked, network: r.network, status: r.status, failureReason: r.failure_reason,
+    phoneMasked: r.phone_masked, network: r.network, status: r.status,
+    payUrl: r.pay_url && (r.status === 'initiated' || r.status === 'pending') && Number(r.age_min ?? 0) < CARD_PAGE_MINUTES ? r.pay_url : null, failureReason: r.failure_reason,
     providerUuid: r.provider_uuid, providerStatus: r.provider_status, createdAt: r.created_at, paidAt: r.paid_at, ageMinutes: Number(r.age_min ?? 0),
   };
 }
@@ -67,30 +69,46 @@ export interface StartInput {
   /** The page's own id for this attempt: the same id twice returns the first attempt. */
   clientKey?: string | null;
   callbackUrl: string | null;
+  /** Set to pay by card instead of mobile money: where the browser comes back to (the reference is added). */
+  card?: string | null;
 }
 export type StartResult = { ok: true; payment: Payment } | { ok: false; status: number; error: string; reference?: string };
+
+const WAITING = 'A payment is already waiting for approval. Approve it on the phone, or wait a few minutes and try again.';
 
 export async function startPayment(i: StartInput): Promise<StartResult> {
   if (!PURPOSES[i.purpose]) throw new Error(`Unknown payment purpose: ${i.purpose}`);
   if (!marzConfigured()) return { ok: false, status: 503, error: 'Online payment is not set up yet. Please contact Xhenvolt.' };
+  const card = i.card || null;
+  if (card && !(await cardsOn())) return { ok: false, status: 400, error: 'Card payment is not available. Pay with mobile money.' };
   if (!Number.isInteger(i.amountUgx) || i.amountUgx < MIN_TOPUP_UGX || i.amountUgx > MAX_TOPUP_UGX) {
-    return { ok: false, status: 400, error: `Mobile money payments must be between UGX ${MIN_TOPUP_UGX.toLocaleString('en-US')} and UGX ${MAX_TOPUP_UGX.toLocaleString('en-US')}` };
+    return { ok: false, status: 400, error: `Online payments must be between UGX ${MIN_TOPUP_UGX.toLocaleString('en-US')} and UGX ${MAX_TOPUP_UGX.toLocaleString('en-US')}` };
   }
-  const phone = normalizeUgPhone(i.phone);
-  const network = ugNetwork(phone);
-  if (!phone || !network) return { ok: false, status: 400, error: 'Enter a valid MTN or Airtel number, for example 0772 123 456' };
+  const phone = card ? null : normalizeUgPhone(i.phone);
+  const network = card ? CARD : ugNetwork(phone);
+  if (!card && (!phone || !network)) return { ok: false, status: 400, error: 'Enter a valid MTN or Airtel number, for example 0772 123 456' };
 
   await ensurePaymentSchema();
   const clientKey = i.clientKey && /^[\w-]{8,64}$/.test(i.clientKey) ? `${i.schoolId}:${i.clientKey}`.slice(0, 80) : null;
-  const openKey = `${i.schoolId}:${i.purpose}`;
+  const promptKey = `${i.schoolId}:${i.purpose}`;
+  const openKey = card ? `${promptKey}:${CARD}` : promptKey;
   const reference = randomUUID();
 
-  await query(`UPDATE online_payments SET open_key = NULL WHERE open_key = ? AND created_at < DATE_SUB(NOW(), INTERVAL ? MINUTE)`, [openKey, PROMPT_HOLD_MINUTES]);
+  await query(`UPDATE online_payments SET open_key = NULL WHERE open_key = ? AND created_at < DATE_SUB(NOW(), INTERVAL ? MINUTE)`, [promptKey, PROMPT_HOLD_MINUTES]);
+  if (card) {
+    const prompt = (await query(`SELECT reference FROM online_payments WHERE open_key = ? LIMIT 1`, [promptKey]))[0];
+    if (prompt) return { ok: false, status: 409, reference: prompt.reference, error: WAITING };
+    // An unfinished card page holds nobody up: the same purchase gets the same page back, another one replaces it.
+    const last = (await query(`SELECT reference FROM online_payments WHERE open_key = ? LIMIT 1`, [openKey]))[0];
+    const p = last ? await syncPayment(last.reference, 'page').catch(() => getPayment(last.reference)) : null;
+    if (p && p.amountUgx === i.amountUgx && p.description === i.description.slice(0, 255) && (p.payUrl || p.status === 'successful')) return { ok: true, payment: p };
+    if (last) await query(`UPDATE online_payments SET open_key = NULL WHERE reference = ?`, [last.reference]);
+  }
   try {
     await query(
       `INSERT INTO online_payments (reference, client_key, open_key, school_id, user_id, purpose, description, item, amount_ugx, phone_masked, notify_phone, network, next_check_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 1 MINUTE))`,
-      [reference, clientKey, openKey, i.schoolId, i.userId, i.purpose, i.description.slice(0, 255), JSON.stringify(i.item), i.amountUgx, maskPhone(phone), phone, network],
+      [reference, clientKey, openKey, i.schoolId, i.userId, i.purpose, i.description.slice(0, 255), JSON.stringify(i.item), i.amountUgx, phone ? maskPhone(phone) : null, phone, network],
     );
   } catch (e: any) {
     if (e?.code !== 'ER_DUP_ENTRY') throw e;
@@ -100,14 +118,26 @@ export async function startPayment(i: StartInput): Promise<StartResult> {
       const first = same ? await getPayment(same.reference) : null;
       if (first) return { ok: true, payment: first };
       const open = (await query(`SELECT reference FROM online_payments WHERE open_key = ? LIMIT 1`, [openKey]))[0];
-      return { ok: false, status: 409, reference: open?.reference, error: 'A payment is already waiting for approval. Approve it on the phone, or wait a few minutes and try again.' };
+      return { ok: false, status: 409, reference: open?.reference, error: WAITING };
     }
   }
   const id = (await getPayment(reference))!.id;
-  await query(EVENT, [id, null, 'initiated', 'start', `UGX ${i.amountUgx} from ${maskPhone(phone)} (${network})`]);
+  await query(EVENT, [id, null, 'initiated', 'start', phone ? `UGX ${i.amountUgx} from ${maskPhone(phone)} (${network})` : `UGX ${i.amountUgx} by card`]);
+
+  if (card) {
+    const c = await collectByCard({ amountUgx: i.amountUgx, reference, description: i.description, returnUrl: `${card}${reference}` });
+    if (c.tx?.uuid) await query(`UPDATE online_payments SET provider_uuid = COALESCE(provider_uuid, ?), provider_status = COALESCE(provider_status, ?) WHERE id = ?`, [c.tx.uuid, c.tx.status, id]);
+    if (c.ok === false) {
+      await move(id, 'failed', 'start', { reason: c.error });
+      return { ok: false, status: 502, reference, error: c.error };
+    }
+    await query(`UPDATE online_payments SET pay_url = ? WHERE id = ?`, [c.payUrl, id]);
+    await move(id, 'pending', 'start');
+    return { ok: true, payment: (await getPayment(reference))! };
+  }
 
   const r = await collectMoney({
-    amountUgx: i.amountUgx, phone, reference, description: i.description, callbackUrl: i.callbackUrl,
+    amountUgx: i.amountUgx, phone: phone!, reference, description: i.description, callbackUrl: i.callbackUrl,
     metadata: [{ payment_id: String(id) }, { school_id: String(i.schoolId) }],
   });
   if (r.outcome === 'refused') {
@@ -201,7 +231,7 @@ export async function syncPayment(reference: string, source: PaymentSource, o: {
     if (verdict.kind === 'fail') { await move(p.id, 'failed', source, { reason: verdict.reason, tx }); return getPayment(reference); }
     if (verdict.kind === 'review') { await move(p.id, 'review', source, { reason: verdict.reason, tx }); return getPayment(reference); }
   }
-  if (p.ageMinutes >= EXPIRE_AFTER_MINUTES) await move(p.id, 'expired', source, { reason: 'Not approved in time', tx: tx ?? undefined });
+  if (p.ageMinutes >= EXPIRE_AFTER_MINUTES) await move(p.id, 'expired', source, { reason: p.network === CARD ? 'Not paid in time' : 'Not approved in time', tx: tx ?? undefined });
   return getPayment(reference);
 }
 

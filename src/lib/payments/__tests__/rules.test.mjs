@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { canMove, isOpen, nextCheckMinutes, ugNetwork, startOutcome, receiptNumber, isReference, PAYMENT_STATUSES } from '../rules.ts';
 import { normalizeUgPhone } from '../../sms/topup-math.ts';
+import { PAYMENT_ALTERS } from '../schema.ts';
+import { payPage } from '../marzpay.ts';
 
 const read = (p) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
 
@@ -88,5 +90,16 @@ describe('safe by construction', () => {
     const flat = (s) => (s.replace(/--.*$/gm, '').match(/CREATE TABLE[\s\S]*?utf8mb4/g) || []).map((x) => x.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')'));
     assert.equal(flat(sql).length, 2);
     assert.deepEqual(flat(read('lib/payments/schema.ts')), flat(sql));
+  });
+});
+
+describe('card payments', () => {
+  it('sends the payer only to a real https page', () => {
+    assert.equal(payPage('https://wallet.wearemarz.com/pay/card-gateway?reference=a'), 'https://wallet.wearemarz.com/pay/card-gateway?reference=a');
+    for (const bad of [null, undefined, '', '/pay', 'javascript:alert(1)', 'http://wallet.wearemarz.com/pay', 'data:text/html,x']) assert.equal(payPage(bad), null, String(bad));
+  });
+  it('the migration and the runtime schema add the same column', () => {
+    const sql = readFileSync(new URL('../../../../database/migrations/tidb/069_card_payments.sql', import.meta.url), 'utf8');
+    for (const a of PAYMENT_ALTERS) assert.ok(sql.includes(a.replace('ADD COLUMN', 'ADD COLUMN IF NOT EXISTS')), a);
   });
 });

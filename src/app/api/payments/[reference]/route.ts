@@ -1,5 +1,5 @@
 /**
- * GET /api/payments/:reference - one mobile money payment of this school. While it is open this asks MarzPay for the
+ * GET /api/payments/:reference - one online payment of this school. While it is open this asks MarzPay for the
  * truth and delivers what was bought if it was really paid, so the page works even when the callback cannot reach us.
  * A school sees only its own payments; any other looks like "not found".
  */
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const school = (await query(`SELECT name FROM schools WHERE id = ? LIMIT 1`, [s.schoolId]))[0];
   return NextResponse.json({
     success: true, reference: p.reference, status: p.status, purpose: p.purpose, description: p.description, item: p.item,
-    amountUgx: p.amountUgx, phone: p.phoneMasked, network: p.network, reason: p.failureReason,
+    amountUgx: p.amountUgx, phone: p.phoneMasked, network: p.network, payUrl: p.payUrl, reason: p.failureReason,
     createdAt: p.createdAt, paidAt: p.paidAt, receiptNo: p.receiptNo, providerId: p.providerUuid, school: school?.name ?? '',
   });
 }

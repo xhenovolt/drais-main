@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Buy SMS — a school administrator pays by mobile money (MTN / Airtel) and the SMS are added to the school's balance
+ * Buy SMS — a school administrator pays by mobile money (MTN / Airtel) or card and the SMS are added to the school's balance
  * as soon as the payment is confirmed. The price per SMS is set by Xhenvolt for each school.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import useSWR, { mutate as globalMutate } from 'swr';
 import { CheckCircle2, CircleAlert, Loader2, MessageSquare, Smartphone } from 'lucide-react';
 import { ugNetwork } from '@/lib/payments/rules';
 import { normalizeUgPhone, quoteTopup } from '@/lib/sms/topup-math';
+import { PayMethod, goToCardPage, type Method } from '@/components/payments/PayMethod';
 import { usePaymentStatus } from '@/components/payments/usePaymentStatus';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { isEnglishText } from '@/lib/toast';
@@ -27,7 +28,7 @@ const STATUS_TEXT: Record<string, string> = {
 const newKey = () => (typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
 
 interface Payload {
-  success?: boolean; error?: string; configured: boolean;
+  success?: boolean; error?: string; configured: boolean; cards?: boolean;
   price: { perSmsUgx: number; enabled: boolean }; limits: { minUgx: number; maxUgx: number };
   balance: { quota: number | null; used: number; remaining: number | null };
   topups: Array<{ key: string; reference: string | null; amountUgx: number; sms: number; status: string; phone: string | null; reason: string | null; createdAt: string; creditedAt: string | null }>;
@@ -52,6 +53,7 @@ export default function BuySmsPage() {
   };
   const [amount, setAmount] = useState('50000');
   const [phone, setPhone] = useState('');
+  const [chosen, setMethod] = useState<Method>('mobile_money');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
   const [waiting, setWaiting] = useState<{ amountUgx: number } | null>(null);
@@ -78,15 +80,18 @@ export default function BuySmsPage() {
 
   const network = ugNetwork(normalizeUgPhone(phone));
 
+  const method: Method = data?.cards ? chosen : 'mobile_money';
+
   const pay = async () => {
     setMsg(null); setBusy(true);
     try {
-      const r = await fetch('/api/sms/topups', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: Number(amount.replace(/[^\d]/g, '')), phone, clientKey: attempt.current }) });
+      const r = await fetch('/api/sms/topups', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: Number(amount.replace(/[^\d]/g, '')), method, phone, clientKey: attempt.current }) });
       const j = await r.json();
       if (!r.ok) {
         if (r.status !== 409) attempt.current = newKey();
         setMsg({ ok: false, key: 'm.couldNotStart', raw: j.error || null }); return;
       }
+      if (j.payUrl) { attempt.current = newKey(); goToCardPage(j.payUrl); return; }
       try { localStorage.setItem('drais-topup-phone', phone); } catch { /* optional */ }
       setWaiting({ amountUgx: j.amountUgx });
       follow(j.reference);
@@ -155,7 +160,9 @@ export default function BuySmsPage() {
                   : <span className="text-red-600 dark:text-red-400">{quote && !quote.ok ? quoteError(quote.error) : t('commPages.buy.enterAmount', "Enter an amount.")}</span>}
               </div>
 
-              <div>
+              {data.cards && <div className="text-gray-800 dark:text-gray-200"><PayMethod value={method} onChange={setMethod} disabled={busy || !!waiting} /></div>}
+
+              {method === 'mobile_money' && <div>
                 <label htmlFor="phone" className="text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1"><Smartphone className="w-4 h-4" /> {t('commPages.buy.phoneLabel', "Mobile Money number to pay from")}</label>
                 <input id="phone" inputMode="tel" placeholder={digits('0772 123 456')} dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={busy || !!waiting}
                   className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
@@ -165,11 +172,11 @@ export default function BuySmsPage() {
                     {network ? t(`commPages.buy.net.${network}`) : t('commPages.buy.net.none')}
                   </p>
                 )}
-              </div>
+              </div>}
 
-              <button onClick={pay} disabled={busy || !!waiting || !quote?.ok || !network}
+              <button onClick={pay} disabled={busy || !!waiting || !quote?.ok || (method === 'mobile_money' && !network)}
                 className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium disabled:opacity-50">
-                {busy ? t('commPages.buy.starting', "Starting…") : t('commPages.buy.payBtn', "Pay with Mobile Money")}
+                {busy ? t('commPages.buy.starting', "Starting…") : method === 'card' ? t('payMethod.payCard') : t('commPages.buy.payBtn', "Pay with Mobile Money")}
               </button>
 
               {waiting && (

@@ -3,7 +3,7 @@
  *   GET   each machine with its state and reason, claims waiting for a scan, the plan's number of machines, and the fee
  *   POST  { action: 'add' | 'cancel', serial }                 add a machine; a scan on it within 10 minutes links it
  *         { action: 'new_key' | 'drop_key', sn }               its secret address (shown once)
- *         { action: 'pay', sn, expectedUgx, phone, clientKey } the fee for a machine beyond the plan
+ *         { action: 'pay', sn, expectedUgx, phone | method: 'card', clientKey } the fee for a machine beyond the plan
  * The school comes from the session. Paying is for the people who run the school, the rest for whoever manages machines.
  */
 import { NextRequest, NextResponse } from 'next/server';
@@ -11,6 +11,7 @@ import { getSessionSchoolId } from '@/lib/auth';
 import { MACHINE_PATH, feeEnd, type MachineState } from '@/lib/machines/rules';
 import { buyMachine, cancelClaim, dropKey, licenses, machineFee, newKey, openClaims, ruleOn, startClaim } from '@/lib/machines/service';
 import { paymentCallbackUrl } from '@/lib/payments/callback-url';
+import { cardsOn, payWith } from '@/lib/payments/cards';
 import { marzConfigured } from '@/lib/payments/marzpay';
 import { isOpen } from '@/lib/payments/rules';
 import { listPayments, syncPayment } from '@/lib/payments/service';
@@ -30,11 +31,11 @@ export async function GET(req: NextRequest) {
   // First: a fee confirmed just now changes the list below.
   const open = (await listPayments(s.schoolId, 'machine', 5)).filter((p) => isOpen(p.status));
   await Promise.all(open.map((p) => syncPayment(p.reference, 'page').catch((e) => console.error('[machines] payment check failed:', e?.message))));
-  const [list, claims, fee, on] = await Promise.all([licenses(s.schoolId), openClaims(s.schoolId), machineFee(), ruleOn()]);
+  const [list, claims, fee, on, cards] = await Promise.all([licenses(s.schoolId), openClaims(s.schoolId), machineFee(), ruleOn(), cardsOn()]);
   // While the rule is off a machine beyond the plan works like any other, so nothing is said or asked about it.
   const shown = (l: MachineState): MachineState => (!on && (l.reason === 'expired' || l.reason === 'fee') ? { state: 'active', reason: null } : l);
   return NextResponse.json({
-    success: true, ruleOn: on, canManage: manage, canPay: pay && marzConfigured(), claims, limit: list[0]?.limit ?? null, feeUgx: fee,
+    success: true, ruleOn: on, canManage: manage, canPay: pay && marzConfigured(), cards, claims, limit: list[0]?.limit ?? null, feeUgx: fee,
     feeUntil: list[0]?.school ? feeEnd(list[0].school) : null,
     machines: list.map((m) => ({ sn: m.sn, name: m.name, location: m.location, lastSeen: m.lastSeen, ...shown(m.license), blockReason: m.license.reason === 'suspended' ? m.blockReason : null, keySet: m.keySet, keyUsed: m.keyUsed, feePaidUntil: m.feePaidUntil })),
   });
@@ -51,9 +52,9 @@ export async function POST(req: NextRequest) {
     if (!(await mayPaySubscription(s))) return bad('Only the people who run the school can pay for a machine', 403);
     const r = await buyMachine({
       schoolId: s.schoolId, userId: s.userId, sn: b.sn, expectedUgx: Number(b.expectedUgx), phone: typeof b.phone === 'string' ? b.phone : '',
-      clientKey: typeof b.clientKey === 'string' ? b.clientKey : null, callbackUrl: paymentCallbackUrl(req),
+      clientKey: typeof b.clientKey === 'string' ? b.clientKey : null, callbackUrl: paymentCallbackUrl(req), ...payWith(req, b),
     });
-    return r.ok === true ? NextResponse.json({ success: true, reference: r.payment.reference, amountUgx: r.payment.amountUgx }) : bad(r.error, r.status, { reference: r.reference });
+    return r.ok === true ? NextResponse.json({ success: true, reference: r.payment.reference, amountUgx: r.payment.amountUgx, payUrl: r.payment.payUrl }) : bad(r.error, r.status, { reference: r.reference });
   }
   if (!['add', 'cancel', 'new_key', 'drop_key'].includes(action)) return bad('Unknown action', 400);
   if (!(await mayManage(s))) return bad('You do not have permission to manage machines', 403);

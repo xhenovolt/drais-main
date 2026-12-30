@@ -238,7 +238,7 @@ export async function dropKey(i: { schoolId: number; userId: number; sn: unknown
 
 /* ── the extra machine fee ────────────────────────────────────────────── */
 
-export async function buyMachine(i: { schoolId: number; userId: number; sn: unknown; expectedUgx: number; phone: string; clientKey: string | null; callbackUrl: string | null }): Promise<StartResult> {
+export async function buyMachine(i: { schoolId: number; userId: number; sn: unknown; expectedUgx: number; phone: string; card?: string | null; clientKey: string | null; callbackUrl: string | null }): Promise<StartResult> {
   const [m, fee] = await Promise.all([own(i.schoolId, i.sn), machineFee()]);
   if (!m) return { ok: false, status: 404, error: 'Machine not found' };
   if (!fee) return { ok: false, status: 400, error: 'The machine fee cannot be paid online yet. Contact Xhenvolt.' };
@@ -247,7 +247,7 @@ export async function buyMachine(i: { schoolId: number; userId: number; sn: unkn
   if (!until) return { ok: false, status: 409, error: 'Renew your subscription first. The machine fee covers the machine until the subscription ends.' };
   if (i.expectedUgx !== fee) return { ok: false, status: 409, error: 'The price has changed. Refresh the page to see the new price.' };
   return startPayment({
-    schoolId: i.schoolId, userId: i.userId, purpose: 'machine', amountUgx: fee, phone: i.phone, clientKey: i.clientKey, callbackUrl: i.callbackUrl,
+    schoolId: i.schoolId, userId: i.userId, purpose: 'machine', amountUgx: fee, phone: i.phone, card: i.card, clientKey: i.clientKey, callbackUrl: i.callbackUrl,
     description: `DRAIS machine ${m.sn}`.slice(0, 120), item: { sn: m.sn, deviceId: m.id, until },
   });
 }

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import useSWR from 'swr';
 import { CheckCircle2, CircleAlert, Copy, KeyRound, Loader2, Plus, Smartphone, X } from 'lucide-react';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { PayMethod, goToCardPage, type Method } from '@/components/payments/PayMethod';
 import { usePaymentStatus } from '@/components/payments/usePaymentStatus';
 import { ugNetwork } from '@/lib/payments/rules';
 import { normalizeUgPhone } from '@/lib/sms/topup-math';
@@ -19,7 +20,7 @@ interface Machine {
   keySet: boolean; keyUsed: boolean; feePaidUntil: string | null;
 }
 interface Payload {
-  ruleOn: boolean; canManage: boolean; canPay: boolean; claims: Array<{ sn: string; expiresAt: string; connected: boolean }>;
+  ruleOn: boolean; canManage: boolean; canPay: boolean; cards?: boolean; claims: Array<{ sn: string; expiresAt: string; connected: boolean }>;
   limit: number | null; feeUgx: number | null; feeUntil: string | null; machines: Machine[];
 }
 
@@ -111,7 +112,7 @@ export function MachinesPanel({ onChange }: { onChange?: () => void }) {
       {open?.kind === 'add' && <AddDialog tr={tr} said={said} onClose={() => setOpen(null)} onStarted={() => { setOpen(null); void mutate(); }} />}
       {open?.kind === 'secret' && chosen && <SecretDialog m={chosen} tr={tr} said={said} onClose={() => { setOpen(null); void mutate(); }} onDropped={() => { setOpen(null); setNote({ ok: true, text: tr('dropped') }); void mutate(); }} />}
       {open?.kind === 'pay' && chosen && data.feeUgx && data.feeUntil && (
-        <PayDialog sn={chosen.sn} fee={data.feeUgx} covers={data.feeUntil.startsWith('9999') ? tr('payOpen') : tr('payCovers', { date: day(data.feeUntil) })} tr={tr} said={said} onClose={() => { setOpen(null); void mutate(); }}
+        <PayDialog sn={chosen.sn} cards={!!data.cards} fee={data.feeUgx} covers={data.feeUntil.startsWith('9999') ? tr('payOpen') : tr('payCovers', { date: day(data.feeUntil) })} tr={tr} said={said} onClose={() => { setOpen(null); void mutate(); }}
           onPaid={() => { setOpen(null); setNote({ ok: true, text: tr('paid') }); void mutate(); }} />
       )}
     </section>
@@ -187,9 +188,10 @@ function SecretDialog({ m, tr, said, onClose, onDropped }: Shared & { m: Machine
   );
 }
 
-function PayDialog({ sn, fee, covers, tr, said, onClose, onPaid }: Shared & { sn: string; fee: number; covers: string; onPaid: () => void }) {
+function PayDialog({ sn, cards, fee, covers, tr, said, onClose, onPaid }: Shared & { sn: string; cards: boolean; fee: number; covers: string; onPaid: () => void }) {
   const { t, lang, formatNumber, digits } = useI18n();
   const amount = t('subscriptionPage.ugx', { n: lang === 'ar' ? formatNumber(fee) : fee.toLocaleString('en-US') });
+  const [method, setMethod] = useState<Method>('mobile_money');
   const [phone, setPhone] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   /** One id per attempt, renewed only once the attempt has ended: a double click or a resend cannot pay twice. */
   const attempt = useRef(newKey());
@@ -203,7 +205,8 @@ function PayDialog({ sn, fee, covers, tr, said, onClose, onPaid }: Shared & { sn
   const pay = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
     try {
-      const r = await call<{ reference: string }>({ action: 'pay', sn, expectedUgx: fee, phone, clientKey: attempt.current });
+      const r = await call<{ reference: string; payUrl: string | null }>({ action: 'pay', sn, expectedUgx: fee, method, phone, clientKey: attempt.current });
+      if (r.payUrl) { attempt.current = newKey(); goToCardPage(r.payUrl); return; }
       try { localStorage.setItem('drais-topup-phone', phone); } catch { /* optional */ }
       follow(r.reference);
     } catch (x: any) {
@@ -215,12 +218,13 @@ function PayDialog({ sn, fee, covers, tr, said, onClose, onPaid }: Shared & { sn
     <Dialog title={tr('payTitle', { sn })} tr={tr} onClose={onClose}>
       <form onSubmit={pay} className="space-y-4">
         <p>{covers}</p>
-        <div>
+        {cards && <PayMethod value={method} onChange={setMethod} disabled={locked} />}
+        {method === 'mobile_money' && <div>
           <label htmlFor="machine-phone" className="font-medium flex items-center gap-1"><Smartphone className="w-4 h-4" /> {t('subscriptionPage.phone')}</label>
           <input id="machine-phone" inputMode="tel" dir="ltr" placeholder={digits('0772 123 456')} className={input} value={phone} disabled={locked} onChange={(e) => setPhone(e.target.value)} />
           {phone.replace(/\D/g, '').length >= 10 && <p className={`text-xs mt-1 font-medium ${network ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{t(`commPages.buy.net.${network ?? 'none'}`)}</p>}
-        </div>
-        <button className={`${primary} w-full`} disabled={locked || !network}>{busy ? tr('working') : tr('pay', { amount })}</button>
+        </div>}
+        <button className={`${primary} w-full`} disabled={locked || (method === 'mobile_money' && !network)}>{busy ? tr('working') : tr('pay', { amount })}</button>
         {reference && <p role="status" className="flex items-start gap-3 rounded-lg border border-indigo-200 dark:border-indigo-800 p-3"><Loader2 className="w-5 h-5 animate-spin text-indigo-600 shrink-0" /><span>{t('subscriptionPage.approve', { amount })}<span className="block text-xs text-gray-500 dark:text-gray-400 mt-1 tabular-nums">{t('commPages.buy.timeLeft', { time: digits(`${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`) })}</span></span></p>}
         {err && <p role="alert" className="text-red-600 dark:text-red-400">{err}</p>}
       </form>

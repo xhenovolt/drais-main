@@ -1,5 +1,5 @@
 /**
- * Mobile money payment rules: pure functions (no database, no network), so every decision is unit-tested.
+ * Online payment rules: pure functions (no database, no network), so every decision is unit-tested.
  *
  *   initiated -> pending -> successful | failed | expired | review
  *
@@ -27,6 +27,11 @@ export const isOpen = (s: PaymentStatus): boolean => s === 'initiated' || s === 
 export const PROMPT_HOLD_MINUTES = 5;
 /** No answer after this long: shown as "not approved in time". */
 export const EXPIRE_AFTER_MINUTES = 30;
+/** What a card payment's `network` says; it has no phone number. */
+export const CARD = 'card';
+/** An unfinished card page is offered again, rather than a second one, while it is this fresh. */
+export const CARD_PAGE_MINUTES = EXPIRE_AFTER_MINUTES;
+
 /** After this MarzPay is no longer asked automatically. The superadmin can still recheck. */
 export const STOP_CHECKING_HOURS = 72;
 

@@ -1,6 +1,7 @@
 /**
  * GET  /api/sms/topups            — price per SMS for this school, limits, recent purchases, current balance.
- * POST /api/sms/topups {amount, phone, clientKey} — start buying SMS: the payer gets a mobile-money prompt on `phone`.
+ * POST /api/sms/topups {amount, phone, clientKey} — start buying SMS: the payer gets a mobile-money prompt on `phone`,
+ *                                   or with method 'card' a `payUrl` to pay on.
  *
  * Progress is then followed on GET /api/payments/:reference.
  *
@@ -13,6 +14,7 @@ import { createTopup, getSchoolPrice, listTopups } from '@/lib/sms/topup';
 import { MAX_TOPUP_UGX, MIN_TOPUP_UGX, quoteTopup } from '@/lib/sms/topup-math';
 import { getSmsPosition } from '@/lib/sms/usage';
 import { paymentCallbackUrl } from '@/lib/payments/callback-url';
+import { cardsOn, payWith } from '@/lib/payments/cards';
 import { marzConfigured } from '@/lib/payments/marzpay';
 
 export const runtime = 'nodejs';
@@ -33,9 +35,9 @@ export async function GET(req: NextRequest) {
   if ('err' in g && g.err) return g.err;
   const { schoolId } = g.s!;
   const topups = await listTopups(schoolId, 20);   // first: it may add SMS that the balance below must include
-  const [price, position] = await Promise.all([getSchoolPrice(schoolId), getSmsPosition(schoolId)]);
+  const [price, position, cards] = await Promise.all([getSchoolPrice(schoolId), getSmsPosition(schoolId), cardsOn()]);
   return NextResponse.json({
-    success: true, configured: marzConfigured(),
+    success: true, configured: marzConfigured(), cards,
     price: { perSmsUgx: price.priceUgx, enabled: price.topupEnabled },
     limits: { minUgx: MIN_TOPUP_UGX, maxUgx: MAX_TOPUP_UGX },
     balance: { quota: position.quota, used: position.used, remaining: position.remaining },
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest) {
     return q.ok ? NextResponse.json({ success: true, quote: q }) : NextResponse.json({ error: q.error }, { status: 400 });
   }
 
-  const r = await createTopup({ schoolId, userId, requestedUgx: amount, phone, clientKey: typeof body?.clientKey === 'string' ? body.clientKey : null, callbackUrl: paymentCallbackUrl(req) });
+  const r = await createTopup({ schoolId, userId, requestedUgx: amount, phone, clientKey: typeof body?.clientKey === 'string' ? body.clientKey : null, callbackUrl: paymentCallbackUrl(req), ...payWith(req, body) });
   if (r.ok === false) return NextResponse.json({ error: r.error, reference: r.reference }, { status: r.status });
-  return NextResponse.json({ success: true, reference: r.payment.reference, status: r.payment.status, sms: Number(r.payment.item.units), amountUgx: r.payment.amountUgx });
+  return NextResponse.json({ success: true, reference: r.payment.reference, status: r.payment.status, sms: Number(r.payment.item.units), amountUgx: r.payment.amountUgx, payUrl: r.payment.payUrl });
 }

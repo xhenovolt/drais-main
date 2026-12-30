@@ -72,7 +72,7 @@ export function judgePayment(p: {
   const state = normalizeProviderStatus(p.providerStatus);
   const sandbox = state === 'sandbox' || String(p.mode ?? '').toLowerCase() === 'sandbox';
   if (sandbox && !p.allowSandbox) return { kind: 'fail', reason: 'Sandbox payment - no real money moved, so no SMS were added' };
-  if (state === 'failed') return { kind: 'fail', reason: 'The mobile money payment was not completed' };
+  if (state === 'failed') return { kind: 'fail', reason: 'The payment was not completed' };
   if (state === 'pending' || state === 'unknown') return { kind: 'wait' };
   // completed (or sandbox explicitly allowed for testing)
   if (p.currency && p.currency.toUpperCase() !== 'UGX') return { kind: 'review', reason: `Paid in ${p.currency}, expected UGX` };

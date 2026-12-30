@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T17:04:27.213Z",
-  "last_commit": "c044ab647ba1dd47ee9fa20e384e2794e33a9862",
+  "generated_at": "2026-12-30T17:21:22.030Z",
+  "last_commit": "ea63eb4d8bb9aeced84f6e990cd89a420733b6db",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11139,7 +11139,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.0",
+      "date": "2026-12-30",
+      "release_type": "minor",
+      "title": "Schools can pay by card for subscriptions, SMS and machine fees, on MarzPay's own secure page, including from the sign-in screen of an expired school. Card payment is off until a super admin switches it on in Control Center, Payments.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Schools can pay by card for subscriptions, SMS and machine fees, on MarzPay's own secure page, including from the sign-in screen of an expired school. Card payment is off until a super admin switches it on in Control Center, Payments."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.53.0"
+  "app_version": "2.54.0"
 }

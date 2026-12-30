@@ -52,8 +52,18 @@ export const PAYMENT_TABLES = [
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
+/** Added after migration 064. Keep in step with 069_card_payments.sql (checked by a test). */
+export const PAYMENT_ALTERS = ['ALTER TABLE online_payments ADD COLUMN pay_url TEXT DEFAULT NULL'];
+
 let ready: Promise<void> | null = null;
 export function ensurePaymentSchema(): Promise<void> {
-  ready ??= (async () => { for (const ddl of PAYMENT_TABLES) await query(ddl, []); })().catch((e) => { ready = null; throw e; });
+  ready ??= (async () => {
+    for (const ddl of PAYMENT_TABLES) await query(ddl, []);
+    const have = new Set((await query('SHOW COLUMNS FROM online_payments', []) as any[]).map((c) => String(c.Field)));
+    for (const ddl of PAYMENT_ALTERS) {
+      if (have.has(ddl.split(' ')[5])) continue;
+      await query(ddl, []).catch((e: any) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
+    }
+  })().catch((e) => { ready = null; throw e; });
   return ready;
 }

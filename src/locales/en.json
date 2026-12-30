@@ -8117,7 +8117,7 @@
         "lessThanOne": "That is less than one SMS at UGX {{n}} each"
       },
       "title": "Buy SMS",
-      "intro": "Pay with MTN or Airtel Mobile Money. Your SMS are added the moment the payment is confirmed.",
+      "intro": "Pay online. Your SMS are added the moment the payment is confirmed.",
       "loadError": "Could not load this page. Refresh and try again.",
       "loadErrorServer": "Could not load your SMS balance.",
       "smsLeft": "SMS left",
@@ -8165,7 +8165,15 @@
       "print": "Print or save as PDF",
       "back": "Back",
       "sms": "{{n}} SMS",
-      "thanks": "Thank you. Received by Xhenvolt for DRAIS."
+      "thanks": "Thank you. Received by Xhenvolt for DRAIS.",
+      "checking": "Checking your payment with MarzPay…",
+      "checkingHelp": "This can take a minute. You can leave this page: what you bought is added by itself once the payment is confirmed.",
+      "openCard": "Open the card page again",
+      "failed": "The payment was not completed. You can try again.",
+      "review": "The payment is being checked by Xhenvolt. Please do not pay again.",
+      "continue": "Continue",
+      "paid": "Payment received. Thank you.",
+      "card": "Card"
     }
   },
   "shell": {
@@ -11590,5 +11598,12 @@
     "payAdmin": "Ask the person who runs the school to pay for it.",
     "paid": "Payment received. The machine is active.",
     "failed": "Could not do that. Try again."
+  },
+  "payMethod": {
+    "how": "How do you want to pay?",
+    "mobile_money": "Mobile money",
+    "card": "Card",
+    "cardHelp": "You will go to MarzPay's secure page to enter your card, then come back here. DRAIS never sees your card number.",
+    "payCard": "Continue to card page"
   }
 }

@@ -82,7 +82,7 @@ export async function recordedPayments(schoolId: number): Promise<Array<{ id: nu
 /* ── buying ───────────────────────────────────────────────────────────── */
 
 export async function buySubscription(i: {
-  schoolId: number; userId: number; planCode: string; duration: Duration; expectedUgx: number; phone: string; clientKey: string | null; callbackUrl: string | null;
+  schoolId: number; userId: number; planCode: string; duration: Duration; expectedUgx: number; phone: string; card?: string | null; clientKey: string | null; callbackUrl: string | null;
 }): Promise<StartResult> {
   const o = await subscriptionOverview(i.schoolId);
   const plan = o?.plans.find((p) => p.code === i.planCode);
@@ -91,7 +91,7 @@ export async function buySubscription(i: {
   const amountUgx = offer.priceUgx + plan.installationUgx;
   if (i.expectedUgx !== amountUgx) return { ok: false, status: 409, error: 'The price has changed. Refresh the page to see the new price.' };
   return startPayment({
-    schoolId: i.schoolId, userId: i.userId, purpose: 'subscription', amountUgx, phone: i.phone, clientKey: i.clientKey, callbackUrl: i.callbackUrl,
+    schoolId: i.schoolId, userId: i.userId, purpose: 'subscription', amountUgx, phone: i.phone, card: i.card, clientKey: i.clientKey, callbackUrl: i.callbackUrl,
     description: `DRAIS ${plan.name}, 1 ${i.duration}${plan.installationUgx ? ' and installation' : ''}`,
     item: { planCode: plan.code, planName: plan.name, duration: i.duration, priceUgx: offer.priceUgx, installationUgx: plan.installationUgx },
   });

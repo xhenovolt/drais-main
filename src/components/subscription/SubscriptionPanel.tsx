@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A school's subscription: plan, dates, renewing by mobile money, payments and receipts.
+ * A school's subscription: plan, dates, renewing by mobile money or card, payments and receipts.
  * Shown on /subscription, and on the login screen itself when the school that just signed in has expired.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import Link from 'next/link';
 import useSWR, { mutate as globalMutate } from 'swr';
 import { CheckCircle2, CircleAlert, Loader2, Smartphone } from 'lucide-react';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { PayMethod, goToCardPage, type Method } from '@/components/payments/PayMethod';
 import { usePaymentStatus } from '@/components/payments/usePaymentStatus';
 import { ugNetwork } from '@/lib/payments/rules';
 import { normalizeUgPhone } from '@/lib/sms/topup-math';
@@ -18,7 +19,7 @@ type Duration = 'month' | 'term' | 'year';
 interface Offer { duration: Duration; priceUgx: number; startDate: string; endDate: string; planStartsNow: boolean }
 interface Plan { code: string; name: string; includes: string[]; limits: Record<string, number | null>; installationUgx: number; offers: Offer[] }
 interface Payload {
-  success?: boolean; error?: string; canPay: boolean; configured: boolean; school: string; planCode: string | null; startDate: string | null;
+  success?: boolean; error?: string; canPay: boolean; configured: boolean; cards?: boolean; school: string; planCode: string | null; startDate: string | null;
   state: { state: 'active' | 'grace' | 'expired'; trial: boolean; endDate: string | null; daysLeft: number | null; graceDaysLeft: number | null };
   plan: Plan | null; nextPlan: { name: string; startDate: string } | null; plans: Plan[];
   payments: Array<{ reference: string; receiptNo: string; planName: string; duration: Duration | null; amountUgx: number; status: string; reason: string | null; createdAt: string }>;
@@ -42,6 +43,7 @@ export function SubscriptionPanel({ onRenewed, compact = false }: { onRenewed?: 
   const [planCode, setPlanCode] = useState<string | null>(null);
   const [duration, setDuration] = useState<Duration | null>(null);
   const [phone, setPhone] = useState('');
+  const [chosen, setMethod] = useState<Method>('mobile_money');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
   const [waiting, setWaiting] = useState<number | null>(null);
@@ -68,6 +70,7 @@ export function SubscriptionPanel({ onRenewed, compact = false }: { onRenewed?: 
   const offer = plan?.offers.find((o) => o.duration === duration) ?? plan?.offers[plan.offers.length - 1];
   const total = offer ? offer.priceUgx + plan.installationUgx : 0;
   const network = ugNetwork(normalizeUgPhone(phone));
+  const method: Method = data.cards ? chosen : 'mobile_money';
   const locked = busy || waiting != null;
   const limits = (p: Plan) => ['learners', 'staff', 'devices'].map((k) => (p.limits?.[k] ? tr(`limit.${k}`, { n: n(Number(p.limits[k])) }) : null)).filter((x): x is string => !!x);
 
@@ -75,7 +78,7 @@ export function SubscriptionPanel({ onRenewed, compact = false }: { onRenewed?: 
     if (!offer) return;
     setMsg(null); setBusy(true);
     try {
-      const r = await fetch('/api/subscription', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planCode: plan.code, duration: offer.duration, expectedUgx: total, phone, clientKey: attempt.current }) });
+      const r = await fetch('/api/subscription', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planCode: plan.code, duration: offer.duration, expectedUgx: total, method, phone, clientKey: attempt.current }) });
       const j = await r.json();
       if (!r.ok) {
         if (j.reference && r.status === 409) { setWaiting(total); follow(j.reference); return; }   // already on the phone
@@ -84,6 +87,7 @@ export function SubscriptionPanel({ onRenewed, compact = false }: { onRenewed?: 
         if (r.status === 409) void mutate();
         return;
       }
+      if (j.payUrl) { attempt.current = newKey(); goToCardPage(j.payUrl); return; }
       try { localStorage.setItem('drais-topup-phone', phone); } catch { /* optional */ }
       setWaiting(j.amountUgx); follow(j.reference);
     } catch { setMsg({ ok: false, key: 'm.network' }); }   // same attempt id next time, in case the request did arrive
@@ -142,13 +146,14 @@ export function SubscriptionPanel({ onRenewed, compact = false }: { onRenewed?: 
             <p>{tr('newEnd', { date: date(offer.endDate) })}</p>
             {plan.code !== data.planCode && !offer.planStartsNow && <p>{tr('planLater', { plan: plan.name, date: date(offer.startDate) })}</p>}
           </div>
-          <div>
+          {data.cards && <PayMethod value={method} onChange={setMethod} disabled={locked} />}
+          {method === 'mobile_money' && <div>
             <label htmlFor="sub-phone" className="text-sm font-medium flex items-center gap-1"><Smartphone className="w-4 h-4" /> {tr('phone')}</label>
             <input id="sub-phone" inputMode="tel" dir="ltr" placeholder={digits('0772 123 456')} value={phone} disabled={locked} onChange={(e) => setPhone(e.target.value)}
               className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700" />
             {phone.replace(/\D/g, '').length >= 10 && <p className={`text-xs mt-1 font-medium ${network ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{t(`commPages.buy.net.${network ?? 'none'}`)}</p>}
-          </div>
-          <button onClick={pay} disabled={locked || !network} className="w-full px-6 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium disabled:opacity-50">{busy ? tr('starting') : tr('pay', { amount: ugx(total) })}</button>
+          </div>}
+          <button onClick={pay} disabled={locked || (method === 'mobile_money' && !network)} className="w-full px-6 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium disabled:opacity-50">{busy ? tr('starting') : tr('pay', { amount: ugx(total) })}</button>
           {waiting != null && (
             <div ref={prompt} role="status" className="flex items-start gap-3 rounded-lg border border-indigo-200 dark:border-indigo-800 p-3 text-sm">
               <Loader2 className="w-5 h-5 animate-spin text-indigo-600 shrink-0" />

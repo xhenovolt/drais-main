@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Control Center → Payments. Every mobile money payment schools make, what happened to it and why.
+ * Control Center → Payments. Every online payment schools make, what happened to it and why.
  * Nobody can mark a payment as paid here: "Recheck" asks MarzPay, and only MarzPay's answer counts.
  */
 import React, { useState } from 'react';
@@ -14,7 +14,7 @@ interface Row {
   phone: string | null; network: string | null; status: string; reason: string | null; providerId: string | null; providerStatus: string | null;
   createdAt: string; paidAt: string | null; receiptSentAt: string | null; receiptError: string | null;
 }
-interface List { payments: Row[]; total: number; page: number; pages: number; paidUgx: number; needReview: number }
+interface List { payments: Row[]; total: number; page: number; pages: number; paidUgx: number; needReview: number; cards: boolean; superAdmin: boolean }
 interface Detail { payment: Row; events: Array<{ id: number; from: string | null; to: string; source: string; detail: string | null; at: string }> }
 
 const fetcher = async (u: string) => {
@@ -38,12 +38,28 @@ export default function PaymentsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const { data, error, isLoading, mutate } = useSWR<List>(`/api/control-center/payments?${new URLSearchParams({ q: search, status, purpose, page: String(page) })}`, fetcher, { refreshInterval: 30_000, keepPreviousData: true, shouldRetryOnError: false });
 
+  const [cardMsg, setCardMsg] = useState('');
+  const setCards = async (on: boolean) => {
+    if (on && !confirm("Switch this on only after MarzPay has enabled UGX card payments on your account. Schools will then see 'Card' when they pay. Continue?")) return;
+    setCardMsg('');
+    const r = await fetch('/api/control-center/payments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'cards', on }) }).then((x) => x.json()).catch(() => null);
+    setCardMsg(!r?.success ? r?.error ?? 'Could not reach the server. Try again.' : r.on === on ? `Card payment is ${on ? 'on' : 'off'}.` : 'Not switched on: MarzPay is not set up on this server.');
+    void mutate();
+  };
   return (
     <div className="space-y-5 max-w-6xl">
       <div>
         <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Wallet className="w-6 h-6 text-indigo-400" /> Payments</h1>
-        <p className="text-sm text-slate-400 mt-1">Every mobile money payment made in DRAIS. SMS bought before this page existed is under SMS Pricing &amp; Top-ups.</p>
+        <p className="text-sm text-slate-400 mt-1">Every mobile money and card payment made in DRAIS. SMS bought before this page existed is under SMS Pricing &amp; Top-ups.</p>
       </div>
+      {data?.superAdmin && (
+        <section className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-center justify-between gap-4">
+          <div><div className="text-sm text-slate-100">Schools can pay by card</div>
+            <div className="text-xs text-slate-400">MarzPay must enable cards on your account first. It keeps 5% of each card payment and holds the rest for 7 days (30 for an individual account) in your card wallet, which cannot be sent to a bank.</div>
+            {cardMsg && <p role="status" className="text-xs text-slate-200 mt-1">{cardMsg}</p>}</div>
+          <button role="switch" aria-checked={data.cards} aria-label="Schools can pay by card" onClick={() => setCards(!data.cards)} className={`shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors ${data.cards ? 'bg-emerald-600' : 'bg-slate-700'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${data.cards ? 'translate-x-5' : ''}`} /></button>
+        </section>
+      )}
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(q.trim()); setPage(1); }}>
         <div className="relative w-full sm:w-72"><Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" /><input className={`${input} pl-9 w-full`} aria-label="Search payments" placeholder="School, receipt or MarzPay ID" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select className={input} aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">Any status</option>{Object.entries(LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -70,7 +86,7 @@ export default function PaymentsPage() {
                 {data.payments.map((p) => (
                   <tr key={p.reference} className="bg-slate-900">
                     <td className="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">{when(p.createdAt)}</td>
-                    <td className="px-3 py-2 text-slate-100">{p.school ?? `School ${p.schoolId}`}<div className="text-[11px] text-slate-500">{p.phone}</div></td>
+                    <td className="px-3 py-2 text-slate-100">{p.school ?? `School ${p.schoolId}`}<div className="text-[11px] text-slate-500">{p.network === 'card' ? 'Card' : p.phone}</div></td>
                     <td className="px-3 py-2 text-slate-300">{PURPOSE[p.purpose] ?? p.purpose}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-slate-100">{fmt(p.amountUgx)}</td>
                     <td className={`px-3 py-2 text-xs ${TONE[p.status] ?? 'text-slate-400'}`}>{LABEL[p.status]}{p.reason && <div className="text-slate-500 max-w-xs">{p.reason}</div>}</td>
@@ -116,7 +132,7 @@ function Details({ reference, canRecheck, onClose, onChanged }: { reference: str
         {p && (
           <>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-slate-200">
-              {([['School', p.school ?? `School ${p.schoolId}`], ['For', p.description], ['Amount', `UGX ${fmt(p.amountUgx)}`], ['Phone', `${p.phone ?? ''} ${p.network === 'mtn' ? '(MTN)' : p.network === 'airtel' ? '(Airtel)' : ''}`],
+              {([['School', p.school ?? `School ${p.schoolId}`], ['For', p.description], ['Amount', `UGX ${fmt(p.amountUgx)}`], p.network === 'card' ? ['Paid by', 'Card'] : ['Phone', `${p.phone ?? ''} ${p.network === 'mtn' ? '(MTN)' : p.network === 'airtel' ? '(Airtel)' : ''}`],
                 ['Status', LABEL[p.status]], ['Reason', p.reason], ['MarzPay ID', p.providerId ?? 'None yet'], ['MarzPay status', p.providerStatus], ['Our reference', p.reference],
                 ['Receipt SMS', p.status !== 'successful' ? null : p.receiptSentAt ? `Sent ${when(p.receiptSentAt)}` : p.receiptError ? `Not sent: ${p.receiptError}` : 'Not sent yet']] as Array<[string, string | null]>)
                 .filter(([, v]) => v).map(([k, v]) => <React.Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="[overflow-wrap:anywhere]">{v}</dd></React.Fragment>)}

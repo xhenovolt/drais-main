@@ -34,14 +34,14 @@ export async function getSchoolPrice(schoolId: number): Promise<{ priceUgx: numb
 
 /** Start buying SMS. Everything about the money itself is in src/lib/payments/service.ts. */
 export async function createTopup(p: {
-  schoolId: number; userId: number | null; requestedUgx: number; phone: string; clientKey?: string | null; callbackUrl: string | null;
+  schoolId: number; userId: number | null; requestedUgx: number; phone: string; card?: string | null; clientKey?: string | null; callbackUrl: string | null;
 }): Promise<StartResult> {
   const price = await getSchoolPrice(p.schoolId);
   if (!price.topupEnabled) return { ok: false, status: 400, error: 'Online SMS purchase is switched off for this school. Please contact Xhenvolt.' };
   const quote = quoteTopup(p.requestedUgx, price.priceUgx);
   if (quote.ok === false) return { ok: false, status: 400, error: quote.error };
   return startPayment({
-    schoolId: p.schoolId, userId: p.userId, purpose: 'sms', amountUgx: quote.amountUgx, phone: p.phone,
+    schoolId: p.schoolId, userId: p.userId, purpose: 'sms', amountUgx: quote.amountUgx, phone: p.phone, card: p.card,
     description: `DRAIS SMS top-up: ${quote.units.toLocaleString('en-US')} SMS`,
     item: { units: quote.units, priceUgx: quote.priceUgx }, clientKey: p.clientKey, callbackUrl: p.callbackUrl,
   });
