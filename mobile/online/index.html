@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>DRAIS</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; box-sizing: border-box; }
+      img { width: 104px; height: 104px; border-radius: 24px; object-fit: contain; background: #fff; padding: 10px; box-sizing: border-box; }
+      .spinner { width: 32px; height: 32px; border: 3px solid rgba(148,163,184,.25); border-top-color: #818cf8; border-radius: 50%; animation: spin .9s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      p { margin: 0; font-size: 15px; line-height: 1.5; max-width: 300px; }
+      button { background: #6366f1; color: #fff; border: 0; border-radius: 10px; padding: 12px 28px; font-size: 15px; font-weight: 600; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <img src="./logo.png" alt="DRAIS" />
+    <div class="spinner" id="spinner"></div>
+    <p id="text">Opening DRAIS…</p>
+    <button id="retry" hidden>Try again</button>
+    <!-- Written by scripts/build/prepare-online-app.mjs: window.DRAIS_URL -->
+    <script src="./online.js"></script>
+    <script>
+      // The app shows the school's online DRAIS. This page is what the phone sees while
+      // it connects, and again (with ?offline=1) when a page could not be loaded.
+      var el = function (id) { return document.getElementById(id); };
+      function offline(message) {
+        el('spinner').hidden = true; el('retry').hidden = false; el('text').textContent = message;
+      }
+      function open() {
+        el('spinner').hidden = false; el('retry').hidden = true; el('text').textContent = 'Opening DRAIS…';
+        var stop = new AbortController();
+        var timer = setTimeout(function () { stop.abort(); }, 20000);
+        // no-cors: any answer at all means the phone can reach DRAIS.
+        fetch(window.DRAIS_URL + '/manifest.json', { mode: 'no-cors', cache: 'no-store', signal: stop.signal })
+          .then(function () { location.replace(window.DRAIS_URL + '/'); })
+          .catch(function () { offline('DRAIS could not be reached. Check your internet connection.'); })
+          .finally(function () { clearTimeout(timer); });
+      }
+      el('retry').onclick = open;
+      window.addEventListener('online', open);
+      if (!window.DRAIS_URL) offline('This copy of DRAIS was built without an address.');
+      else if (/offline=1/.test(location.search)) offline('The connection was lost. Check your internet connection.');
+      else open();
+    </script>
+  </body>
+</html>

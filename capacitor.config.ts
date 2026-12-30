@@ -22,6 +22,21 @@ import type { CapacitorConfig } from '@capacitor/cli';
  *     every launch race Node and lose with ERR_CONNECTION_REFUSED).
  */
 
+/**
+ * The released app (DRAIS_APP_URL set, see .github/workflows/release-all.yml) opens the
+ * online DRAIS and carries no server and no database settings. Everything below it is the
+ * private build with its own server, made on your own computer with `npm run mobile:sync`.
+ */
+const online = process.env.DRAIS_APP_URL;
+
+const onlineConfig: CapacitorConfig = {
+  appId: 'ug.drais.mobile',
+  appName: 'DRAIS',
+  webDir: 'mobile/online',
+  android: { includePlugins: [], webContentsDebuggingEnabled: false },
+  server: { androidScheme: 'https', allowNavigation: online ? [new URL(online).hostname] : [] },
+};
+
 const config: CapacitorConfig = {
   appId: 'ug.drais.mobile',
   appName: 'DRAIS',
@@ -61,4 +76,4 @@ const config: CapacitorConfig = {
   },
 };
 
-export default config;
+export default online ? onlineConfig : config;

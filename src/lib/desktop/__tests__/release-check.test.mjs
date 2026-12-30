@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { problemIn } from '../../../../scripts/build/check-release.mjs';
+
+test('private files are refused by name', () => {
+  for (const f of ['r/.env.production', 'r/.env', 'a/assets/env.production', 'r/standalone/backup/x.sql', 'r/a.drs',
+    'r/standalone/public/admissions/admission_1.pdf', 'r/standalone/public/uploads/students/a.jpg', 'r/k.jks', 'r/standalone/Promotion_Manifest_2026.json']) {
+    assert.ok(problemIn(f, ''), f);
+  }
+  for (const f of ['r/.env.example', 'r/standalone/database/migrations/tidb/071_staff_pay.sql', 'r/standalone/public/drais.png', 'r/standalone/public/uploads/logo.png', 'r/standalone/.next/server/app/api/backup/start/route.js']) {
+    assert.equal(problemIn(f, ''), null, f);
+  }
+});
+
+test('a written-in database password is refused, reading it from the environment is not', () => {
+  const host = "host: 'gateway01.x.prod.aws.tidbcloud.com',";
+  assert.ok(problemIn('a.mjs', `${host} password: 'Abc123Def456'`));
+  assert.ok(problemIn('a.mjs', `${host} password: process.env.TIDB_PASSWORD || 'Abc123Def456'`));
+  assert.ok(problemIn('a.sh', 'TIDB_PASSWORD=Abc123Def456'));
+  assert.equal(problemIn('a.mjs', `${host} password: process.env.TIDB_PASSWORD || ''`), null);
+  assert.equal(problemIn('.x', 'TIDB_PASSWORD=<your password>'), null);
+});
+
+test('the installers leave out learner files and old import scripts', () => {
+  const yml = fs.readFileSync('electron-builder.yml', 'utf8');
+  for (const rule of ['!scripts/**', '!public/admissions/**', '!public/uploads/students/**', '!public/uploads/letters/**', '!backup/**']) assert.ok(yml.includes(`"${rule}"`), rule);
+});
+
+test('no workflow puts database settings into a public download', () => {
+  for (const f of fs.readdirSync('.github/workflows')) {
+    const t = fs.readFileSync(`.github/workflows/${f}`, 'utf8');
+    assert.ok(!/DRAIS_MOBILE_ENV|env\.production/.test(t), f);
+  }
+});

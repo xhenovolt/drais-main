@@ -44,6 +44,8 @@ workers/drais-relay.config.json
 /mobile/nodejs-project/*
 !/mobile/nodejs-project/main.js
 !/mobile/nodejs-project/package.json
+# The online app's address, written when it is built.
+/mobile/online/online.js
 # Android gradle outputs
 /android/.gradle/
 /android/build/

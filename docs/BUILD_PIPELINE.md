@@ -1,7 +1,7 @@
 # DRAIS — Build & Release Pipeline
 
-GitHub Actions pipeline that turns a `vX.Y.Z` tag into downloadable desktop
-and Android release artifacts. iOS is a readiness report only because no iOS
+GitHub Actions pipeline that publishes DRAIS for Windows, Linux and Android on the
+repository's Releases page. iOS is a readiness report only because no iOS
 Capacitor project exists in this repository.
 
 ## 1. Audit summary (what's in the repo)
@@ -13,21 +13,25 @@ Capacitor project exists in this repository.
 | Builder config | `electron-builder.yml` (NSIS+portable / AppImage+deb / dmg+zip / snap) |
 | Local build cmd | `npm run build:electron` (`next build` + `scripts/postbuild-electron.mjs`) |
 | Local package cmds | `dist:win`, `dist:linux`, `dist:mac`, `dist:snap` |
-| Native modules | **None** (bcryptjs, mysql2, node-zklib are pure JS) → no node-gyp/Python/VS toolchain needed (`npmRebuild: false`) |
+| Native modules | `better-sqlite3` 12.x, compiled for Electron by `scripts/postbuild-electron.mjs` |
 | Icons | `build/icon.png` (512×512) present; `.ico`/`.icns` auto-generated from it |
 | Lockfile | `package-lock.json` tracked → CI uses `npm ci` |
 | Node | `engines.node = 24.x` → CI pins Node 24 |
-| Mobile (Android) | **Capacitor 8 + nodejs-mobile**, `android/` project committed (gradlew, build.gradle), `capacitor.config.ts`, `scripts/build-mobile.mjs` → debug APK is buildable (experimental) |
+| Mobile (Android) | **Capacitor 8**, `android/` project. The released app opens the online DRAIS (`mobile/online/`); a private build can carry its own server (`npm run mobile:sync`) |
 | Mobile (iOS) | **No `ios/` project** → readiness report only |
-| Existing workflows | `release-all.yml` is the tagged-release entry point; desktop and Android workflows remain manual fallbacks |
+| Existing workflows | `release-all.yml` builds and publishes; `build-desktop.yml` is a manual desktop-only fallback |
 | Runtime config | env-based (`.env.production` bundled if present, else `userData/drais.env` / system env) |
 
 ## 2. Workflows
 
-- **`.github/workflows/release-all.yml`** — one tagged/manual workflow for Windows x64, Linux x64, macOS x64, macOS arm64 and Android debug APK. Tagged runs create one draft GitHub Release after all required artifact jobs complete. Manual runs upload artifacts only.
+- **`.github/workflows/release-all.yml`** ("Release DRAIS") builds the Windows installer and
+  portable app, the Linux `.deb` and `.AppImage`, and the Android `.apk`, starts each desktop app
+  once, then publishes everything as one public release.
+- **`.github/workflows/build-desktop.yml`** is a manual desktop-only fallback (also macOS and snap).
 
-- **`.github/workflows/build-desktop.yml`** — manual desktop-only fallback.
-- **`.github/workflows/build-android.yml`** — manual Android-only fallback.
+Releases are public. `scripts/build/check-release.mjs` looks inside every packaged app and stops
+the release if it finds a database password, a private settings file, a database dump or
+learners' files. Never put database settings into a workflow or an app that is published.
 
 ## 3. Config changes
 
@@ -44,11 +48,30 @@ Capacitor project exists in this repository.
 
 (Artifact names come from `electron-builder.yml` `artifactName` and already include product name, version and arch.)
 
-## 5. Android readiness — **READY (experimental)**
+## 5. Android
 
-Base exists, so `build-android.yml` is a real build, not a stub. It produces an
-**unsigned debug APK**. Expect first-run tuning around the nodejs-mobile native
-runtime and Gradle. To make it release-grade later, add signing (see secrets).
+The released app opens the online DRAIS. It holds no database settings, so it needs internet, and
+it shows new versions of DRAIS without being reinstalled. `scripts/build/prepare-online-app.mjs`
+picks the address: the repository variable `DRAIS_APP_URL` if set, else the first known address
+whose sign-in page answers.
+
+Without a signing key each release is signed with a throwaway key, and Android refuses to install
+it over an earlier one (uninstall first). To fix that, make one key, keep it safe for good, and save
+it under **Settings → Secrets and variables → Actions**:
+
+```bash
+keytool -genkeypair -v -keystore drais.keystore -alias drais -keyalg RSA -keysize 2048 -validity 10000
+```
+
+```bash
+base64 -w0 drais.keystore
+```
+
+`ANDROID_KEYSTORE_BASE64` is the output of the second command; `ANDROID_KEYSTORE_PASSWORD` and
+`ANDROID_KEY_ALIAS` (`drais`) are what you chose in the first.
+
+A private app with its own server and your database settings can still be made on your own
+computer (`npm run mobile:sync`, then `npm run mobile:apk:debug`). Do not publish that one.
 
 ## 6. iOS readiness — **NOT READY (no project)**
 
@@ -74,23 +97,16 @@ Add later, under **Repo → Settings → Secrets and variables → Actions**:
 
 `GITHUB_TOKEN` is provided automatically; no PAT needed for releases.
 
-## 8. How to cut a release
+## 8. How to make a release
+
+On GitHub: **Actions → Release DRAIS → Run workflow**. The version is the one in `package.json`.
+Untick *Publish* to only test the build. Pushing a tag that matches the version does the same:
 
 ```bash
-# from an up-to-date main
-git tag v1.48.0
-git push origin v1.48.0
+git tag v2.55.0 && git push origin v2.55.0
 ```
 
-That triggers `release-all.yml`, which builds all available desktop and Android
-targets and creates a **draft** GitHub Release with the artifacts attached. Review it under
-**Releases**, then click **Publish**. Re-running: delete the tag
-(`git push origin :v1.48.0`) and re-push, or use **Actions → Build Desktop → Run
-workflow** (manual).
-
-Manual artifact run: **Actions → Release All Platforms → Run workflow**.
-Desktop-only fallback: **Actions → Build Desktop → Run workflow**.
-Android-only fallback: **Actions → Build Android (debug APK) → Run workflow**.
+Running it again for the same version replaces the files of that release.
 
 ## 9. Remaining limitations
 
@@ -98,8 +114,7 @@ Android-only fallback: **Actions → Build Android (debug APK) → Run workflow*
   Gatekeeper block ("unidentified developer", right-click → Open to bypass).
   Add signing secrets to remove these.
 - macOS dmg is unsigned and **not notarized**.
-- Android APK is **debug/unsigned** and experimental (nodejs-mobile chain may
-  need tuning on the first CI run).
+- The Android app cannot print from inside the app; open DRAIS in the phone's browser for that.
 - iOS: no project yet — readiness report only.
 - The pipeline assumes `next build` succeeds without runtime DB access (true
   today — API routes are dynamic).

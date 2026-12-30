@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T18:30:16.384Z",
-  "last_commit": "d47eb7b589484bf9d2a6e2515a4403f36beff10f",
+  "generated_at": "2026-12-30T18:35:50.540Z",
+  "last_commit": "618b1ad236c882b040c3bcb63e5f3ed5e5e5b54a",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11204,7 +11204,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.5",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "DRAIS can be downloaded from GitHub Releases for Windows (exe), Linux (deb, AppImage) and Android (apk); the Android app opens the online DRAIS and saves downloaded files; the desktop app includes its Backup pages again",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "DRAIS can be downloaded from GitHub Releases for Windows (exe), Linux (deb, AppImage) and Android (apk); the Android app opens the online DRAIS and saves downloaded files; the desktop app includes its Backup pages again"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.4"
+  "app_version": "2.54.5"
 }
