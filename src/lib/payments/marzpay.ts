@@ -10,9 +10,11 @@
  *   POST {base}/collect-money            start a mobile-money collection (customer gets a USSD/app prompt)
  *   GET  {base}/collect-money/{uuid}     authoritative status of a collection
  *   GET  {base}/collect-money/services   available services (used only to verify credentials; moves no money)
+ *   GET  {base}/transactions             recent transactions (finds a payment whose start got no answer)
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { parseSignatureHeader } from '@/lib/sms/topup-math';
+import { startOutcome } from '@/lib/payments/rules';
 
 const DEFAULT_BASE = 'https://wallet.wearemarz.com/api/v1';
 
@@ -90,7 +92,7 @@ export function marzMetadata(entries?: Array<Record<string, string>>): Array<Rec
   return out.slice(0, 10);
 }
 
-export async function collectMoney(i: CollectInput): Promise<{ ok: boolean; tx: MarzTransaction | null; error?: string }> {
+export async function collectMoney(i: CollectInput): Promise<{ outcome: 'started' | 'refused' | 'unknown'; tx: MarzTransaction | null; error?: string }> {
   const base = {
     amount: i.amountUgx, country: 'UG', reference: i.reference, phone_number: i.phone,
     description: i.description.slice(0, 255),
@@ -103,11 +105,19 @@ export async function collectMoney(i: CollectInput): Promise<{ ok: boolean; tx: 
   if (!r.ok && metadata.length && r.status >= 400 && r.status < 500 && /metadata/i.test(JSON.stringify(r.json ?? {}))) {
     r = await call('POST', '/collect-money', base);
   }
-  if (!r.ok || String(r.json?.status ?? '').toLowerCase() === 'error') {
-    const msg = r.json?.message || r.json?.error || `MarzPay returned HTTP ${r.status}`;
-    return { ok: false, tx: null, error: String(msg).slice(0, 240) };
-  }
-  return { ok: true, tx: readTransaction(r.json) };
+  const tx = r.ok ? readTransaction(r.json) : null;
+  const outcome = startOutcome({ ok: r.ok, status: r.status, bodyStatus: r.json?.status, uuid: tx?.uuid });
+  if (outcome === 'started') return { outcome, tx };
+  return { outcome, tx: null, error: String(r.json?.message || r.json?.error || `MarzPay returned HTTP ${r.status}`).slice(0, 240) };
+}
+
+/** The MarzPay id of a collection we started but got no answer about, looked up by our own reference. Read-only. */
+export async function findCollectionId(reference: string): Promise<string | null> {
+  const r = await call('GET', '/transactions?per_page=100');
+  const list = r.ok ? (r.json?.data?.transactions ?? r.json?.transactions) : null;
+  if (!Array.isArray(list)) return null;
+  const hit = list.find((t: any) => t?.reference === reference && (t?.type == null || t.type === 'collection'));
+  return typeof hit?.uuid === 'string' ? hit.uuid : null;
 }
 
 export async function getCollection(uuid: string): Promise<{ ok: boolean; tx: MarzTransaction | null; error?: string }> {

@@ -32,7 +32,10 @@ export function looksLikeRealSchool(f: SchoolFootprint): boolean {
   return f.learners >= 20 || f.staff >= 20 || f.events >= 500;
 }
 
-/** All base tables that carry a `school_id` column (excluding `schools` itself). */
+/** Records of money received are Xhenvolt's accounts, not the school's data: they outlive the school. */
+export const KEPT_TABLES = ['online_payments'];
+
+/** All base tables that carry a `school_id` column, except `schools` itself and KEPT_TABLES. */
 async function schoolScopedTables(): Promise<string[]> {
   const rows = (await query(
     `SELECT DISTINCT TABLE_NAME AS t
@@ -41,7 +44,7 @@ async function schoolScopedTables(): Promise<string[]> {
     [],
   ).catch(() => [])) as any[];
   // Defence in depth: only ever touch plain identifiers.
-  return rows.map((r) => String(r.t)).filter((t) => /^[A-Za-z0-9_]+$/.test(t));
+  return rows.map((r) => String(r.t)).filter((t) => /^[A-Za-z0-9_]+$/.test(t) && !KEPT_TABLES.includes(t));
 }
 
 export interface HardDeleteResult {

@@ -28,6 +28,7 @@ import { recordPendingDeviceUser } from '@/lib/biometric/pending-device-users';
 import { completeAdmsInventoryRun, refreshLiveCountFromDirectory } from '@/lib/biometric/inventory-service';
 import { drainOutboxOpportunistically, drainNotificationOutbox } from '@/lib/notifications/drain';
 import { runDeviceStatusSweepOpportunistically } from '@/lib/devices/device-status-sweep';
+import { reconcileOpportunistically } from '@/lib/payments/service';
 import { ensureDevicesCanonicalSchema, ensureDeviceSchoolIdNullable } from '@/lib/devices/migrations/devices-canonical-schema';
 import { admsUploadAck, normalizeDeviceDateTime, parseZKBody } from '@/lib/attendance/adms-protocol';
 
@@ -1229,6 +1230,8 @@ async function handleGET(req: NextRequest) {
     // is a floor, not the real mechanism. Same freeze risk as the outbox
     // drain above, same fix.
     after(() => runDeviceStatusSweepOpportunistically());
+    // Mobile money payments whose callback never came.
+    after(() => reconcileOpportunistically());
 
     // Phase 1A — make the ADMS devices shape reproducible (the audit
     // found the sn-keyed table existed only as runtime drift). Gated

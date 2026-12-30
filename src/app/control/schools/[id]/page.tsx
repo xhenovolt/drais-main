@@ -375,7 +375,7 @@ function LifecycleControl({ school, act }: { school: any; act: (b: any) => Promi
     const fp = await post({ action: 'footprint' });
     const f = fp?.footprint || { learners: 0, staff: 0, events: 0, devices: 0 };
     const typed = prompt(
-      `⚠ PERMANENT DELETE — this ERASES ALL DATA for "${school.name}" ` +
+      `⚠ PERMANENT DELETE — this ERASES ALL DATA for "${school.name}" (records of its online payments are kept) ` +
       `(${f.learners} learners, ${f.staff} staff, ${f.events} attendance events, ${f.devices} devices) ` +
       `across every table. This CANNOT be undone.\n\nType the school name exactly to confirm:`);
     if (typed == null) return;

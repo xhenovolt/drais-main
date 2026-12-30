@@ -59,6 +59,9 @@ export const CONTROL_AREAS: ControlArea[] = [
   { key: 'billing', label: 'Billing', group: 'Schools', pages: [],
     description: 'Invoices, payments and SMS credit top-ups for schools.',
     actions: { view: 'See invoices and payments', edit: 'Generate invoices, record payments and top up SMS credit' } },
+  { key: 'payments', label: 'Payments', group: 'Schools', pages: ['/control/payments'],
+    description: 'Every mobile money payment schools make: SMS, subscriptions and machine fees.',
+    actions: { view: 'See every payment and its history', recheck: 'Ask MarzPay again about a payment' } },
   { key: 'id_cards', label: 'ID Card Watermark', group: 'Schools', pages: ['/control/id-cards'],
     description: 'The platform watermark printed on school ID cards.',
     actions: { view: 'See the watermark settings', edit: 'Change the watermark' } },
@@ -209,8 +212,8 @@ export const CONTROL_PRESETS: Record<string, { label: string; description: strin
 
 const OPERATOR_LEGACY: string[] = [
   // Reads used to be open to every signed-in operator.
-  // Storage holds every school's photos and documents — never granted by default, like backups.
-  ...CONTROL_AREAS.filter((a) => !['operators', 'database', 'migrations', 'backup', 'storage'].includes(a.key)).map((a) => `${a.key}.view`),
+  // Storage holds every school's photos and documents, and payments are money — never granted by default, like backups.
+  ...CONTROL_AREAS.filter((a) => !['operators', 'database', 'migrations', 'backup', 'storage', 'payments'].includes(a.key)).map((a) => `${a.key}.view`),
   'operators.view',
   'schools.create', 'schools.edit', 'schools.delete', 'schools.impersonate',
   'accounts.edit', 'devices.edit', 'billing.edit', 'id_cards.edit',
@@ -221,7 +224,7 @@ const OPERATOR_LEGACY: string[] = [
 CONTROL_PRESETS.operator.permissions = OPERATOR_LEGACY;
 
 const VIEWER_LEGACY: string[] = [
-  ...CONTROL_AREAS.filter((a) => !['operators', 'database', 'migrations', 'backup', 'storage'].includes(a.key)).map((a) => `${a.key}.view`),
+  ...CONTROL_AREAS.filter((a) => !['operators', 'database', 'migrations', 'backup', 'storage', 'payments'].includes(a.key)).map((a) => `${a.key}.view`),
   'operators.view',
 ];
 
@@ -239,7 +242,7 @@ export type ControlSubject = string | null | undefined | { role?: string | null;
  * other operators). An operator limited to some schools never holds these: the data
  * cannot be filtered to their schools, so they would see the whole platform.
  */
-export const PLATFORM_WIDE_AREAS = ['dashboard', 'bi', 'system_health', 'sentinel', 'comm', 'sms', 'sms_accounting', 'sms_providers', 'sms_routing', 'sms_pricing', 'audit', 'backup', 'database', 'migrations', 'operators', 'plans', 'storage'];
+export const PLATFORM_WIDE_AREAS = ['dashboard', 'bi', 'system_health', 'sentinel', 'comm', 'sms', 'sms_accounting', 'sms_providers', 'sms_routing', 'sms_pricing', 'payments', 'audit', 'backup', 'database', 'migrations', 'operators', 'plans', 'storage'];
 const dropPlatformWide = (list: string[]) => list.filter((p) => !PLATFORM_WIDE_AREAS.includes(p.split('.')[0]));
 
 /** Only known permission names, de-duplicated, never super-admin-only ones. */

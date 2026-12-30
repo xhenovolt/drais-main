@@ -20,10 +20,10 @@ const input = 'px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sl
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 interface SchoolRow { id: number; name: string; overrideUgx: number | null; priceUgx: number; topupEnabled: boolean; purchases: number; paidUgx: number; sms: number }
-interface Recent { id: number; schoolId: number; school: string; amountUgx: number; sms: number; status: string; reason: string | null; phone: string | null; createdAt: string; creditedAt: string | null }
+interface Recent { id: number | string; schoolId: number; school: string; amountUgx: number; sms: number; status: string; reason: string | null; phone: string | null; createdAt: string; creditedAt: string | null }
 interface Data { canManage: boolean; marzConfigured: boolean; defaultPriceUgx: number; internalCostUgx: number; schools: SchoolRow[]; totals: { paidUgx: number; sms: number; needsReview: number }; recent: Recent[] }
 
-const TONE: Record<string, string> = { credited: 'text-emerald-400', processing: 'text-amber-300', initiated: 'text-amber-300', paid: 'text-amber-300', review: 'text-red-300', failed: 'text-slate-400', expired: 'text-slate-400' };
+const TONE: Record<string, string> = { successful: 'text-emerald-400', pending: 'text-amber-300', initiated: 'text-amber-300', review: 'text-red-300', failed: 'text-slate-400', expired: 'text-slate-400' };
 
 export default function SmsPricingPage() {
   const { data, error, isLoading, mutate } = useSWR<Data>('/api/control-center/sms/pricing', fetcher, { refreshInterval: 30_000, shouldRetryOnError: false });
@@ -168,8 +168,8 @@ export default function SmsPricingPage() {
             {/* Cards on phone, table from md up */}
             <div className="md:hidden space-y-2">
               {data.recent.map((t) => {
-                const recheck = can && t.status !== 'credited' && (
-                  <button disabled={busy === `re${t.id}`} onClick={async () => { const b = await send(`re${t.id}`, 'POST', { action: 'recheck', topupId: t.id }); if (b) setMsg({ ok: b.credited || b.status === 'processing', text: b.credited ? 'Confirmed with MarzPay — SMS added.' : `MarzPay says: ${b.status}${b.reason ? ' — ' + b.reason : ''}` }); }}
+                const recheck = can && t.status !== 'successful' && (
+                  <button disabled={busy === `re${t.id}`} onClick={async () => { const b = await send(`re${t.id}`, 'POST', { action: 'recheck', topupId: t.id }); if (b) setMsg({ ok: b.credited || b.status === 'pending', text: b.credited ? 'Confirmed with MarzPay — SMS added.' : `MarzPay says: ${b.status}${b.reason ? ' — ' + b.reason : ''}` }); }}
                     className="text-indigo-300 underline text-xs disabled:opacity-40">{busy === `re${t.id}` ? 'Checking…' : 'Recheck'}</button>
                 );
                 return (
@@ -204,8 +204,8 @@ export default function SmsPricingPage() {
                       <td className="px-3 py-2 text-right tabular-nums text-slate-100">{fmt(t.sms)}</td>
                       <td className={`px-3 py-2 text-xs ${TONE[t.status] ?? 'text-slate-300'}`}>{t.status}{t.reason && <div className="text-slate-500 max-w-xs">{t.reason}</div>}</td>
                       <td className="px-3 py-2 text-xs">
-                        {can && t.status !== 'credited' && (
-                          <button disabled={busy === `re${t.id}`} onClick={async () => { const b = await send(`re${t.id}`, 'POST', { action: 'recheck', topupId: t.id }); if (b) setMsg({ ok: b.credited || b.status === 'processing', text: b.credited ? 'Confirmed with MarzPay — SMS added.' : `MarzPay says: ${b.status}${b.reason ? ' — ' + b.reason : ''}` }); }}
+                        {can && t.status !== 'successful' && (
+                          <button disabled={busy === `re${t.id}`} onClick={async () => { const b = await send(`re${t.id}`, 'POST', { action: 'recheck', topupId: t.id }); if (b) setMsg({ ok: b.credited || b.status === 'pending', text: b.credited ? 'Confirmed with MarzPay — SMS added.' : `MarzPay says: ${b.status}${b.reason ? ' — ' + b.reason : ''}` }); }}
                             className="text-indigo-300 underline disabled:opacity-40">{busy === `re${t.id}` ? 'Checking…' : 'Recheck'}</button>
                         )}
                       </td>

@@ -97,8 +97,8 @@ describe('MarzPay metadata shape ("metadata[0] must contain exactly one field na
     assert.deepEqual(marzMetadata([{ topup_id: '12', school_id: '5' }]), [{ topup_id: '12' }, { school_id: '5' }]);
   });
   it('the top-up sends one field per entry', () => {
-    const svc = read('lib/sms/topup.ts');
-    assert.ok(svc.includes('metadata: [{ topup_id: String(id) }, { school_id: String(p.schoolId) }]'));
+    const svc = read('lib/payments/service.ts');
+    assert.ok(svc.includes('metadata: [{ payment_id: String(id) }, { school_id: String(i.schoolId) }]'));
     for (const e of marzMetadata([{ a: '1', b: '2' }, { c: '3' }])) assert.equal(Object.keys(e).length, 1);
   });
   it('never sends more than 10 entries, drops empty names, stringifies values', () => {
@@ -118,13 +118,13 @@ describe('the flow is safe by construction', () => {
   const hook = read('app/api/webhooks/marzpay/route.ts');
   const list = read('app/api/sms/topups/route.ts');
   it('a webhook never credits by itself: it only triggers an authenticated lookup', () => {
-    assert.match(hook, /syncTopup\(Number\(row\.id\)\)/);
+    assert.match(hook, /syncTopup\(Number\(row\.id\)\)/); assert.match(hook, /syncPayment\(reference, 'callback'/);
     assert.doesNotMatch(hook, /creditTopup|UPDATE sms_topups|allocations/);
     assert.match(svc, /getCollection\(String\(row\.provider_uuid\)\)/);
   });
   it('refreshing purchase history automatically rechecks recent payments still awaiting confirmation', () => {
-    assert.match(list, /previous\.filter\(\(t\) => \['initiated', 'processing', 'expired'\]/);
-    assert.match(list, /pending\.map\(\(t\) => syncTopup\(Number\(t\.id\)\)\)/);
+    assert.match(list, /await listTopups\(schoolId, 20\)/);
+    assert.match(svc, /openOld\.map\(\(t\) => syncTopup/); assert.match(svc, /openNew\.map\(\(p\) => syncPayment/);
   });
   it('credit happens once, in one transaction, and keeps the usage baseline', () => {
     assert.match(svc, /beginTransaction\(\)/);
@@ -134,18 +134,19 @@ describe('the flow is safe by construction', () => {
     assert.match(svc, /await conn\.commit\(\)/);
   });
   it('units and price are snapshotted at purchase time; only one open payment per school at a time', () => {
-    assert.match(svc, /amount_ugx, price_ugx, sms_units/);
-    assert.match(svc, /A payment is already waiting for approval/);
+    assert.match(svc, /item: \{ units: quote\.units, priceUgx: quote\.priceUgx \}/);
+    const pay = read('lib/payments/service.ts');
+    assert.match(pay, /ER_DUP_ENTRY/); assert.match(pay, /A payment is already waiting for approval/);
   });
   it('sandbox credit can only be enabled outside production', () => {
     assert.match(svc, /process\.env\.NODE_ENV !== 'production' && process\.env\.MARZPAY_ALLOW_SANDBOX === '1'/);
   });
   it('school routes take the school from the session, need an administrator, and cannot see other schools\' purchases', () => {
     const list = read('app/api/sms/topups/route.ts');
-    const one = read('app/api/sms/topups/[id]/route.ts');
+    const one = read('app/api/payments/[reference]/route.ts');
     assert.match(list, /getSessionSchoolId\(req\)/); assert.match(list, /\['admin'\]/);
     assert.doesNotMatch(list, /body\??\.school_?[iI]d|searchParams\.get\(['"]school/);
-    assert.match(one, /WHERE id = \? AND school_id = \?/); assert.match(one, /Not found/);
+    assert.match(one, /getPayment\(reference, s\.schoolId\)/); assert.match(one, /Not found/);
   });
   it('the Control Center price/recheck API is permission-gated, audited and never returns credentials', () => {
     const api = read('app/api/control-center/sms/pricing/route.ts');
@@ -157,7 +158,7 @@ describe('the flow is safe by construction', () => {
   it('credentials come only from the environment and are never sent to the browser or the mobile bundle', () => {
     const client = read('lib/payments/marzpay.ts');
     assert.match(client, /process\.env\.MARZPAY_API_KEY/); assert.match(client, /process\.env\.MARZPAY_API_SECRET/);
-    for (const f of ['app/admin/sms/buy/page.tsx', 'app/control/sms/pricing/page.tsx', 'app/api/sms/topups/route.ts', 'app/api/sms/topups/[id]/route.ts']) {
+    for (const f of ['app/admin/sms/buy/page.tsx', 'app/control/sms/pricing/page.tsx', 'app/api/sms/topups/route.ts', 'app/api/payments/[reference]/route.ts', 'app/control/payments/page.tsx']) {
       assert.doesNotMatch(read(f), /marz_[A-Za-z0-9]{8,}|process\.env\.MARZPAY_API/, `${f} must not touch or embed credentials`);
     }
     assert.doesNotMatch(readFileSync(new URL('../../../../.env.example', import.meta.url), 'utf8'), /marz_[A-Za-z0-9]{6,}/, 'no real key in the committed example file');

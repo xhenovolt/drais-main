@@ -54,9 +54,10 @@ describe('confirmation SMS safety', () => {
     assert.match(svc, /MAX_CONFIRM_ATTEMPTS = 3/);
   });
 
-  it('never throws into the payment flow, and storing the payer\'s number is best-effort', () => {
+  it('never throws into the payment flow, for old purchases and new', () => {
     assert.match(svc, /catch \(e: any\) \{\s*console\.error\('\[sms-topup\] confirmation failed:'[\s\S]*?return false;/);
-    assert.match(svc, /SET notify_phone = \? WHERE id = \?`, \[phone, id\]\)\.catch/);
+    const pay = readFileSync(new URL('../../payments/service.ts', import.meta.url), 'utf8');
+    assert.match(pay, /catch \(e: any\) \{\s*console\.error\('\[payments\] receipt failed:'[\s\S]*?return false;/);
   });
 
   it('the migration adds only nullable / defaulted columns (safe to apply before or after the deploy)', () => {

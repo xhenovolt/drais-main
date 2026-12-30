@@ -15,7 +15,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { canOpenPath, controlCan } from '@/lib/control/permissions';
 import { ControlAccessProvider } from '@/components/control/ControlAccess';
-import { Shield, ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database } from 'lucide-react';
+import { Shield, ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database, Wallet } from 'lucide-react';
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: string };
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
@@ -31,6 +31,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: '/control/schools', label: 'Schools', icon: School },
       { href: '/control/devices', label: 'Devices', icon: HardDrive },
       { href: '/control/plans', label: 'Plans', icon: CreditCard },
+      { href: '/control/payments', label: 'Payments', icon: Wallet },
       { href: '/control/id-cards/watermark', label: 'ID Card Watermark', icon: BadgeCheck },
     ],
   },

@@ -1,15 +1,18 @@
 /**
  * GET  /api/sms/topups            — price per SMS for this school, limits, recent purchases, current balance.
- * POST /api/sms/topups {amount, phone} — start buying SMS: the payer gets a mobile-money prompt on `phone`.
+ * POST /api/sms/topups {amount, phone, clientKey} — start buying SMS: the payer gets a mobile-money prompt on `phone`.
+ *
+ * Progress is then followed on GET /api/payments/:reference.
  *
  * The school always comes from the session. Only school administrators can buy.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { canAny } from '@/lib/rbac/fallback';
-import { createTopup, getSchoolPrice, listTopups, syncTopup } from '@/lib/sms/topup';
+import { createTopup, getSchoolPrice, listTopups } from '@/lib/sms/topup';
 import { MAX_TOPUP_UGX, MIN_TOPUP_UGX, quoteTopup } from '@/lib/sms/topup-math';
 import { getSmsPosition } from '@/lib/sms/usage';
+import { paymentCallbackUrl } from '@/lib/payments/callback-url';
 import { marzConfigured } from '@/lib/payments/marzpay';
 
 export const runtime = 'nodejs';
@@ -25,29 +28,18 @@ async function gate(req: NextRequest) {
   return { s: g };
 }
 
-function callbackUrl(req: NextRequest): string | null {
-  const configured = process.env.APP_PUBLIC_URL?.trim().replace(/\/+$/, '');
-  const base = configured || (req.nextUrl.protocol === 'https:' ? req.nextUrl.origin : '');
-  return base ? `${base}/api/webhooks/marzpay` : null;   // no public https URL (e.g. the phone app) -> rely on status polling
-}
-
 export async function GET(req: NextRequest) {
   const g = await gate(req);
   if ('err' in g && g.err) return g.err;
   const { schoolId } = g.s!;
-  const previous = await listTopups(schoolId, 20);
-  const pending = previous.filter((t) => ['initiated', 'processing', 'expired'].includes(String(t.status))).slice(0, 5);
-  await Promise.all(pending.map((t) => syncTopup(Number(t.id))));
-  const [price, position, topups] = await Promise.all([getSchoolPrice(schoolId), getSmsPosition(schoolId), listTopups(schoolId, 20)]);
+  const topups = await listTopups(schoolId, 20);   // first: it may add SMS that the balance below must include
+  const [price, position] = await Promise.all([getSchoolPrice(schoolId), getSmsPosition(schoolId)]);
   return NextResponse.json({
     success: true, configured: marzConfigured(),
     price: { perSmsUgx: price.priceUgx, enabled: price.topupEnabled },
     limits: { minUgx: MIN_TOPUP_UGX, maxUgx: MAX_TOPUP_UGX },
     balance: { quota: position.quota, used: position.used, remaining: position.remaining },
-    topups: topups.map((t) => ({
-      id: Number(t.id), amountUgx: Number(t.amount_ugx), sms: Number(t.sms_units), status: t.status,
-      phone: t.phone_masked, reason: t.failure_reason, createdAt: t.created_at, creditedAt: t.credited_at,
-    })),
+    topups,
   });
 }
 
@@ -66,7 +58,7 @@ export async function POST(req: NextRequest) {
     return q.ok ? NextResponse.json({ success: true, quote: q }) : NextResponse.json({ error: q.error }, { status: 400 });
   }
 
-  const r = await createTopup({ schoolId, userId, requestedUgx: amount, phone, callbackUrl: callbackUrl(req) });
-  if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.id ? 502 : 400 });
-  return NextResponse.json({ success: true, id: r.id, status: r.status, sms: r.units, amountUgx: r.amountUgx });
+  const r = await createTopup({ schoolId, userId, requestedUgx: amount, phone, clientKey: typeof body?.clientKey === 'string' ? body.clientKey : null, callbackUrl: paymentCallbackUrl(req) });
+  if (r.ok === false) return NextResponse.json({ error: r.error, reference: r.reference }, { status: r.status });
+  return NextResponse.json({ success: true, reference: r.payment.reference, status: r.payment.status, sms: Number(r.payment.item.units), amountUgx: r.payment.amountUgx });
 }

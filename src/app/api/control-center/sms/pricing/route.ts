@@ -14,7 +14,10 @@ import { controlCan } from '@/lib/control/permissions';
 import { query } from '@/lib/control/db';
 import { getSmsPricing, setSmsPricing } from '@/lib/control/sms-economics';
 import { marzConfigured, verifyCredentials } from '@/lib/payments/marzpay';
-import { syncTopup } from '@/lib/sms/topup';
+import { asPaymentStatus, syncTopup, type TopupStatus } from '@/lib/sms/topup';
+import { ensurePaymentSchema } from '@/lib/payments/schema';
+import { syncPayment } from '@/lib/payments/service';
+import { isReference } from '@/lib/payments/rules';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -26,14 +29,21 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   if (!controlCan(user, 'sms_pricing.view')) return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
 
-  const [pricing, schools, prices, sums, recent] = await Promise.all([
+  await ensurePaymentSchema();
+  const [pricing, schools, prices, sums, recent, newRecent] = await Promise.all([
     getSmsPricing(),
     query(`SELECT id, name FROM schools WHERE deleted_at IS NULL ORDER BY name ASC`, []).catch(() => []) as Promise<any[]>,
     query(`SELECT school_id, price_ugx, topup_enabled FROM sms_school_prices`, []).catch(() => []) as Promise<any[]>,
-    query(`SELECT school_id, COUNT(*) n, SUM(CASE WHEN status = 'credited' THEN amount_ugx ELSE 0 END) paid, SUM(CASE WHEN status = 'credited' THEN sms_units ELSE 0 END) sms
-             FROM sms_topups GROUP BY school_id`, []).catch(() => []) as Promise<any[]>,
+    // Purchases before and after the shared payment service, added together.
+    query(`SELECT school_id, COUNT(*) n, SUM(IF(ok, amount_ugx, 0)) paid, SUM(IF(ok, units, 0)) sms FROM (
+             SELECT school_id, amount_ugx, sms_units AS units, status = 'credited' AS ok FROM sms_topups
+             UNION ALL
+             SELECT school_id, amount_ugx, CAST(JSON_UNQUOTE(JSON_EXTRACT(item, '$.units')) AS SIGNED), status = 'successful' FROM online_payments WHERE purpose = 'sms'
+           ) x GROUP BY school_id`, []) as Promise<any[]>,
     query(`SELECT t.id, t.school_id, s.name AS school_name, t.amount_ugx, t.sms_units, t.status, t.failure_reason, t.phone_masked, t.created_at, t.credited_at
              FROM sms_topups t LEFT JOIN schools s ON s.id = t.school_id ORDER BY t.id DESC LIMIT 50`, []).catch(() => []) as Promise<any[]>,
+    query(`SELECT p.reference, p.school_id, s.name AS school_name, p.amount_ugx, JSON_UNQUOTE(JSON_EXTRACT(p.item, '$.units')) AS sms_units, p.status, p.failure_reason, p.phone_masked, p.created_at, p.paid_at AS credited_at
+             FROM online_payments p LEFT JOIN schools s ON s.id = p.school_id WHERE p.purpose = 'sms' ORDER BY p.id DESC LIMIT 50`, []) as Promise<any[]>,
   ]);
   const priceBy = new Map(prices.map((p) => [Number(p.school_id), p]));
   const sumBy = new Map(sums.map((p) => [Number(p.school_id), p]));
@@ -54,11 +64,11 @@ export async function GET(req: NextRequest) {
     }),
     totals: {
       paidUgx: sums.reduce((a, r) => a + Number(r.paid ?? 0), 0), sms: sums.reduce((a, r) => a + Number(r.sms ?? 0), 0),
-      needsReview: recent.filter((r) => r.status === 'review').length,
+      needsReview: [...recent, ...newRecent].filter((r) => r.status === 'review').length,
     },
-    recent: recent.map((r) => ({
-      id: Number(r.id), schoolId: Number(r.school_id), school: r.school_name, amountUgx: Number(r.amount_ugx), sms: Number(r.sms_units),
-      status: r.status, reason: r.failure_reason, phone: r.phone_masked, createdAt: r.created_at, creditedAt: r.credited_at,
+    recent: [...newRecent, ...recent].slice(0, 50).map((r) => ({
+      id: r.reference ?? Number(r.id), schoolId: Number(r.school_id), school: r.school_name, amountUgx: Number(r.amount_ugx), sms: Number(r.sms_units),
+      status: r.reference ? r.status : asPaymentStatus(r.status as TopupStatus), reason: r.failure_reason, phone: r.phone_masked, createdAt: r.created_at, creditedAt: r.credited_at,
     })),
   });
 }
@@ -109,12 +119,18 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null) as any;
 
   if (body?.action === 'verify') return NextResponse.json({ success: true, ...(await verifyCredentials()) });
+  if (body?.action === 'recheck' && isReference(body.topupId)) {
+    const p = await syncPayment(body.topupId, 'control', { force: true });
+    if (!p || p.purpose !== 'sms') return NextResponse.json({ error: 'Purchase not found' }, { status: 404 });
+    await controlAudit(user.id, 'recheck_sms_topup', `online_payment:${p.id}`, { status: p.status }, clientIp(req)).catch(() => {});
+    return NextResponse.json({ success: true, status: p.status, credited: p.status === 'successful', reason: p.failureReason });
+  }
   if (body?.action === 'recheck') {
     const id = Number(body.topupId);
     if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'topupId required' }, { status: 400 });
     const r = await syncTopup(id, { force: true });
     await controlAudit(user.id, 'recheck_sms_topup', `sms_topup:${id}`, { status: r.status, credited: r.credited }, clientIp(req)).catch(() => {});
-    return NextResponse.json({ success: true, status: r.status, credited: r.credited, reason: r.failureReason });
+    return NextResponse.json({ success: true, status: asPaymentStatus(r.status), credited: r.status === 'credited', reason: r.failureReason });
   }
   return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 }

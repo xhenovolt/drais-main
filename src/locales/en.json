@@ -8095,19 +8095,18 @@
     },
     "buy": {
       "st": {
-        "credited": "Added",
-        "processing": "Waiting for approval",
         "initiated": "Starting",
         "failed": "Not completed",
         "expired": "Not approved in time",
         "review": "Being checked by Xhenvolt",
-        "paid": "Adding…"
+        "successful": "Added",
+        "pending": "Waiting for approval"
       },
       "m": {
         "received": "Payment received. {{sms}} SMS were added to your balance.",
         "review": "We received the payment but need to check it. Xhenvolt will add your SMS shortly.",
         "notCompleted": "The payment was not completed. You have not been charged.",
-        "stillWaiting": "We are still waiting for the payment. If you approved it, your SMS will be added automatically within a few minutes.",
+        "stillWaiting": "No confirmation yet. If you approved the payment, your SMS will be added automatically. If you did not get a prompt, wait 5 minutes and try again.",
         "couldNotStart": "Could not start the payment",
         "network": "Network problem. Please try again."
       },
@@ -8142,7 +8141,31 @@
       "colDate": "Date",
       "colPaid": "Paid (UGX)",
       "colSms": "SMS",
-      "colStatus": "Status"
+      "colStatus": "Status",
+      "net": {
+        "mtn": "MTN Mobile Money",
+        "airtel": "Airtel Money",
+        "none": "This is not an MTN or Airtel number."
+      },
+      "timeLeft": "Waiting for up to {{time}} more",
+      "receipt": "Receipt"
+    },
+    "receipt": {
+      "title": "Payment receipt",
+      "notPaid": "There is no receipt yet: this payment is not confirmed.",
+      "loadError": "Could not load this payment.",
+      "number": "Receipt number",
+      "school": "School",
+      "for": "Paid for",
+      "amount": "Amount",
+      "ugx": "UGX {{n}}",
+      "date": "Date",
+      "phone": "Paid from",
+      "providerId": "MarzPay transaction",
+      "print": "Print or save as PDF",
+      "back": "Back",
+      "sms": "{{n}} SMS",
+      "thanks": "Thank you. Received by Xhenvolt for DRAIS."
     }
   },
   "shell": {

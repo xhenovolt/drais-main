@@ -51,6 +51,13 @@ export function registerCoreHandlers(): void {
     return drainNotificationOutbox();
   });
 
+  // Mobile money payments: daily floor. The real pace comes from machine heartbeats and /api/cron/payments.
+  registerJobHandler('payments_reconcile', async () => {
+    const { reconcilePayments } = await import('@/lib/payments/service');
+    const { finishOldTopups } = await import('@/lib/sms/topup');
+    return { ...(await reconcilePayments(50)), oldTopupsCredited: await finishOldTopups() };
+  });
+
   // Data retention sweep — readiness audit Phase 2. A genuine no-op unless
   // an operator has explicitly set retention_attendance_raw_days via
   // src/lib/control/data-retention.ts's setRetentionDays(); this code never

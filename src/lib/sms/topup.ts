@@ -1,6 +1,9 @@
 /**
  * SMS top-ups: a school pays by mobile money (MarzPay); DRAIS adds the SMS to its allowance.
  *
+ * New purchases go through the shared payment service (src/lib/payments). Everything below createTopup serves the
+ * older sms_topups rows only: finishing the ones that were open at the change, and showing the history.
+ *
  * Safety rules (each one is enforced here and tested):
  *  - Units and price are snapshotted when the purchase starts.
  *  - A payment is credited ONLY after an authenticated lookup with MarzPay says completed, live (not sandbox),
@@ -8,14 +11,15 @@
  *  - Crediting happens once: status paid -> credited and the allowance increase share one transaction.
  *  - Adding SMS keeps the allowance's "since" baseline (updated_at) so earlier usage is not forgotten.
  */
-import { randomUUID } from 'node:crypto';
 import { getConnection, query } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { getSmsPricing } from '@/lib/control/sms-economics';
-import { collectMoney, getCollection, marzConfigured } from '@/lib/payments/marzpay';
+import { getCollection } from '@/lib/payments/marzpay';
+import { startPayment, syncPayment, listPayments, type StartResult } from '@/lib/payments/service';
+import { isOpen, type PaymentStatus } from '@/lib/payments/rules';
 import { sendCentralSMS } from '@/lib/sms/central';
 import { getSmsPosition } from './usage';
-import { buildTopupConfirmationSms, judgePayment, maskPhone, normalizeUgPhone, quoteTopup } from './topup-math';
+import { buildTopupConfirmationSms, judgePayment, quoteTopup } from './topup-math';
 
 export type TopupStatus = 'initiated' | 'processing' | 'paid' | 'credited' | 'failed' | 'expired' | 'review';
 const FINAL: TopupStatus[] = ['credited', 'failed', 'review'];
@@ -28,51 +32,19 @@ export async function getSchoolPrice(schoolId: number): Promise<{ priceUgx: numb
   return { priceUgx: (await getSmsPricing()).retailPrice, topupEnabled: enabled, isOverride: false };
 }
 
-export interface CreateResult { ok: boolean; id?: number; status?: TopupStatus; units?: number; amountUgx?: number; error?: string }
-
+/** Start buying SMS. Everything about the money itself is in src/lib/payments/service.ts. */
 export async function createTopup(p: {
-  schoolId: number; userId: number | null; requestedUgx: number; phone: string; callbackUrl: string | null;
-}): Promise<CreateResult> {
-  if (!marzConfigured()) return { ok: false, error: 'Online payment is not set up yet. Please contact Xhenvolt.' };
+  schoolId: number; userId: number | null; requestedUgx: number; phone: string; clientKey?: string | null; callbackUrl: string | null;
+}): Promise<StartResult> {
   const price = await getSchoolPrice(p.schoolId);
-  if (!price.topupEnabled) return { ok: false, error: 'Online SMS purchase is switched off for this school. Please contact Xhenvolt.' };
+  if (!price.topupEnabled) return { ok: false, status: 400, error: 'Online SMS purchase is switched off for this school. Please contact Xhenvolt.' };
   const quote = quoteTopup(p.requestedUgx, price.priceUgx);
-  if (!quote.ok) return { ok: false, error: quote.error };
-  const phone = normalizeUgPhone(p.phone);
-  if (!phone) return { ok: false, error: 'Enter a valid MTN or Airtel number, for example 0772 123 456' };
-
-  // One purchase at a time per school: stops double-taps and accidental duplicate prompts on the payer's phone.
-  const open = ((await query(
-    `SELECT COUNT(*) n FROM sms_topups WHERE school_id = ? AND status IN ('initiated','processing') AND created_at > DATE_SUB(NOW(), INTERVAL 3 MINUTE)`,
-    [p.schoolId],
-  )) as any[])[0];
-  if (Number(open?.n ?? 0) > 0) return { ok: false, error: 'A payment is already waiting for approval. Approve it on the phone, or wait a few minutes and try again.' };
-
-  const reference = randomUUID();
-  const ins = (await query(
-    `INSERT INTO sms_topups (reference, school_id, user_id, amount_ugx, price_ugx, sms_units, phone_masked, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'initiated')`,
-    [reference, p.schoolId, p.userId, quote.amountUgx, quote.priceUgx, quote.units, maskPhone(phone)],
-  )) as unknown as { insertId?: number };
-  const id = Number(ins?.insertId);
-  // Kept only until the confirmation SMS is sent. Best-effort: a payment never depends on it.
-  await query(`UPDATE sms_topups SET notify_phone = ? WHERE id = ?`, [phone, id]).catch(() => undefined);
-
-  const r = await collectMoney({
-    amountUgx: quote.amountUgx, phone, reference,
+  if (quote.ok === false) return { ok: false, status: 400, error: quote.error };
+  return startPayment({
+    schoolId: p.schoolId, userId: p.userId, purpose: 'sms', amountUgx: quote.amountUgx, phone: p.phone,
     description: `DRAIS SMS top-up: ${quote.units.toLocaleString('en-US')} SMS`,
-    callbackUrl: p.callbackUrl,
-    metadata: [{ topup_id: String(id) }, { school_id: String(p.schoolId) }],
+    item: { units: quote.units, priceUgx: quote.priceUgx }, clientKey: p.clientKey, callbackUrl: p.callbackUrl,
   });
-  if (!r.ok || !r.tx?.uuid) {
-    await query(`UPDATE sms_topups SET status = 'failed', failure_reason = ? WHERE id = ? AND status = 'initiated'`, [(r.error || 'Could not start the payment').slice(0, 250), id]);
-    return { ok: false, id, error: r.error || 'Could not start the payment. Please try again.' };
-  }
-  await query(
-    `UPDATE sms_topups SET status = 'processing', provider_uuid = ?, provider_status = ?, provider_network = ? WHERE id = ? AND status = 'initiated'`,
-    [r.tx.uuid, r.tx.status, r.tx.provider, id],
-  );
-  return { ok: true, id, status: 'processing', units: quote.units, amountUgx: quote.amountUgx };
 }
 
 /** Credit a confirmed payment. Returns true only for the call that actually added the SMS. */
@@ -213,9 +185,39 @@ export async function syncTopup(id: number, opts: { force?: boolean } = {}): Pro
   return { status: 'processing', credited: false, failureReason: null };
 }
 
-export async function listTopups(schoolId: number, limit = 20) {
-  return (await query(
-    `SELECT id, amount_ugx, sms_units, price_ugx, phone_masked, status, failure_reason, created_at, credited_at
-       FROM sms_topups WHERE school_id = ? ORDER BY id DESC LIMIT ?`, [schoolId, Math.min(Math.max(limit, 1), 100)],
+/** Old status names in the words of the shared payment service. */
+export const asPaymentStatus = (s: TopupStatus): PaymentStatus =>
+  s === 'credited' ? 'successful' : s === 'processing' || s === 'paid' ? 'pending' : s;
+
+export interface TopupView {
+  /** The payment reference; null for a purchase made before the shared payment service. */
+  reference: string | null; key: string; amountUgx: number; sms: number; status: PaymentStatus;
+  phone: string | null; reason: string | null; createdAt: string; creditedAt: string | null;
+}
+
+/** A school's SMS purchases, newest first, old and new together. Open ones are first brought up to date with MarzPay. */
+export async function listTopups(schoolId: number, limit = 20): Promise<TopupView[]> {
+  const oldRows = async () => (await query(
+    `SELECT id, amount_ugx, sms_units, phone_masked, status, failure_reason, created_at, credited_at
+       FROM sms_topups WHERE school_id = ? ORDER BY id DESC LIMIT ?`, [schoolId, limit],
   ).catch(() => [])) as any[];
+  const openOld = (await oldRows()).filter((t) => ['initiated', 'processing', 'paid', 'expired'].includes(t.status)).slice(0, 5);
+  const openNew = (await listPayments(schoolId, 'sms', limit)).filter((p) => isOpen(p.status)).slice(0, 5);
+  await Promise.all([...openOld.map((t) => syncTopup(Number(t.id))), ...openNew.map((p) => syncPayment(p.reference, 'page'))].map((x) => x.catch((e) => console.error('[sms-topup] check failed:', e?.message))));
+
+  const [older, newer] = await Promise.all([oldRows(), listPayments(schoolId, 'sms', limit)]);
+  return [
+    ...newer.map((p): TopupView => ({ reference: p.reference, key: p.reference, amountUgx: p.amountUgx, sms: Number(p.item.units ?? 0), status: p.status, phone: p.phoneMasked, reason: p.failureReason, createdAt: p.createdAt, creditedAt: p.paidAt })),
+    ...older.map((t): TopupView => ({ reference: null, key: `old-${t.id}`, amountUgx: Number(t.amount_ugx), sms: Number(t.sms_units), status: asPaymentStatus(t.status), phone: t.phone_masked, reason: t.failure_reason, createdAt: t.created_at, creditedAt: t.credited_at })),
+  ].slice(0, limit);
+}
+
+/** Old purchases that were still open at the change and that nobody is looking at. */
+export async function finishOldTopups(): Promise<number> {
+  const rows = (await query(
+    `SELECT id FROM sms_topups WHERE status IN ('initiated','processing','paid','expired') AND created_at > DATE_SUB(NOW(), INTERVAL 7 DAY) LIMIT 50`, [],
+  ).catch(() => [])) as any[];
+  let credited = 0;
+  for (const r of rows) if ((await syncTopup(Number(r.id)).catch(() => null))?.credited) credited++;
+  return credited;
 }
