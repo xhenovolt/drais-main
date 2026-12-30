@@ -79,3 +79,25 @@ export function Confirm({ url, ask, askCode, onClose, onDone, onRefused }: { url
     </div>
   );
 }
+
+/** The registered name of a phone number, and what to do when MarzPay cannot be asked: the name is typed and marked as not checked. */
+export interface NumberOwner { accountName: string | null; unchecked: string | null }
+export const phoneComplete = (s: string) => /^(\+?256|0)?[37]\d{8}$/.test(s.replace(/[\s-]/g, ''));
+export function usePhoneOwner(phone: string) {
+  const [typed, setTyped] = useState('');
+  // MarzPay charges for each question, so it is asked only about a complete number.
+  const [look, again] = useLookup<NumberOwner>('/api/control-center/wallet', phoneComplete(phone) ? { action: 'check_number', phone: phone.replace(/[\s-]/g, '') } : null, 700);
+  const found = look.state === 'found' ? look.data : null;
+  const name = found?.accountName ?? (found && typed.trim().length >= 2 ? typed.trim() : null);
+  return { name, checked: !!found?.accountName, look, again, typed, setTyped };
+}
+export function PhoneOwnerLine({ o }: { o: ReturnType<typeof usePhoneOwner> }) {
+  if (o.look.state !== 'found' || o.look.data.accountName) return <LookupLine look={o.look} retry={o.again} asking="Asking whose number this is…" found={(d) => <>Registered to <b className="text-white">{d.accountName}</b></>} />;
+  return (
+    <div className="w-full text-sm space-y-2">
+      <p className="text-amber-200">The name was not checked. {o.look.data.unchecked} <button type="button" onClick={o.again} className="underline text-slate-200">Try again</button></p>
+      <label className="block text-xs text-slate-400">Owner&apos;s name<input className={`${input} block mt-1 w-64 max-w-full`} value={o.typed} onChange={(e) => o.setTyped(e.target.value)} /></label>
+    </div>
+  );
+}
+export const nameLine = (o: { name: string | null; checked: boolean }) => `${o.name}${o.checked ? '' : ' (not checked)'}`;

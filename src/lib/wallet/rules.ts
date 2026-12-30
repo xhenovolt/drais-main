@@ -124,8 +124,12 @@ export function judgePayout(p: { status: string | null; mode: string | null; amo
 
 /* ── bills, airtime and data ──────────────────────────────────────────── */
 
-/** `withdrawal` is money sent to an approved number or account; the others buy something. All of them use the same limits. */
-export type SpendKind = 'withdrawal' | 'bill' | 'airtime';
+/**
+ * `withdrawal`: money sent to a number or account. `salary`: staff taking out their own pay, held back by what they are
+ * owed and not by withdrawal limits. The others buy something and use the withdrawal limits.
+ */
+export type SpendKind = 'withdrawal' | 'salary' | 'bill' | 'airtime';
+export const isPurchase = (k: SpendKind): k is 'bill' | 'airtime' => k === 'bill' || k === 'airtime';
 export const BILLS = ['LIGHT', 'NWSC', 'DSTV', 'GOTV'] as const;
 export type BillService = typeof BILLS[number];
 export type Service = BillService | 'airtime' | 'bundle';
@@ -152,4 +156,21 @@ export function judgePurchase(p: { status: string | null; mode: string | null; a
   if (s === 'failed' || s === 'cancelled') return { kind: 'failed', reason: 'MarzPay did not complete it and puts the money back in the balance.' };
   if (s !== 'completed') return { kind: 'wait' };
   return { kind: 'completed', reason: p.amountRaw == null || p.amountRaw === p.expectedUgx ? null : `MarzPay reports UGX ${fmt(p.amountRaw)}, not UGX ${fmt(p.expectedUgx)}` };
+}
+
+/* ── staff pay ────────────────────────────────────────────────────────── */
+
+export const MAX_PAY_UGX = 50_000_000;
+
+/** What someone is still owed: everything added, less what left or may have left. */
+export const payBalance = (added: number[], taken: Array<{ amountUgx: number; status: WithdrawalStatus }>): number =>
+  added.reduce((n, a) => n + a, 0) - taken.filter((t) => countsTowardLimits(t.status)).reduce((n, t) => n + t.amountUgx, 0);
+
+/** Null when allowed. MarzPay's fee is paid by the company, so it must fit in the MarzPay balance and not in the pay. */
+export function refuseSalary(amount: number, chargeUgx: number, owedUgx: number, freeUgx: number): string | null {
+  if (!Number.isInteger(amount) || amount < MIN_WITHDRAWAL_UGX) return `The least you can withdraw is UGX ${fmt(MIN_WITHDRAWAL_UGX)}`;
+  if (amount > owedUgx) return `You can withdraw at most UGX ${fmt(Math.max(0, owedUgx))}, your pay balance`;
+  if (amount > MAX_WITHDRAWAL_UGX) return `MarzPay sends at most UGX ${fmt(MAX_WITHDRAWAL_UGX)} at a time`;
+  if (amount + chargeUgx > freeUgx) return 'The company account does not have enough money for this right now. Try a smaller amount or ask a super admin.';
+  return null;
 }

@@ -96,7 +96,7 @@ describe('safe by construction', () => {
   const svc = read('lib/wallet/service.ts');
   it('everything is decided under the lock with a fresh balance, and written down before money is sent', () => {
     const f = svc.slice(svc.indexOf('export async function withdraw('));
-    const order = ['await reauthenticate(', 'await locked(', 'await getBalance()', 'await position(user, got.balance.availableUgx, conn)', 'refuseWithdrawal(', "'initiated', ?", "'withdrawal_started'", 'await sendMoney('].map((x) => f.indexOf(x));
+    const order = ['await reauthenticate(', 'await locked(', 'await getBalance()', 'await position(user, got.balance.availableUgx, conn)', 'refuseWithdrawal(', "'initiated', ?", '${kind}_started`', 'await sendMoney('].map((x) => f.indexOf(x));
     assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), order.join());
   });
   it('money is sent from exactly one place', () => assert.equal(svc.split('sendMoney(').length, 2));
@@ -104,6 +104,6 @@ describe('safe by construction', () => {
   it('the migration and the runtime tables are the same', () => {
     const sql = readFileSync(new URL('../../../../database/migrations/tidb/065_wallet_withdrawals.sql', import.meta.url), 'utf8');
     const flat = (s) => (s.replace(/--.*$/gm, '').match(/CREATE TABLE[\s\S]*?utf8mb4|INSERT IGNORE[^;`]*/g) || []).map((x) => x.replace(/\s+/g, ' ').trim());
-    assert.equal(flat(sql).length, 5); assert.deepEqual(flat(read('lib/wallet/schema.ts')), flat(sql));
+    assert.equal(flat(sql).length, 5); assert.deepEqual(flat(read('lib/wallet/schema.ts').split('export const PAY_TABLES')[0]), flat(sql));
   });
 });

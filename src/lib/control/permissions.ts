@@ -67,7 +67,7 @@ export const CONTROL_AREAS: ControlArea[] = [
     actions: {
       view: 'See the balance, transactions and withdrawals',
       withdraw: 'Withdraw money, within the limits a super admin sets',
-      limits: 'Set withdrawal limits and the numbers money may go to',
+      limits: 'Set withdrawal limits and the accounts money may go to, and pay staff',
     } },
   { key: 'bills', label: 'Bills & Airtime', group: 'Schools', pages: ['/control/bills'],
     description: 'Electricity, water and TV bills, airtime and data, paid from the MarzPay balance.',

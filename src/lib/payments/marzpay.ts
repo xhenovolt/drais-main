@@ -440,3 +440,21 @@ export async function getPurchase(kind: 'bill' | 'airtime', reference: string): 
   const p = r.ok && !refusedBody(r.json) ? readPurchase(r.json) : null;
   return p?.refs.some((x) => x.toLowerCase() === reference.toLowerCase()) ? p : null;
 }
+
+/* ── phone numbers ────────────────────────────────────────────────────── */
+
+/**
+ * The name a Ugandan number is registered to. MarzPay charges for each question. `unavailable`: it could not be asked
+ * (not subscribed, server not on the whitelist, service down); `unknown`: asked, and the number is not registered.
+ */
+export async function checkPhone(phone: string): Promise<{ result: 'found'; name: string } | { result: 'unknown' | 'unavailable'; error: string }> {
+  const r = await call('POST', '/phone-verification/verify', { phone_number: phone.replace('+', '') });
+  const d = r.json?.data;
+  if (r.ok && r.json?.success !== false && r.json?.status !== 'error') {
+    const name = text(d?.full_name, 120) ?? text([d?.first_name, d?.last_name].filter(Boolean).join(' '), 120);
+    return name ? { result: 'found', name } : { result: 'unavailable', error: 'MarzPay gave no name for this number' };
+  }
+  if (r.status === 403) return { result: 'unavailable', error: 'MarzPay does not check names for this account yet. Subscribe to Phone Number Verification and add the server to the API whitelist in the MarzPay dashboard.' };
+  if (r.status === 400 || r.status === 404) return { result: 'unknown', error: 'This number is not registered to anyone' };
+  return { result: 'unavailable', error: failure(r) };
+}

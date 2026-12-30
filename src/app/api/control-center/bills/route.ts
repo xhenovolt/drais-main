@@ -13,7 +13,7 @@ import { controlCan } from '@/lib/control/permissions';
 import { getBalance, marzConfigured, tvPackages, waterAreas } from '@/lib/payments/marzpay';
 import { paymentCallbackUrl } from '@/lib/payments/callback-url';
 import { isReference } from '@/lib/payments/rules';
-import { BILL_CHARGE_UGX, isTv } from '@/lib/wallet/rules';
+import { BILL_CHARGE_UGX, isPurchase, isTv } from '@/lib/wallet/rules';
 import { bundlesFor, lookUpBill, purchase } from '@/lib/wallet/purchases';
 import { getWithdrawal, limitReason, listWithdrawals, markNotSent, myPosition, syncWithdrawal } from '@/lib/wallet/service';
 
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
 
   if (action !== 'recheck' && action !== 'not_sent') return bad('Unknown action');
   const target = isReference(body.reference) ? await getWithdrawal(body.reference) : null;
-  if (!target || target.kind === 'withdrawal') return bad('Payment not found', 404);
+  if (!target || !isPurchase(target.kind)) return bad('Payment not found', 404);
   if (action === 'recheck') {
     const w = await syncWithdrawal(target.reference, 'control', { by: user.id, ip });
     await controlAudit(user.id, `${target.kind}_rechecked`, `${target.kind}:${target.reference}`, { status: w?.status }, ip);

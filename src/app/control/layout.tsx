@@ -15,7 +15,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { canOpenPath, controlCan } from '@/lib/control/permissions';
 import { ControlAccessProvider } from '@/components/control/ControlAccess';
-import { Shield, ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database, Wallet, CalendarClock, Receipt, Settings } from 'lucide-react';
+import { Shield, ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database, Wallet, CalendarClock, Receipt, Settings, Banknote } from 'lucide-react';
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: string };
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
@@ -23,6 +23,8 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Overview',
     items: [
       { href: '/control/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      // Everybody: their own pay. Super admins also pay staff here.
+      { href: '/control/pay', label: 'Pay', icon: Banknote },
     ],
   },
   {

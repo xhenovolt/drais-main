@@ -9,18 +9,18 @@ import useSWR from 'swr';
 import Link from 'next/link';
 import { ArrowUpRight, Loader2, RefreshCw, Wallet } from 'lucide-react';
 import { useControlAccess } from '@/components/control/ControlAccess';
-import { Banner, call, card, Confirm, digitsOnly, input, LookupLine, newKey, plain, primary, TONE, ugx, useLookup, when, type Ask, type Lookup } from '../_components/WalletParts';
+import { Banner, call, card, Confirm, digitsOnly, input, LookupLine, nameLine, newKey, PhoneOwnerLine, phoneComplete, plain, primary, TONE, ugx, useLookup, usePhoneOwner, when, type Ask, type Lookup } from '../_components/WalletParts';
 
 interface Limits { maxUgx: number; maxPercent: number; dailyUgx: number; monthlyUgx: number }
-interface Payee { id: number; name: string; phone: string | null; network: string; bankName: string | null; accountNumber: string | null; active: boolean }
-interface Withdrawal { reference: string; userName: string | null; payeeName: string | null; phone: string | null; bankName: string | null; accountNumber: string | null; amountUgx: number; chargeUgx: number | null; status: string; reason: string | null; providerUuid: string | null; createdAt: string }
+interface Payee { id: number; name: string; phone: string | null; network: string; bankName: string | null; accountNumber: string | null; active: boolean; ownerUserId: number | null }
+interface Withdrawal { kind: string; note: string | null; reference: string; userName: string | null; payeeName: string | null; phone: string | null; bankName: string | null; accountNumber: string | null; amountUgx: number; chargeUgx: number | null; status: string; reason: string | null; providerUuid: string | null; createdAt: string }
 interface Operator { userId: number; name: string; email: string; isSuperAdmin: boolean; canWithdraw: boolean; canPayBills: boolean; limits: Limits | null }
 interface Data {
   configured: boolean; readAt: string; meId: number; askCode: boolean; twoFactorOn: boolean;
   balance: { availableUgx: number; totalUgx: number | null; cardUgx: number | null; cardHeldUgx: number | null; frozen: boolean; freezeReason: string | null; mode: string | null; updatedAt: string | null } | null;
   balanceError: string | null; transactionsError: string | null;
   transactions: Array<{ uuid: string; type: string | null; status: string | null; amountUgx: number | null; chargeUgx: number | null; provider: string | null; description: string | null; createdAt: string | null }> | null;
-  withdrawals: Withdrawal[]; payees: Payee[]; operators: Operator[] | null;
+  owedToStaff: number | null; withdrawals: Withdrawal[]; payees: Payee[]; operators: Operator[] | null;
   mine: { limits: Limits | null; usedTodayUgx: number; usedMonthUgx: number; reservedUgx: number; effective: { maxUgx: number; by: string; freeUgx: number }; reason: string } | null;
 }
 
@@ -69,6 +69,7 @@ export default function WalletPage() {
                 {b.totalUgx != null && b.totalUgx !== b.availableUgx && <span>Total reported by MarzPay: {ugx(b.totalUgx)}</span>}
                 {!!b.cardUgx && <span>Card wallet: {ugx(b.cardUgx)}{b.cardHeldUgx ? ` (${ugx(b.cardHeldUgx)} still held)` : ''}</span>}
                 {!!data.mine?.reservedUgx && <span>Withdrawals and bills not finished: {ugx(data.mine.reservedUgx)}</span>}
+                {!!data.owedToStaff && <span>Owed to staff: {ugx(data.owedToStaff)}</span>}
                 <span>Last updated: {when(data.readAt)}</span>
               </div>
             </section>
@@ -84,7 +85,7 @@ export default function WalletPage() {
                 <li key={w.reference} className="px-4 py-3 text-sm flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                   <div className="min-w-0">
                     <div className="text-slate-100"><b className="tabular-nums">{ugx(w.amountUgx)}</b>{w.payeeName ? ` to ${w.payeeName}` : ''} <span className="text-slate-500 text-xs">{where(w)}</span></div>
-                    <div className="text-xs text-slate-500">{when(w.createdAt)} · {w.userName ?? 'Removed operator'}{w.chargeUgx != null && ` · fee ${ugx(w.chargeUgx)}`}</div>
+                    <div className="text-xs text-slate-500">{when(w.createdAt)} · {w.userName ?? 'Removed operator'}{w.kind === 'salary' && ' · own pay'}{w.note && ` · ${w.note}`}{w.chargeUgx != null && ` · fee ${ugx(w.chargeUgx)}`}</div>
                     {w.reason && <div className="text-xs text-slate-400 mt-0.5">{w.reason}</div>}
                   </div>
                   <div className="text-right space-y-1">
@@ -105,7 +106,7 @@ export default function WalletPage() {
           </section>
 
           {can('wallet.limits') && data.operators && <LimitsSection data={data} onAsk={(a) => { setNote(null); setAsk(a); }} />}
-          {can('wallet.limits') && <NumbersSection payees={data.payees} onAsk={(a) => { setNote(null); setAsk(a); }} onBlock={(p) => run({ action: 'number_active', id: p.id, active: false }, () => `${p.name} can no longer receive withdrawals.`)} />}
+          {can('wallet.limits') && <NumbersSection payees={data.payees} people={data.operators ?? []} meId={data.meId} onAsk={(a) => { setNote(null); setAsk(a); }} onBlock={(p) => run({ action: 'number_active', id: p.id, active: false }, () => `${p.name} can no longer receive withdrawals.`)} />}
 
           <section className={card}>
             <h2 className="px-4 py-3 text-sm font-semibold text-slate-100 border-b border-slate-800">Latest MarzPay transactions</h2>
@@ -137,8 +138,9 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
   const attempt = useRef(newKey());
   const active = data.payees.filter((p) => p.active); const choices = active.filter((p) => (way === 'bank') === !!p.accountNumber);
   const to = choices.find((p) => String(p.id) === payee); const n = digitsOnly(amount); const max = m.effective.maxUgx;
+  const { can } = useControlAccess(); const [other, setOther] = useState(''); const custom = payee === 'other'; const them = usePhoneOwner(custom ? other : '');
   const [owner, askAgain] = useLookup<Owner>(URL, to?.accountNumber ? { action: 'check_payee', payeeId: to.id } : null, 0);
-  const named = !to?.accountNumber || owner.state === 'found';
+  const named = custom ? !!them.name : !!to && (!to.accountNumber || owner.state === 'found');
   // Both prices as soon as an amount is typed, so the cheaper way is visible before choosing.
   useEffect(() => {
     if (n < MIN.phone) return;
@@ -149,14 +151,14 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
   const next = async () => {
     setBusy(true); setErr('');
     try {
-      const { feeUgx, exact } = (await call<{ fees: Fees }>(`${URL}?fee=1&amount=${n}&payee=${payee}`)).fees[way];
+      const { feeUgx, exact } = (await call<{ fees: Fees }>(`${URL}?fee=1&amount=${n}&${custom ? `phone=${encodeURIComponent(other)}` : `payee=${payee}`}`)).fees[way];
       if (n + feeUgx > m.effective.freeUgx) { setErr(`The balance does not cover this amount plus MarzPay's fee of ${ugx(feeUgx)}.`); return; }
       const key = attempt.current;
       onAsk({
-        title: 'Confirm withdrawal', button: `Withdraw ${ugx(n)}`, body: { action: 'withdraw', payeeId: to!.id, amount: n, clientKey: key },
-        lines: [['Amount', ugx(n)], ["MarzPay's fee", `${ugx(feeUgx)}${exact ? '' : ' (published price)'}`], ['Leaves the balance', ugx(n + feeUgx)], ['To', `${owner.state === 'found' ? owner.data.accountName : to!.name}, ${where(to!)}`]],
+        title: 'Confirm withdrawal', button: `Withdraw ${ugx(n)}`, body: { action: 'withdraw', ...(custom ? { custom: { phone: other, name: them.name } } : { payeeId: to!.id }), amount: n, clientKey: key },
+        lines: [['Amount', ugx(n)], ["MarzPay's fee", `${ugx(feeUgx)}${exact ? '' : ' (published price)'}`], ['Leaves the balance', ugx(n + feeUgx)], ['To', custom ? `${nameLine(them)}, ${other}` : `${owner.state === 'found' ? owner.data.accountName : to!.name}, ${where(to!)}`]],
         done: (r) => {
-          attempt.current = newKey(); setAmount('');
+          attempt.current = newKey(); setAmount(''); setOther('');
           const w: Withdrawal = r.withdrawal;
           return w.status === 'completed' ? `${ugx(w.amountUgx)} was sent to ${w.payeeName}.` : w.status === 'failed' ? `Not sent: ${w.reason}` : `MarzPay is sending ${ugx(w.amountUgx)} to ${w.payeeName}. The result will show below.`;
         },
@@ -177,7 +179,7 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
       ) : m.effective.by !== 'none_set' && <p className="text-xs text-slate-500">No limits are set for you as a super admin. Another super admin can set them.</p>}
       {data.askCode && !data.twoFactorOn ? (
         <p className="text-sm text-amber-200">Withdrawing needs an authenticator code. <Link href="/control/sessions" className="underline">Turn on two-factor authentication</Link> first.</p>
-      ) : active.length === 0 ? (
+      ) : active.length === 0 && !can('wallet.limits') ? (
         <p className="text-sm text-amber-200">No approved numbers or bank accounts yet. A super admin must add one before money can be withdrawn.</p>
       ) : max > 0 && (
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void next(); }}>
@@ -194,8 +196,10 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
               );
             })}
           </fieldset>
-          <label className="text-xs text-slate-400">Send to<select className={`${input} block mt-1 w-72 max-w-full`} value={payee} onChange={(e) => setPayee(e.target.value)}><option value="">{choices.length ? `Choose an approved ${way === 'bank' ? 'account' : 'number'}` : `No approved ${way === 'bank' ? 'account' : 'number'} yet`}</option>{choices.map((p) => <option key={p.id} value={p.id}>{p.name} · {where(p)}</option>)}</select></label>
-          <button className={primary} disabled={busy || !to || !named || n < MIN[way] || n > max}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />} Continue</button>
+          <label className="text-xs text-slate-400">Send to<select className={`${input} block mt-1 w-72 max-w-full`} value={payee} onChange={(e) => setPayee(e.target.value)}><option value="">{choices.length ? `Choose an approved ${way === 'bank' ? 'account' : 'number'}` : `No approved ${way === 'bank' ? 'account' : 'number'} yet`}</option>{choices.map((p) => <option key={p.id} value={p.id}>{p.name} · {where(p)}</option>)}{way === 'phone' && can('wallet.limits') && <option value="other">Another number…</option>}</select></label>
+          {custom && <label className="text-xs text-slate-400">Phone number<input className={`${input} block mt-1 w-44`} type="tel" value={other} onChange={(e) => setOther(e.target.value)} /></label>}
+          {custom && phoneComplete(other) && <PhoneOwnerLine o={them} />}
+          <button className={primary} disabled={busy || !named || n < MIN[way] || n > max}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />} Continue</button>
           <OwnerLine owner={owner} retry={askAgain} />
           {n > max && <p className="w-full text-xs text-red-300">That is more than you can withdraw now.</p>}
           {n > 0 && n < MIN[way] && <p className="w-full text-xs text-red-300">The least you can send {way === 'bank' ? 'to a bank' : 'to a phone'} is {ugx(MIN[way])}.</p>}
@@ -242,41 +246,62 @@ function LimitForm({ o, onAsk }: { o: Operator; onAsk: (a: Ask) => void }) {
   );
 }
 
-function NumbersSection({ payees, onAsk, onBlock }: { payees: Payee[]; onAsk: (a: Ask) => void; onBlock: (p: Payee) => void }) {
-  const [name, setName] = useState(''); const [phone, setPhone] = useState('');
+function NumbersSection({ payees, people, meId, onAsk, onBlock }: { payees: Payee[]; people: Operator[]; meId: number; onAsk: (a: Ask) => void; onBlock: (p: Payee) => void }) {
+  const [phone, setPhone] = useState(''); const [owner, setOwner] = useState(''); const them = usePhoneOwner(phone);
+  const personOf = (id: number | null) => (id === null ? null : people.find((x) => x.userId === id)?.name ?? 'somebody who can no longer sign in');
+  const ownerLine: Array<[string, string]> = owner ? [['Belongs to', personOf(Number(owner))!]] : [];
   return (
     <section className={card}>
-      <div className="px-4 py-3 border-b border-slate-800"><h2 className="text-sm font-semibold text-slate-100">Approved numbers and bank accounts</h2><p className="text-xs text-slate-500 mt-0.5">Withdrawals can only go to these.</p></div>
+      <div className="px-4 py-3 border-b border-slate-800"><h2 className="text-sm font-semibold text-slate-100">Approved numbers and bank accounts</h2><p className="text-xs text-slate-500 mt-0.5">Operators can only withdraw to these. An account that belongs to somebody is where they receive their pay.</p></div>
       <ul className="divide-y divide-slate-800">
         {payees.map((p) => (
           <li key={p.id} className="px-4 py-2.5 text-sm flex justify-between items-center gap-3">
-            <span className={p.active ? 'text-slate-100' : 'text-slate-500 line-through'}>{p.name} <span className="text-xs text-slate-500">{where(p)}{p.phone && ` · ${p.network === 'mtn' ? 'MTN' : 'Airtel'}`}</span></span>
+            <span className={p.active ? 'text-slate-100' : 'text-slate-500 line-through'}>{p.name} <span className="text-xs text-slate-500">{where(p)}{p.phone && ` · ${p.network === 'mtn' ? 'MTN' : 'Airtel'}`}{p.ownerUserId !== null && ` · belongs to ${personOf(p.ownerUserId)}`}</span></span>
+            <span className="flex gap-2 shrink-0">
+            {p.ownerUserId !== meId && <OwnerPicker payee={p} people={people} meId={meId} onAsk={onAsk} />}
             <button className={plain} onClick={() => (p.active ? onBlock(p) : onAsk({ title: 'Allow withdrawals here again', button: 'Allow', body: { action: 'number_active', id: p.id, active: true }, done: () => `${p.name} can receive withdrawals again.`, lines: [['Name', p.name], ['Goes to', where(p)]] }))}>{p.active ? 'Block' : 'Allow'}</button>
+            </span>
           </li>
         ))}
       </ul>
-      <form className="p-4 flex flex-wrap gap-3 items-end border-t border-slate-800" onSubmit={(e) => { e.preventDefault(); onAsk({ title: 'Approve a number', button: 'Approve number', body: { action: 'add_number', name, phone }, done: () => { setName(''); setPhone(''); return `${name} was added.`; }, lines: [['Name', name], ['Number', phone]] }); }}>
-        <label className="text-xs text-slate-400">Registered name<input className={`${input} block mt-1 w-56`} value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <form className="p-4 flex flex-wrap gap-3 items-end border-t border-slate-800" onSubmit={(e) => { e.preventDefault(); onAsk({ title: 'Approve a number', button: 'Approve number', body: { action: 'add_number', name: them.name, phone, ownerId: Number(owner) || null }, done: () => { setPhone(''); return `${them.name} was added.`; }, lines: [['Name', nameLine(them)], ['Number', phone], ...ownerLine] }); }}>
+        <PersonSelect value={owner} onChange={setOwner} people={people} meId={meId} />
         <label className="text-xs text-slate-400">Mobile money number<input className={`${input} block mt-1 w-44`} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-        <button className={primary} disabled={name.trim().length < 2 || phone.replace(/\D/g, '').length < 9}>Add number</button>
+        <button className={primary} disabled={!them.name}>Add number</button>
+        {phoneComplete(phone) && <PhoneOwnerLine o={them} />}
       </form>
-      <BankForm onAsk={onAsk} />
+      <BankForm onAsk={onAsk} people={people} meId={meId} />
     </section>
   );
 }
 
+function PersonSelect({ value, onChange, people, meId }: { value: string; onChange: (v: string) => void; people: Operator[]; meId: number }) {
+  return <label className="text-xs text-slate-400">Belongs to<select className={`${input} block mt-1 w-52`} value={value} onChange={(e) => onChange(e.target.value)}><option value="">The company</option>{people.filter((x) => x.userId !== meId).map((x) => <option key={x.userId} value={x.userId}>{x.name}</option>)}</select></label>;
+}
+
+function OwnerPicker({ payee, people, meId, onAsk }: { payee: Payee; people: Operator[]; meId: number; onAsk: (a: Ask) => void }) {
+  return (
+    <select aria-label={`Who ${payee.name} belongs to`} className="rounded-lg border border-slate-700 bg-slate-950 text-slate-200 text-xs px-2 max-w-40" value={payee.ownerUserId ?? ''} onChange={(e) => {
+      const id = Number(e.target.value) || null; const who = id === null ? 'The company' : people.find((x) => x.userId === id)!.name;
+      onAsk({ title: 'Change who this belongs to', button: 'Save', body: { action: 'set_owner', id: payee.id, ownerId: id }, done: () => 'Saved.', lines: [['Account', `${payee.name}, ${where(payee)}`], ['Belongs to', who]] });
+    }}><option value="">The company</option>{people.filter((x) => x.userId !== meId || x.userId === payee.ownerUserId).map((x) => <option key={x.userId} value={x.userId}>{x.name}</option>)}</select>
+  );
+}
+
 /** The bank says whose account it is before anyone approves it. */
-function BankForm({ onAsk }: { onAsk: (a: Ask) => void }) {
+function BankForm({ onAsk, people, meId }: { onAsk: (a: Ask) => void; people: Operator[]; meId: number }) {
+  const [person, setPerson] = useState('');
   const { data, error } = useSWR<{ banks: string[] }>(`${URL}?banks=1`, (u: string) => call<{ banks: string[] }>(u), { revalidateOnFocus: false, shouldRetryOnError: false });
   const [bank, setBank] = useState(''); const [account, setAccount] = useState(''); const number = account.replace(/[\s-]/g, '');
   const [owner, askAgain] = useLookup<Owner>(URL, bank && number.length >= 6 ? { action: 'check_account', bankName: bank, accountNumber: number } : null, 800);
   const approve = () => {
     if (owner.state !== 'found') return;
-    onAsk({ title: 'Approve a bank account', button: 'Approve account', body: { action: 'add_account', bankName: bank, accountNumber: number, accountName: owner.data.accountName }, done: () => { setAccount(''); return `${owner.data.accountName}'s account was added.`; }, lines: [['Account holder', owner.data.accountName], ['Bank', bank], ['Account number', number], ['Check', 'Only continue if this is the right person or business.']] });
+    onAsk({ title: 'Approve a bank account', button: 'Approve account', body: { action: 'add_account', bankName: bank, accountNumber: number, accountName: owner.data.accountName, ownerId: Number(person) || null }, done: () => { setAccount(''); return `${owner.data.accountName}'s account was added.`; }, lines: [['Account holder', owner.data.accountName], ['Bank', bank], ['Account number', number], ...(person ? [['Belongs to', people.find((x) => String(x.userId) === person)!.name]] as Array<[string, string]> : []), ['Check', 'Only continue if this is the right person or business.']] });
   };
   if (error) return <p className="p-4 text-xs text-slate-500 border-t border-slate-800">Bank accounts are not available: {(error as Error).message}</p>;
   return (
     <form className="p-4 flex flex-wrap gap-3 items-end border-t border-slate-800" onSubmit={(e) => { e.preventDefault(); approve(); }}>
+      <PersonSelect value={person} onChange={setPerson} people={people} meId={meId} />
       <label className="text-xs text-slate-400">Bank<select className={`${input} block mt-1 w-56`} value={bank} onChange={(e) => setBank(e.target.value)}><option value="">{data ? 'Choose a bank' : 'Loading…'}</option>{data?.banks.map((b) => <option key={b}>{b}</option>)}</select></label>
       <label className="text-xs text-slate-400">Account number<input className={`${input} block mt-1 w-44`} value={account} onChange={(e) => setAccount(e.target.value)} /></label>
       <button className={primary} disabled={owner.state !== 'found'}>Approve account</button>

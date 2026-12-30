@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T18:04:17.028Z",
-  "last_commit": "d5e921987368166f3a32658a4bf6bbf8de8beadc",
+  "generated_at": "2026-12-30T18:17:48.916Z",
+  "last_commit": "4ca7e73e0f739e390b095c04101b96dd97ce02b8",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11178,7 +11178,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.3",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Control Center: super admins pay staff directly or add to a pay balance that the person withdraws to their own account; payout accounts can belong to a Control Center user; the registered name of a mobile money number is shown before it is approved or paid; super admins can send to any number",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center: super admins pay staff directly or add to a pay balance that the person withdraws to their own account; payout accounts can belong to a Control Center user; the registered name of a mobile money number is shown before it is approved or paid; super admins can send to any number"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.2"
+  "app_version": "2.54.3"
 }
