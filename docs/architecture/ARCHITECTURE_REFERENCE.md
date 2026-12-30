@@ -477,7 +477,7 @@ Test 4: Cross-school profile access
 # Connect to TiDB
 mysql -h gateway01.eu-central-1.prod.aws.tidbcloud.com \
   -u 2Trc8kJebpKLb1Z.root \
-  -p QMNAOiP9J1rANv4Z \
+  -p <your TiDB password> \
   -D drais
 
 # Run migration

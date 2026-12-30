@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T19:06:21.695Z",
-  "last_commit": "ee0f0c553eb7b4d40ffb5df06c531a77b541d5ee",
+  "generated_at": "2026-12-30T19:21:12.167Z",
+  "last_commit": "b6cfcac13089415abdf2610d9422baef4c574808",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11269,7 +11269,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.10",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Database passwords removed from old scripts and documents; scripts now read TIDB_PASSWORD from private settings",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Database passwords removed from old scripts and documents; scripts now read TIDB_PASSWORD from private settings"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.9"
+  "app_version": "2.54.10"
 }

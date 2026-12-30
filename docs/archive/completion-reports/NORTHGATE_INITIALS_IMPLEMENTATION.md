@@ -106,7 +106,7 @@ EMERU JOEL (EJ)
    ```bash
    cd /home/xhenvolt/Systems/DraisLongTermVersion
    TIDB_USER='2Trc8kJebpKLb1Z.root' \
-   TIDB_PASSWORD='QMNAOiP9J1rANv4Z' \
+   TIDB_PASSWORD='<your TiDB password>' \
    TIDB_DB='drais' \
    node update_northgate_initials.mjs
    ```

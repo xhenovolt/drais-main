@@ -2,6 +2,7 @@
 Northgate School (school_id=6, northgateschool@gmail.com)
 Historical data insertion: Term II & Term III 2025
 """
+import os
 import json, pymysql, re, sys
 
 with open('/home/xhenvolt/Systems/DraisLongTermVersion/northgate_term2_term3_2025.json', 'r') as f:
@@ -11,7 +12,7 @@ conn = pymysql.connect(
     host='gateway01.eu-central-1.prod.aws.tidbcloud.com',
     port=4000,
     user='2Trc8kJebpKLb1Z.root',
-    password='QMNAOiP9J1rANv4Z',
+    password=os.environ['TIDB_PASSWORD'],
     database='drais',
     ssl={'ssl_mode': 'REQUIRED'},
     autocommit=False,

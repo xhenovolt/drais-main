@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { problemIn } from '../../../../scripts/build/check-release.mjs';
 
 test('private files are refused by name', () => {
@@ -32,4 +33,11 @@ test('no workflow puts database settings into a public download', () => {
     const t = fs.readFileSync(`.github/workflows/${f}`, 'utf8');
     assert.ok(!/DRAIS_MOBILE_ENV|env\.production/.test(t), f);
   }
+});
+
+test('no file in the repository has a database password written in it', () => {
+  const files = execFileSync('git', ['ls-files', '-z'], { maxBuffer: 1e8 }).toString().split('\0')
+    .filter((f) => /\.(m?[jt]sx?|cjs|py|sh|php|json|ya?ml|md|txt|env[^/]*)$/i.test(f) && !f.endsWith('release-check.test.mjs'));
+  const found = files.filter((f) => fs.existsSync(f) && fs.statSync(f).size < 5e6 && problemIn('x', fs.readFileSync(f, 'utf8')) === 'database password');
+  assert.deepEqual(found, []);
 });

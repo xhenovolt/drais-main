@@ -23,7 +23,7 @@ const DB = {
   host: 'gateway01.eu-central-1.prod.aws.tidbcloud.com',
   port: 4000,
   user: '2Trc8kJebpKLb1Z.root',
-  password: 'QMNAOiP9J1rANv4Z',
+  password: process.env.TIDB_PASSWORD,
   database: 'drais',
   ssl: { rejectUnauthorized: false },
 };

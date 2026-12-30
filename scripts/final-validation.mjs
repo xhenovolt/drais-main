@@ -1,5 +1,5 @@
 import mysql from 'mysql2/promise';
-const conn = await mysql.createConnection({ host: 'gateway01.eu-central-1.prod.aws.tidbcloud.com', port: 4000, user: '2Trc8kJebpKLb1Z.root', password: 'QMNAOiP9J1rANv4Z', database: 'drais', ssl: { rejectUnauthorized: false } });
+const conn = await mysql.createConnection({ host: 'gateway01.eu-central-1.prod.aws.tidbcloud.com', port: 4000, user: '2Trc8kJebpKLb1Z.root', password: process.env.TIDB_PASSWORD, database: 'drais', ssl: { rejectUnauthorized: false } });
 
 let pass = 0, fail = 0;
 function ok(label, val, condition) {

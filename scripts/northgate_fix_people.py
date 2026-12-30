@@ -2,6 +2,7 @@
 Fix: Create people rows for Northgate students (school_id=6) and link student.person_id.
 Source: NorthgateschoolEndofTerm3.sql
 """
+import os
 import re, pymysql
 
 SQL_PATH = '/home/xhenvolt/Systems/DraisLongTermVersion/database/Database/NorthgateschoolEndofTerm3.sql'
@@ -11,7 +12,7 @@ DB = dict(
     host='gateway01.eu-central-1.prod.aws.tidbcloud.com',
     port=4000,
     user='2Trc8kJebpKLb1Z.root',
-    password='QMNAOiP9J1rANv4Z',
+    password=os.environ['TIDB_PASSWORD'],
     database='drais',
     ssl={'ca': '/etc/ssl/certs/ca-certificates.crt'},
     charset='utf8mb4',

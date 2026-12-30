@@ -407,7 +407,7 @@ ADDITIONS
 mysql -h gateway01.eu-central-1.prod.aws.tidbcloud.com \
   -P 4000 \
   -u '2qzYvPUSbNa3RNc.root' \
-  -p'Gn4OSg1m8sSMSRMq' \
+  -p'<your TiDB password>' \
   --ssl-mode=REQUIRED \
   test -e "SHOW TABLES;"
 ```

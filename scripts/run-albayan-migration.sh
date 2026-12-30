@@ -31,7 +31,7 @@ set -euo pipefail
 TIDB_HOST="${TIDB_HOST:-gateway01.eu-central-1.prod.aws.tidbcloud.com}"
 TIDB_PORT="${TIDB_PORT:-4000}"
 TIDB_USER="${TIDB_USER:-2qzYvPUSbNa3RNc.root}"
-TIDB_PASSWORD="${TIDB_PASSWORD:-Gn4OSg1m8sSMSRMq}"
+TIDB_PASSWORD="${TIDB_PASSWORD:?Set TIDB_PASSWORD first}"
 
 SOURCE_DUMP="database/drais_school_Albayan_2025.sql"
 MIGRATION_SQL="database/migrations/022_albayan_full_migration.sql"
