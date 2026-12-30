@@ -106,14 +106,14 @@ export async function collectMoney(i: CollectInput): Promise<{ outcome: 'started
     r = await call('POST', '/collect-money', base);
   }
   const tx = r.ok ? readTransaction(r.json) : null;
-  const outcome = startOutcome({ ok: r.ok, status: r.status, bodyStatus: r.json?.status, uuid: tx?.uuid });
+  const outcome = startOutcome({ ok: r.ok, status: r.status, bodyStatus: r.json?.status, errorCode: r.json?.error_code, uuid: tx?.uuid });
   if (outcome === 'started') return { outcome, tx };
   return { outcome, tx: null, error: String(r.json?.message || r.json?.error || `MarzPay returned HTTP ${r.status}`).slice(0, 240) };
 }
 
 /** The MarzPay id of a collection we started but got no answer about, looked up by our own reference. Read-only. */
 export async function findCollectionId(reference: string): Promise<string | null> {
-  const r = await call('GET', '/transactions?per_page=100');
+  const r = await call('GET', `/transactions?type=collection&reference=${encodeURIComponent(reference)}`);
   const list = r.ok ? (r.json?.data?.transactions ?? r.json?.transactions) : null;
   if (!Array.isArray(list)) return null;
   const hit = list.find((t: any) => t?.reference === reference && (t?.type == null || t.type === 'collection'));
@@ -140,11 +140,12 @@ export async function verifyCredentials(): Promise<{ ok: boolean; message: strin
  * Verify X-MarzPay-Signature (`t=<ts>,v1=<hex>` = HMAC-SHA256(secret, `${ts}.${rawBody}`)) with a 5-minute window
  * and constant-time comparison. Returns 'unsigned' when no header is present so the caller can decide.
  */
-export function verifyWebhookSignature(rawBody: string, header: string | null, secret: string, nowMs = Date.now()): 'valid' | 'invalid' | 'unsigned' {
+export function verifyWebhookSignature(rawBody: string, header: string | null, secret: string, nowMs = Date.now(), timestampHeader?: string | null): 'valid' | 'invalid' | 'unsigned' {
   if (!header) return 'unsigned';
-  const sig = parseSignatureHeader(header);
+  const sig = parseSignatureHeader(header, timestampHeader);
   if (!sig) return 'invalid';
-  if (Math.abs(nowMs / 1000 - Number(sig.t)) > 300) return 'invalid';
+  const sentAt = /^\d+$/.test(sig.t) ? Number(sig.t) * (sig.t.length > 11 ? 1 : 1000) : Date.parse(sig.t);
+  if (!(Math.abs(nowMs - sentAt) <= 300_000)) return 'invalid';
   const expected = createHmac('sha256', secret).update(`${sig.t}.${rawBody}`).digest('hex');
   const a = Buffer.from(expected); const b = Buffer.from(sig.v1);
   return a.length === b.length && timingSafeEqual(a, b) ? 'valid' : 'invalid';

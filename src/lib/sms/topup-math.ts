@@ -83,9 +83,11 @@ export function judgePayment(p: {
 }
 
 /** HMAC-SHA256 webhook signature: header `t=<ts>,v1=<hex>` over `${ts}.${rawBody}`. Pure given the crypto function. */
-export function parseSignatureHeader(header: string | null | undefined): { t: string; v1: string } | null {
-  const m = /t=(\d+)\s*,\s*v1=([0-9a-fA-F]+)/.exec(String(header ?? ''));
-  return m ? { t: m[1], v1: m[2].toLowerCase() } : null;
+export function parseSignatureHeader(header: string | null | undefined, timestampHeader?: string | null): { t: string; v1: string } | null {
+  const v1 = /(?:^|[,\s])v1=([0-9a-fA-F]+)/.exec(String(header ?? ''))?.[1];
+  // MarzPay's guide puts the timestamp in X-MarzPay-Timestamp; some of its examples put t= in the signature header.
+  const t = /(?:^|[,\s])t=(\d+)/.exec(String(header ?? ''))?.[1] ?? timestampHeader?.trim();
+  return v1 && t ? { t, v1: v1.toLowerCase() } : null;
 }
 
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US');

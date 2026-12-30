@@ -15,7 +15,7 @@ import { sendCentralSMS } from '@/lib/sms/central';
 import { judgePayment, maskPhone, normalizeUgPhone, MAX_TOPUP_UGX, MIN_TOPUP_UGX } from '@/lib/sms/topup-math';
 import { collectMoney, findCollectionId, getCollection, marzConfigured, type MarzTransaction } from './marzpay';
 import { PURPOSES } from './purposes';
-import { canMove, EXPIRE_AFTER_MINUTES, isOpen, nextCheckMinutes, PROMPT_HOLD_MINUTES, receiptNumber, STOP_CHECKING_HOURS, ugNetwork, type PaymentStatus } from './rules';
+import { canMove, EXPIRE_AFTER_MINUTES, isOpen, MIN_SECONDS_BETWEEN_CHECKS, nextCheckMinutes, PROMPT_HOLD_MINUTES, receiptNumber, STOP_CHECKING_HOURS, ugNetwork, type PaymentStatus } from './rules';
 import { ensurePaymentSchema } from './schema';
 
 export type PaymentSource = 'start' | 'callback' | 'page' | 'schedule' | 'control';
@@ -168,6 +168,11 @@ export async function syncPayment(reference: string, source: PaymentSource, o: {
   if (!p) return null;
   if (p.status === 'successful') { await sendReceipt(p.id); return p; }
   if (!isOpen(p.status) && !o.force) return p;
+
+  if (source === 'page') {
+    const turn: any = await query(`UPDATE online_payments SET updated_at = NOW() WHERE id = ? AND updated_at <= DATE_SUB(NOW(), INTERVAL ? SECOND)`, [p.id, MIN_SECONDS_BETWEEN_CHECKS]);
+    if (!turn?.affectedRows) return p;
+  }
 
   let uuid = p.providerUuid;
   if (!uuid) {

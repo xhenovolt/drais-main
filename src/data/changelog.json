@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T13:28:02.270Z",
-  "last_commit": "3924597eebb6ab7ee959531bb7bf1a302fcb7f11",
+  "generated_at": "2026-12-30T15:32:15.693Z",
+  "last_commit": "cade003f1780d7c9638e7a7c300f10b645b087bd",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11061,7 +11061,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.50.188",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Payment callbacks signed the way MarzPay documents are accepted, and payment checks stay within its limits",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Payment callbacks signed the way MarzPay documents are accepted, and payment checks stay within its limits"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.187"
+  "app_version": "2.50.188"
 }

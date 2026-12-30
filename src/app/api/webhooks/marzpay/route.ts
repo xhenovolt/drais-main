@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
 
   const raw = await req.text();
   if (cfg.webhookSecret) {
-    const v = verifyWebhookSignature(raw, req.headers.get('x-marzpay-signature'), cfg.webhookSecret);
+    const v = verifyWebhookSignature(raw, req.headers.get('x-marzpay-signature'), cfg.webhookSecret, Date.now(), req.headers.get('x-marzpay-timestamp'));
     if (v === 'invalid') return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     // 'unsigned' is tolerated: safety comes from the authenticated lookup below, not from this header.
   }

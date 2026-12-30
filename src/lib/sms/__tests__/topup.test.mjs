@@ -86,6 +86,11 @@ describe('MarzPay payloads and webhook signatures', () => {
     assert.equal(verifyWebhookSignature(body + ' ', sign(ts), secret, now), 'invalid');
     assert.equal(verifyWebhookSignature(body, sign(ts, body, 'other'), secret, now), 'invalid');
     assert.equal(verifyWebhookSignature(body, sign(ts - 3600), secret, now), 'invalid');
+    // As MarzPay's webhook guide shows it: v1= alone, with the timestamp in X-MarzPay-Timestamp.
+    const alone = 'v1=' + sign(ts).split('v1=')[1];
+    assert.equal(verifyWebhookSignature(body, alone, secret, now, String(ts)), 'valid');
+    assert.equal(verifyWebhookSignature(body, alone, secret, now, String(ts + 1)), 'invalid');
+    assert.equal(verifyWebhookSignature(body, alone, secret, now, null), 'invalid');
     assert.equal(verifyWebhookSignature(body, 'garbage', secret, now), 'invalid');
     assert.equal(verifyWebhookSignature(body, null, secret, now), 'unsigned');
     assert.deepEqual(parseSignatureHeader('t=12,v1=ABCDEF'), { t: '12', v1: 'abcdef' });

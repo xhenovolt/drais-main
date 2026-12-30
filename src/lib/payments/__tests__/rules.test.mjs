@@ -36,6 +36,7 @@ describe('how a start is read', () => {
     for (const status of [0, 408, 500, 502, 504]) assert.equal(startOutcome({ ok: false, status }), 'unknown', String(status));
     assert.equal(startOutcome({ ok: true, status: 200, bodyStatus: 'success', uuid: null }), 'unknown');
   });
+  it('a duplicate reference means an earlier try got through', () => assert.equal(startOutcome({ ok: false, status: 422, errorCode: 'DUPLICATE_REFERENCE' }), 'unknown'));
   it('an id means started', () => assert.equal(startOutcome({ ok: true, status: 201, bodyStatus: 'success', uuid: 'x' }), 'started'));
 });
 
@@ -75,6 +76,9 @@ describe('safe by construction', () => {
     assert.match(svc, /verdict\.kind === 'pay'/);
   });
   it('an id from outside is used only if MarzPay ties it to our reference', () => assert.match(svc, /seen\?\.tx\?\.reference === reference/));
+  it('a page cannot make us ask MarzPay more often than it allows', () => {
+    assert.match(svc, /if \(source === 'page'\)[\s\S]{0,260}MIN_SECONDS_BETWEEN_CHECKS\]\);\s*if \(!turn\?\.affectedRows\) return p;/);
+  });
   it('the callback cannot deliver', () => assert.doesNotMatch(read('app/api/webhooks/marzpay/route.ts'), /fulfil|UPDATE |INSERT |allocations/));
   it('the scheduled check refuses to run without a secret', () => assert.match(read('app/api/cron/payments/route.ts'), /if \(!expected \|\| given !== expected\)/));
   it('a school reads only its own payments', () => assert.match(read('app/api/payments/[reference]/route.ts'), /getPayment\(reference, s\.schoolId\)/));

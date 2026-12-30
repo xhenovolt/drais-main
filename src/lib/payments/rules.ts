@@ -30,6 +30,9 @@ export const EXPIRE_AFTER_MINUTES = 30;
 /** After this MarzPay is no longer asked automatically. The superadmin can still recheck. */
 export const STOP_CHECKING_HOURS = 72;
 
+/** MarzPay allows one status check per payment every 10 seconds; a page asks us more often than that. */
+export const MIN_SECONDS_BETWEEN_CHECKS = 10;
+
 /** Minutes until the next automatic check, given the payment's age. Null: stop checking. */
 export function nextCheckMinutes(ageMinutes: number): number | null {
   if (ageMinutes >= STOP_CHECKING_HOURS * 60) return null;
@@ -53,7 +56,9 @@ export function ugNetwork(phone: string | null | undefined): MobileNetwork | nul
  * What a reply to "start a collection" means. Only a clear refusal (4xx) proves that no prompt was sent. After a
  * timeout, a server error or a reply without an id, the prompt may be on the phone, so the payment stays open.
  */
-export function startOutcome(r: { ok: boolean; status: number; bodyStatus?: string | null; uuid?: string | null }): 'started' | 'refused' | 'unknown' {
+export function startOutcome(r: { ok: boolean; status: number; bodyStatus?: string | null; errorCode?: string | null; uuid?: string | null }): 'started' | 'refused' | 'unknown' {
+  // MarzPay already has a payment with this reference, so an earlier try did get through.
+  if (r.errorCode === 'DUPLICATE_REFERENCE') return 'unknown';
   if (r.ok && String(r.bodyStatus ?? '').toLowerCase() === 'error') return 'refused';
   if (r.ok) return r.uuid ? 'started' : 'unknown';
   if (r.status >= 400 && r.status < 500 && r.status !== 408) return 'refused';
