@@ -46,12 +46,17 @@ export function totpCode(secretB32: string, timeMs: number = Date.now(), step = 
 
 /** PURE: accept a token within ±`window` steps (clock-skew tolerance). */
 export function verifyTotp(secretB32: string, token: string, timeMs: number = Date.now(), window = 1): boolean {
+  return matchTotpStep(secretB32, token, timeMs, window) !== null;
+}
+
+/** PURE: which 30-second step a token belongs to, so a caller can refuse the same code twice. Null when it is wrong. */
+export function matchTotpStep(secretB32: string, token: string, timeMs: number = Date.now(), window = 1): number | null {
   const t = String(token || '').replace(/\s/g, '');
-  if (!/^\d{6}$/.test(t)) return false;
+  if (!/^\d{6}$/.test(t)) return null;
   for (let w = -window; w <= window; w++) {
-    if (totpCode(secretB32, timeMs + w * 30_000) === t) return true;
+    if (totpCode(secretB32, timeMs + w * 30_000) === t) return Math.floor(timeMs / 30_000) + w;
   }
-  return false;
+  return null;
 }
 
 /** otpauth:// URI for authenticator apps (QR or manual key entry). */

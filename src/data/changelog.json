@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T15:32:15.693Z",
-  "last_commit": "cade003f1780d7c9638e7a7c300f10b645b087bd",
+  "generated_at": "2026-12-30T15:59:18.624Z",
+  "last_commit": "54ef3d599d7a4722fe1c4c35f8f660a2e71e237b",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11074,7 +11074,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.50.189",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Control Center > Balance & Withdrawals: live MarzPay balance, withdrawals to approved numbers with per-person limits, confirmed by password and authenticator code",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center > Balance & Withdrawals: live MarzPay balance, withdrawals to approved numbers with per-person limits, confirmed by password and authenticator code"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.188"
+  "app_version": "2.50.189"
 }

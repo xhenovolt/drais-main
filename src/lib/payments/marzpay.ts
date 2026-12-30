@@ -150,3 +150,88 @@ export function verifyWebhookSignature(rawBody: string, header: string | null, s
   const a = Buffer.from(expected); const b = Buffer.from(sig.v1);
   return a.length === b.length && timingSafeEqual(a, b) ? 'valid' : 'invalid';
 }
+
+/* ── money out: balance and payouts (Control Center > Balance & Withdrawals) ── */
+
+const money = (m: any): number | null => (m?.raw == null || !Number.isFinite(Number(m.raw)) ? null : Number(m.raw));
+const failure = (r: { status: number; json: any }): string =>
+  r.status === 403 && r.json?.error_code !== 'ACCOUNT_FROZEN'
+    ? "MarzPay refused this server. Add the server's IP address to the API whitelist in the MarzPay dashboard."
+    : String(r.json?.message || `MarzPay returned HTTP ${r.status}`).slice(0, 240);
+
+export interface MarzBalance {
+  availableUgx: number; totalUgx: number | null; cardUgx: number | null; cardHeldUgx: number | null;
+  frozen: boolean; freezeReason: string | null; mode: string | null; updatedAt: string | null;
+}
+export async function getBalance(): Promise<{ ok: true; balance: MarzBalance } | { ok: false; error: string }> {
+  const r = await call('GET', '/balance');
+  const a = r.json?.data?.account;
+  const available = money(a?.available_balance);
+  if (!r.ok || !a) return { ok: false, error: failure(r) };
+  if (available == null || a.available_balance.currency !== 'UGX') return { ok: false, error: 'MarzPay did not report a UGX balance' };
+  return { ok: true, balance: {
+    availableUgx: available, totalUgx: money(a.total_balance), cardUgx: money(a.card_balance),
+    cardHeldUgx: a.card_balance?.held == null ? null : Number(a.card_balance.held),
+    frozen: a.status?.is_frozen === true, freezeReason: a.status?.freeze_reason ?? null, mode: a.status?.mode ?? null,
+    updatedAt: r.json?.data?.metadata?.last_updated ?? null,
+  } };
+}
+
+export interface MarzListRow { uuid: string; reference: string | null; type: string | null; status: string | null; amountUgx: number | null; chargeUgx: number | null; provider: string | null; description: string | null; createdAt: string | null }
+export async function listMarzTransactions(perPage = 20): Promise<{ ok: true; rows: MarzListRow[] } | { ok: false; error: string }> {
+  const r = await call('GET', `/transactions?per_page=${perPage}`);
+  const list = r.json?.data?.transactions ?? r.json?.transactions;
+  if (!r.ok || !Array.isArray(list)) return { ok: false, error: failure(r) };
+  return { ok: true, rows: list.map((t: any) => ({
+    uuid: String(t.uuid), reference: t.reference ?? null, type: t.type ?? null, status: t.status ?? null, amountUgx: money(t.amount), chargeUgx: money(t.charge),
+    provider: t.provider ?? null, description: t.description ?? null, createdAt: t.created_at ?? null,
+  })) };
+}
+
+/** What MarzPay will charge for sending this amount to this number. Moves nothing. */
+export async function payoutCharge(amountUgx: number, phone: string): Promise<{ ok: true; chargeUgx: number } | { ok: false; error: string }> {
+  const r = await call('GET', `/send-money/charges?amount=${amountUgx}&country=UG&phone_number=${encodeURIComponent(phone)}`);
+  const charge = money(r.json?.data?.charge);
+  return r.ok && charge != null ? { ok: true, chargeUgx: Math.ceil(charge) } : { ok: false, error: failure(r) };
+}
+
+export interface MarzPayout { uuid: string | null; refs: string[]; status: string | null; mode: string | null; amountRaw: number | null; currency: string | null; chargeUgx: number | null }
+/**
+ * Payouts nest the details under withdrawal, disbursement or send_money. In callbacks our reference is in
+ * provider_reference and `reference` is MarzPay's own; in other replies it is the other way round. So keep both.
+ */
+export function readPayout(body: any): MarzPayout {
+  const root = body?.data ?? body ?? {};
+  const t = root.transaction ?? {};
+  const d = root.withdrawal ?? root.disbursement ?? root.send_money ?? {};
+  const amount = d.amount ?? t.amount;
+  return {
+    uuid: t.uuid ?? null, refs: [t.reference, t.provider_reference].filter((x): x is string => typeof x === 'string'),
+    status: t.status ?? d.status ?? null, mode: d.mode ?? t.mode ?? null, amountRaw: money(amount), currency: amount?.currency ?? null, chargeUgx: money(d.charge ?? t.charge),
+  };
+}
+
+export async function sendMoney(i: { amountUgx: number; phone: string; reference: string; description: string; callbackUrl: string | null }): Promise<{ outcome: 'started' | 'refused' | 'unknown'; uuid: string | null; sandbox?: boolean; error?: string }> {
+  const r = await call('POST', '/send-money', {
+    amount: i.amountUgx, phone_number: i.phone, country: 'UG', reference: i.reference, description: i.description.slice(0, 255),
+    ...(i.callbackUrl ? { callback_url: i.callbackUrl.slice(0, 255) } : {}),
+  });
+  const payout = r.ok ? readPayout(r.json) : null;
+  const uuid = payout?.uuid ?? null;
+  const outcome = startOutcome({ ok: r.ok, status: r.status, bodyStatus: r.json?.status, errorCode: r.json?.error_code, uuid });
+  return outcome === 'started' ? { outcome, uuid, sandbox: payout?.status === 'sandbox' || payout?.mode === 'sandbox' } : { outcome, uuid: null, error: failure(r) };
+}
+
+export async function getPayout(uuid: string): Promise<MarzPayout | null> {
+  if (!/^[0-9a-fA-F-]{20,64}$/.test(uuid)) return null;
+  const r = await call('GET', `/send-money/${encodeURIComponent(uuid)}`);
+  return r.ok ? readPayout(r.json) : null;
+}
+
+/** The MarzPay id of a payout we sent but got no answer about. Finding nothing does not prove it was not sent. */
+export async function findPayoutId(reference: string): Promise<string | null> {
+  const r = await call('GET', `/transactions?type=withdrawal&reference=${encodeURIComponent(reference)}`);
+  const list = r.ok ? (r.json?.data?.transactions ?? r.json?.transactions) : null;
+  const hit = Array.isArray(list) ? list.find((t: any) => t?.reference === reference || t?.provider_reference === reference) : null;
+  return typeof hit?.uuid === 'string' ? hit.uuid : null;
+}

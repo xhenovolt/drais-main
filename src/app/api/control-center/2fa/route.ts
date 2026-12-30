@@ -21,8 +21,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await getControlSession(req);
   if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  const { secret, otpauth } = await beginTotpEnrollment(user.id, user.email);
-  return NextResponse.json({ success: true, secret, otpauth });
+  const started = await beginTotpEnrollment(user.id, user.email);
+  if (!started) return NextResponse.json({ error: 'Two-factor authentication is already on. Turn it off with a code first.' }, { status: 409 });
+  return NextResponse.json({ success: true, ...started });
 }
 
 export async function PUT(req: NextRequest) {

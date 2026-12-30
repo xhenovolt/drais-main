@@ -55,7 +55,8 @@ export function registerCoreHandlers(): void {
   registerJobHandler('payments_reconcile', async () => {
     const { reconcilePayments } = await import('@/lib/payments/service');
     const { finishOldTopups } = await import('@/lib/sms/topup');
-    return { ...(await reconcilePayments(50)), oldTopupsCredited: await finishOldTopups() };
+    const { reconcileWithdrawals } = await import('@/lib/wallet/service');
+    return { ...(await reconcilePayments(50)), withdrawalsChecked: await reconcileWithdrawals(), oldTopupsCredited: await finishOldTopups() };
   });
 
   // Data retention sweep — readiness audit Phase 2. A genuine no-op unless

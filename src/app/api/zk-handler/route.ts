@@ -1231,7 +1231,7 @@ async function handleGET(req: NextRequest) {
     // drain above, same fix.
     after(() => runDeviceStatusSweepOpportunistically());
     // Mobile money payments whose callback never came.
-    after(() => reconcileOpportunistically());
+    after(() => reconcileOpportunistically(async () => { await (await import('@/lib/wallet/service')).reconcileWithdrawals(); }));
 
     // Phase 1A — make the ADMS devices shape reproducible (the audit
     // found the sn-keyed table existed only as runtime drift). Gated

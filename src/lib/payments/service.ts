@@ -238,10 +238,10 @@ export async function reconcilePayments(limit = 20): Promise<{ checked: number; 
 const EVERY_MS = 60_000;
 let lastRun = 0;
 /** Called on ordinary traffic (machine heartbeats), because the hosting plan runs scheduled jobs only once a day. */
-export async function reconcileOpportunistically(): Promise<void> {
+export async function reconcileOpportunistically(also?: () => Promise<void>): Promise<void> {
   if (Date.now() - lastRun < EVERY_MS) return;
   lastRun = Date.now();
-  await reconcilePayments().catch((e) => console.warn('[payments] reconcile failed:', e?.message));
+  for (const job of [reconcilePayments, also]) await job?.().catch((e: any) => console.warn('[payments] reconcile failed:', e?.message));
 }
 
 /* ── receipt by SMS ───────────────────────────────────────────────────── */

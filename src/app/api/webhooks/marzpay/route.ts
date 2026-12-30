@@ -1,5 +1,5 @@
 /**
- * MarzPay payment callback (collection.completed / collection.failed).
+ * MarzPay callback: money in (collection.*) and withdrawals (disbursement.*).
  *
  * A callback body is NEVER trusted to deliver anything. It is only a nudge: we find our payment by the reference
  * and then ask MarzPay directly (authenticated) what really happened (syncPayment). If a signing secret is
@@ -8,8 +8,9 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { marzConfig, readTransaction, verifyWebhookSignature } from '@/lib/payments/marzpay';
+import { marzConfig, readPayout, readTransaction, verifyWebhookSignature } from '@/lib/payments/marzpay';
 import { getPayment, syncPayment } from '@/lib/payments/service';
+import { syncWithdrawal, withdrawalFor } from '@/lib/wallet/service';
 import { syncTopup } from '@/lib/sms/topup';
 
 export const runtime = 'nodejs';
@@ -28,6 +29,13 @@ export async function POST(req: NextRequest) {
 
   let body: any = null;
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ success: true, ignored: 'not json' }); }
+  if (String(body?.event_type ?? '').startsWith('disbursement.')) {
+    const payout = readPayout(body);
+    const ours = await withdrawalFor(payout.refs);
+    if (!ours) return NextResponse.json({ success: true, ignored: 'unknown withdrawal' });
+    const w = await syncWithdrawal(ours, 'callback', { uuidHint: payout.uuid });
+    return NextResponse.json({ success: true, status: w?.status });
+  }
   const tx = readTransaction(body);
   const reference = tx.reference && /^[0-9a-fA-F-]{36}$/.test(tx.reference) ? tx.reference : null;
   if (!reference) return NextResponse.json({ success: true, ignored: 'no reference' });

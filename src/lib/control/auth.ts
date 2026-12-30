@@ -16,7 +16,7 @@ import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from 'nod
 import { promisify } from 'node:util';
 import type { NextRequest } from 'next/server';
 import { throttleDecision, recentFailures, recordLoginAttempt, clearFailures } from '@/lib/control/login-guard';
-import { generateTotpSecret, verifyTotp, otpauthUrl, generateRecoveryCodes, hashRecovery } from '@/lib/control/totp';
+import { generateTotpSecret, matchTotpStep, verifyTotp, otpauthUrl, generateRecoveryCodes, hashRecovery } from '@/lib/control/totp';
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: string, len: number) => Promise<Buffer>;
 
@@ -235,6 +235,29 @@ export async function loginControl(
   return { ok: true, token, user: toControlUser(u) };
 }
 
+/**
+ * Ask a signed-in operator to prove who they are again, before money moves: password AND a fresh authenticator code
+ * (recovery codes are not accepted). Wrong tries count toward the same lockout as signing in.
+ */
+export async function reauthenticate(
+  user: ControlUser, password: string, code: string, ip?: string | null,
+): Promise<{ ok: true; step: number } | { ok: false; status: number; reason: string }> {
+  await ensureControlSchema();
+  const { failures, secondsSinceLast } = await recentFailures(user.email);
+  const gate = throttleDecision(failures, secondsSinceLast);
+  if (gate.blocked) return { ok: false, status: 429, reason: `Too many wrong attempts. Try again in ${gate.retryAfterSec}s.` };
+  const u = ((await query(`SELECT password_hash, totp_secret, totp_enabled FROM control_users WHERE id = ? AND status = 'active' LIMIT 1`, [user.id])) as any[])[0];
+  if (Number(u?.totp_enabled) !== 1) return { ok: false, status: 403, reason: 'Turn on two-factor authentication under Sessions first. It is needed to confirm this.' };
+  const passwordOk = await verifyPassword(password, u.password_hash);
+  const step = matchTotpStep(u.totp_secret, code);
+  if (!passwordOk || step === null) {
+    await recordLoginAttempt(user.email, ip ?? null, false);
+    return { ok: false, status: 401, reason: 'Wrong password or authenticator code' };
+  }
+  await clearFailures(user.email);
+  return { ok: true, step };
+}
+
 /* ── optional 2FA (opt-in per operator) ───────────────────────────────── */
 
 export async function getTotpStatus(userId: number): Promise<{ enabled: boolean }> {
@@ -243,12 +266,13 @@ export async function getTotpStatus(userId: number): Promise<{ enabled: boolean 
   return { enabled: Number(r[0]?.totp_enabled) === 1 };
 }
 
-/** Step 1: generate + store a pending secret; return it + the otpauth URI. */
-export async function beginTotpEnrollment(userId: number, email: string): Promise<{ secret: string; otpauth: string }> {
-  await ensureControlSchema();
+/** Step 1: generate + store a pending secret; return it + the otpauth URI. Null while 2FA is on: replacing it would
+ *  let an unattended session switch the old authenticator off without a code. */
+export async function beginTotpEnrollment(userId: number, email: string): Promise<{ secret: string; otpauth: string } | null> {
+  if ((await getTotpStatus(userId)).enabled) return null;
   const secret = generateTotpSecret();
   // Store as pending (secret set, still disabled) until a code confirms it.
-  await query(`UPDATE control_users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?`, [secret, userId]);
+  await query(`UPDATE control_users SET totp_secret = ?, totp_enabled = 0 WHERE id = ? AND totp_enabled = 0`, [secret, userId]);
   return { secret, otpauth: otpauthUrl(secret, email) };
 }
 
