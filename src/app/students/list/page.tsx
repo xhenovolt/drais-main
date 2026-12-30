@@ -1781,7 +1781,7 @@ export default function StudentsListPage() {
             )}
           </div>
 
-          <Link href="/students/promote" title={t('academic.promotion')}
+          <Link href="/promotions" title={t('academic.promotion')}
             className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400 transition-colors">
             <Zap className="w-4 h-4" />
           </Link>

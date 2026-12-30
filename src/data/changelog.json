@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T19:23:37.310Z",
-  "last_commit": "2d847bfe7569aee983a13badd0bafd37ddc745b6",
+  "generated_at": "2026-12-30T19:29:03.979Z",
+  "last_commit": "2e73a838fb554370b736013f77a100e99d8e61fb",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11295,7 +11295,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.12",
+      "date": "2026-12-30",
+      "release_type": "patch",
+      "title": "Learners' data, old results and database dumps removed from the repository; report card templates moved to report-templates so the desktop app can print with them; the old one-off Promote page now opens Promotions",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Learners' data, old results and database dumps removed from the repository; report card templates moved to report-templates so the desktop app can print with them; the old one-off Promote page now opens Promotions"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.11"
+  "app_version": "2.54.12"
 }

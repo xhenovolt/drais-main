@@ -20,7 +20,7 @@ import {
  * Emergency-secular DRCE document. Authored as a clone of
  * DRAIS_DEFAULT_DOCUMENT with the emergency green colour palette
  * (#09a12a primary) so its visual identity matches
- * `backup/secular-emergency-template.html`. Designed to be the override-
+ * `report-templates/secular-emergency-template.html`. Designed to be the override-
  * aware DRCE counterpart of the static-HTML emergency template.
  */
 const EMERGENCY_SECULAR_DOCUMENT: DRCEDocument = {

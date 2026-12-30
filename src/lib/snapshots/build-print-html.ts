@@ -213,13 +213,13 @@ export async function buildSnapshotPrintHtml(
     };
   }
 
-  const templatePath = path.join(process.cwd(), 'backup', templateFile);
+  const templatePath = path.join(process.cwd(), 'report-templates', templateFile);
   let template: string;
   try {
     template = await fs.readFile(templatePath, 'utf8');
   } catch (e) {
     console.error('[buildSnapshotPrintHtml] Missing template:', templatePath, (e as Error).message);
-    return { ok: false, status: 500, error: `TEMPLATE_MISSING — file ${templateFile} not found in backup/` };
+    return { ok: false, status: 500, error: `TEMPLATE_MISSING — file ${templateFile} not found in report-templates/` };
   }
 
   const studentBlocks: string[] = [];

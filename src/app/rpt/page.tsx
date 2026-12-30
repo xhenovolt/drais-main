@@ -105,7 +105,7 @@ export default function RptPage() {
                 <table width="100%" cellPadding={5}>
                   <tbody>
                     <tr>
-                      <td><span className="info-label">Name:</span><br /><span className="info-value">KWAGALA JEMIMAH</span></td>
+                      <td><span className="info-label">Name:</span><br /><span className="info-value">SAMPLE LEARNER</span></td>
                       <td><span className="info-label">Sex:</span><br /><span className="info-value">F</span></td>
                       <td><span className="info-label">Class:</span><br /><span className="info-value">P.1</span></td>
                       <td><span className="info-label">Stream:</span><br /><span className="info-value">A</span></td>

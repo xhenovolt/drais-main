@@ -187,7 +187,7 @@ HEALTH HABITS ✅
 
 ### No Synthetic Data
 
-- ✅ No mock student "KWAGALA JEMIMAH"
+- ✅ No mock student "SAMPLE LEARNER"
 - ✅ No fabricated marks
 - ✅ No invented subject names
 - ✅ 100% TiDB production data

@@ -41,3 +41,16 @@ test('no file in the repository has a database password written in it', () => {
   const found = files.filter((f) => fs.existsSync(f) && fs.statSync(f).size < 5e6 && problemIn('x', fs.readFileSync(f, 'utf8')) === 'database password');
   assert.deepEqual(found, []);
 });
+
+test("no learners' data is in the repository", () => {
+  const files = execFileSync('git', ['ls-files', '-z'], { maxBuffer: 1e8 }).toString().split('\0').filter((f) => f && fs.existsSync(f));
+  const lists = files.filter((f) => /^(backup|snapshots|public\/(admissions|uploads\/(students|letters)))\/.*\.(json|csv|xlsx?|sql|pdf|jpe?g|webp)$/i.test(f) && f !== 'backup/photo.jpg');
+  assert.deepEqual(lists, []);
+  // A dump of a real school fills in many learners; the made-up samples have a handful.
+  const dumps = files.filter((f) => /\.sql(\.\w+)?$/i.test(f)).filter((f) => {
+    const text = fs.readFileSync(f, 'utf8');
+    return [...text.matchAll(/INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?(?:people|students|parents)[`"]?([\s\S]*?);\s*(?:\n|$)/gi)]
+      .some((m) => (m[1].match(/^\s*\(/gm) || []).length > 15);
+  });
+  assert.deepEqual(dumps, []);
+});
