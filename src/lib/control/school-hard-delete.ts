@@ -33,7 +33,7 @@ export function looksLikeRealSchool(f: SchoolFootprint): boolean {
 }
 
 /** Records of money received are Xhenvolt's accounts, not the school's data: they outlive the school. */
-export const KEPT_TABLES = ['online_payments'];
+export const KEPT_TABLES = ['online_payments', 'subscription_periods'];
 
 /** All base tables that carry a `school_id` column, except `schools` itself and KEPT_TABLES. */
 async function schoolScopedTables(): Promise<string[]> {

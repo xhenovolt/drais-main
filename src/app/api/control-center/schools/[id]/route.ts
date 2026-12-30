@@ -10,7 +10,8 @@ import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { denied, schoolInScope, outOfScope } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
 import { MODULE_CATALOG, isModuleCode, getSchoolModuleStatus, setSchoolModule } from '@/lib/school-modules';
-import { getPlanByCode, assignPlanToSchool, renewSchool, schoolUsage, usageAgainst } from '@/lib/control/subscriptions';
+import { dayOf } from '@/lib/subscriptions/rules';
+import { getPlanByCode, assignPlanToSchool, changeSchoolSubscription, extendSchool, renewSchool, schoolUsage, usageAgainst } from '@/lib/control/subscriptions';
 import { schoolFootprint, hardDeleteSchool } from '@/lib/control/school-hard-delete';
 import { getSchoolEntitlements } from '@/lib/entitlements';
 
@@ -112,14 +113,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const code = String(b.plan_code || '').trim();
     if (!code) return NextResponse.json({ error: 'plan_code is required' }, { status: 400 });
     const res = await assignPlanToSchool(schoolId, code, user.id, clientIp(req));
-    if (!res.ok) return NextResponse.json({ error: res.reason }, { status: 400 });
+    if (res.ok === false) return NextResponse.json({ error: res.reason }, { status: 400 });
     return NextResponse.json({ success: true, plan: res.plan, ends: (res as any).ends });
   }
 
   // ── Renew the current plan for another billing cycle (lifts auto-suspend) ──
   if (b?.action === 'renew') {
     const res = await renewSchool(schoolId, user.id, clientIp(req));
-    if (!res.ok) return NextResponse.json({ error: res.reason }, { status: 400 });
+    if (res.ok === false) return NextResponse.json({ error: res.reason }, { status: 400 });
     return NextResponse.json({ success: true, ends: res.ends });
   }
 
@@ -160,7 +161,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       schoolId, confirmName: String(b.confirm_name || ''), force: b.force === true,
       operatorId: user.id, ip: clientIp(req),
     });
-    if (!res.ok) return NextResponse.json({ error: res.reason }, { status: 400 });
+    if (res.ok === false) return NextResponse.json({ error: res.reason }, { status: 400 });
     return NextResponse.json({ success: true, ...res });
   }
 
@@ -170,34 +171,27 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const subStatus = b.subscription_status ? String(b.subscription_status).slice(0, 40) : null;
     const endDate = b.subscription_end_date ? String(b.subscription_end_date).slice(0, 10) : null;
     if (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return NextResponse.json({ error: 'subscription_end_date must be YYYY-MM-DD' }, { status: 400 });
-    const before = ((await query(`SELECT subscription_plan, subscription_status, subscription_end_date FROM schools WHERE id = ? LIMIT 1`, [schoolId])) as any[])[0] ?? null;
-    await query(
-      `UPDATE schools SET
-         subscription_plan = COALESCE(?, subscription_plan),
-         subscription_status = COALESCE(?, subscription_status),
-         subscription_end_date = COALESCE(?, subscription_end_date),
-         updated_at = NOW()
-       WHERE id = ?`,
-      [plan, subStatus, endDate, schoolId],
-    );
-    await controlAudit(user.id, 'subscription_updated', `schools:${schoolId}`,
-      { before, after: { plan, subscription_status: subStatus, subscription_end_date: endDate } }, clientIp(req));
-    return NextResponse.json({ success: true });
+    if (endDate && Number.isNaN(Date.parse(endDate))) return NextResponse.json({ error: 'That date does not exist' }, { status: 400 });
+    if (subStatus && !['trial', 'active', 'expired'].includes(subStatus)) return NextResponse.json({ error: 'Choose trial, active or expired' }, { status: 400 });
+    if (plan && !(await getPlanByCode(plan)) && plan.toLowerCase() !== 'trial') return NextResponse.json({ error: 'Unknown plan' }, { status: 400 });
+    const r = await changeSchoolSubscription(schoolId, 'subscription_updated', user.id, clientIp(req), (row, _s, day) => {
+      const set: Record<string, string> = {};
+      if (plan) set.subscription_plan = plan;
+      if (endDate) set.subscription_end_date = endDate;
+      if (subStatus) set.subscription_status = subStatus;
+      // A new end date on an expired school means it may work again.
+      if (endDate && endDate >= day && endDate !== dayOf(row.subscription_end_date) && row.subscription_status === 'expired' && (!subStatus || subStatus === 'expired')) set.subscription_status = 'active';
+      return { set, cancelWaitingPlan: !!plan && plan !== row.subscription_plan };
+    });
+    return r.ok === true ? NextResponse.json({ success: true, ends: r.ends }) : NextResponse.json({ error: r.reason }, { status: 400 });
   }
 
   // ── Extend the trial/subscription by N days (quick action) ──
   if (b?.action === 'extend_days') {
-    const days = Math.max(1, Math.min(3650, Number(b.days) || 0));
-    if (!days) return NextResponse.json({ error: 'days is required' }, { status: 400 });
-    await query(
-      `UPDATE schools SET subscription_end_date =
-         DATE_ADD(COALESCE(subscription_end_date, CURDATE()), INTERVAL ? DAY), updated_at = NOW()
-       WHERE id = ?`,
-      [days, schoolId],
-    );
-    const after = ((await query(`SELECT subscription_end_date FROM schools WHERE id = ? LIMIT 1`, [schoolId])) as any[])[0]?.subscription_end_date ?? null;
-    await controlAudit(user.id, 'subscription_extended', `schools:${schoolId}`, { days, new_end: after }, clientIp(req));
-    return NextResponse.json({ success: true, subscription_end_date: after });
+    const days = Math.floor(Number(b.days));
+    if (!(days >= 1 && days <= 3650)) return NextResponse.json({ error: 'days must be between 1 and 3650' }, { status: 400 });
+    const r = await extendSchool(schoolId, days, user.id, clientIp(req));
+    return r.ok === true ? NextResponse.json({ success: true, subscription_end_date: r.ends }) : NextResponse.json({ error: r.reason }, { status: 400 });
   }
 
   return NextResponse.json({ error: 'Unknown action' }, { status: 400 });

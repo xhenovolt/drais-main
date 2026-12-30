@@ -198,6 +198,7 @@ export async function POST(request: NextRequest) {
     // Get school information if school_id exists
     let school = null;
     let setupComplete = true;
+    let subscriptionState: string | null = null;
     
     if (user.schoolId) {
       const schools = await query(
@@ -225,26 +226,9 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        // Block expired subscriptions at login — clear, specific message.
+        // An expired school signs in too: to look at its records, and to renew from the login screen itself.
         const sub = await getSubscriptionInfo(Number(school.id));
-        if (sub && !sub.hasAccess) {
-          console.warn(`[Auth/Login] Blocked login for expired subscription — school #${school.id}, user ${user.email}`);
-          return NextResponse.json(
-            {
-              success: false,
-              error: {
-                message: 'Your DRAIS subscription has expired. Please renew to regain access — contact Xhenvolt or your administrator.',
-                code: 'SUBSCRIPTION_EXPIRED',
-              },
-              subscription: {
-                status: sub.subscriptionStatus,
-                subscriptionEndDate: sub.subscriptionEndDate,
-                trialEndDate: sub.trialEndDate,
-              },
-            },
-            { status: 402 }
-          );
-        }
+        subscriptionState = sub?.state ?? null;
         // Stash an "expiring soon" warning to surface after login.
         if (sub?.expiringSoon) {
           (school as any).__expiringSoon = { daysUntilExpiry: sub.daysUntilExpiry, endDate: sub.subscriptionEndDate || sub.trialEndDate };
@@ -350,6 +334,7 @@ export async function POST(request: NextRequest) {
       user: userData,
       setupComplete,
       mustChangePassword,
+      subscriptionState,
       ...(expiringSoon ? {
         warning: {
           code: 'SUBSCRIPTION_EXPIRING',

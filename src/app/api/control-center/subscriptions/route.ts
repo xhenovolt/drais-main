@@ -1,0 +1,52 @@
+/**
+ * Control Center - every school's subscription.
+ *   GET   state, end date, plan, waiting plan, what it last paid; and the two switches
+ *   POST  { switch, on }  super admin only: SMS reminders, and stopping the SMS of expired schools
+ */
+import { NextRequest, NextResponse } from 'next/server';
+import { clientIp, controlAudit } from '@/lib/control/auth';
+import { query } from '@/lib/control/db';
+import { denied, requireControl, schoolInScope } from '@/lib/control/guard';
+import { setSetting } from '@/lib/control/platform-settings';
+import { ensurePaymentSchema } from '@/lib/payments/schema';
+import { schoolState, today, LONG_EXPIRED_DAYS } from '@/lib/subscriptions/rules';
+import { ensureSubscriptionSchema } from '@/lib/subscriptions/schema';
+import { SWITCHES, switchOn, type Switch } from '@/lib/subscriptions/service';
+
+export const runtime = 'nodejs';
+
+export async function GET(req: NextRequest) {
+  const g = await requireControl(req, 'plans.view');
+  if (g.res) return g.res;
+  await Promise.all([ensureSubscriptionSchema(), ensurePaymentSchema()]);
+  const rows = await query(
+    `SELECT s.id, s.name, s.subscription_plan, s.subscription_status, s.subscription_end_date, s.trial_end_date, p.name AS plan_name,
+            (SELECT MAX(o.paid_at) FROM online_payments o WHERE o.school_id = s.id AND o.purpose = 'subscription' AND o.status = 'successful') AS last_paid,
+            (SELECT w.plan_code FROM subscription_periods w WHERE w.school_id = s.id AND w.plan_applied = 0 ORDER BY w.id DESC LIMIT 1) AS next_plan
+       FROM schools s LEFT JOIN subscription_plans p ON p.code = s.subscription_plan
+      WHERE s.deleted_at IS NULL AND (s.status IS NULL OR s.status <> 'archived') ORDER BY s.name`, []) as any[];
+  const day = today();
+  const [reminders, stopSms] = await Promise.all(SWITCHES.map(switchOn));
+  return NextResponse.json({
+    success: true, switches: { subscription_sms_reminders: reminders, subscription_stop_expired_sms: stopSms },
+    schools: rows.filter((r) => schoolInScope(g.user, r.id)).map((r) => {
+      const s = schoolState(r, day);
+      return {
+        id: Number(r.id), name: r.name, plan: r.plan_name ?? r.subscription_plan, nextPlan: r.next_plan && r.next_plan !== r.subscription_plan ? r.next_plan : null, lastPaid: r.last_paid, ...s,
+        longExpired: s.state === 'expired' && s.daysLeft != null && -s.daysLeft >= LONG_EXPIRED_DAYS,
+      };
+    }),
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const g = await requireControl(req, 'plans.view');
+  if (g.res) return g.res;
+  if (g.user.role !== 'XHENVOLT_SUPER_ADMIN') return denied('plans.edit');
+  const b = await req.json().catch(() => null) as any;
+  if (!SWITCHES.includes(b?.switch) || typeof b.on !== 'boolean') return NextResponse.json({ error: 'Unknown switch' }, { status: 400 });
+  const key = b.switch as Switch; const old = await switchOn(key);
+  await setSetting(key, b.on ? 'on' : 'off');
+  await controlAudit(g.user.id, 'subscription_switch_changed', `platform_settings:${key}`, { old, new: b.on }, clientIp(req));
+  return NextResponse.json({ success: true, on: await switchOn(key) });
+}

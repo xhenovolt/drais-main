@@ -701,6 +701,7 @@ export function getNavigationItems(
       children: [
         { key: 'school-settings', label: 'School',         icon: <School className="w-4 h-4" />,   href: '/settings/school' },
         { key: 'academic-programs', label: 'Programs',     icon: <GraduationCap className="w-4 h-4" />, href: '/settings/academic-programs' },
+        { key: 'subscription',    label: t('subscriptionPage.nav', 'Subscription'), icon: <CreditCard className="w-4 h-4" />, href: '/subscription' },
         { key: 'report-comments', label: 'Report Comments', icon: <MessageSquareText className="w-4 h-4" />, href: '/settings/report-comments' },
         { key: 'localization',    label: 'Localization',   icon: <Languages className="w-4 h-4" />, href: '/settings/localization' },
         { key: 'database-settings', label: 'Database',     icon: <Database className="w-4 h-4" />, href: '/settings/database', roles: ['super_admin'] },

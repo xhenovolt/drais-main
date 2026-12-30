@@ -5,6 +5,7 @@ import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { BrandBadge } from '@/components/brand/Logo';
+import { ExpiredSignIn } from '@/components/subscription/ExpiredSignIn';
 
 const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -15,6 +16,7 @@ const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [expired, setExpired] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,6 +25,7 @@ const LoginPage: React.FC = () => {
 
     const result = await login(formData.email, formData.password);
     
+    if (result.expired) setExpired(true);
     if (!result.success) {
       setError(result.error || 'Login failed');
     }
@@ -37,6 +40,10 @@ const LoginPage: React.FC = () => {
     }));
     setError('');
   };
+
+  if (expired) {
+    return <div className="min-h-screen bg-gray-50 dark:bg-gray-900 px-4 py-8"><div className="max-w-xl mx-auto"><ExpiredSignIn /></div></div>;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 flex items-center justify-center p-4">

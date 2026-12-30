@@ -25,6 +25,7 @@
  * imported, consistent with §25a's accepted tradeoff (online code stays
  * untouched; a small, independently-tested duplicate is the cost of that).
  */
+import { GRACE_DAYS } from '@/lib/subscriptions/rules';
 import type { SchoolRecord } from '../contract/types';
 
 export interface OfflineSubscriptionAccess {
@@ -36,6 +37,9 @@ export interface OfflineSubscriptionAccess {
   effectiveStatus: SchoolRecord['subscriptionStatus'] | 'expired';
 }
 
+/** The end date itself and the grace period after it still count, as online. */
+const GRACE_MS = (GRACE_DAYS + 1) * 86_400_000;
+
 /** Mirrors getSubscriptionInfo()'s access rule exactly (src/lib/
  *  subscription.ts:163-197), evaluated against a SchoolRecord's carried
  *  snapshot instead of a live query. Fails CLOSED: any status other than
@@ -46,8 +50,8 @@ export function evaluateOfflineSubscriptionAccess(school: SchoolRecord, now: Dat
   const trialEnd = school.trialEndDate ? new Date(school.trialEndDate) : null;
   const subEnd = school.subscriptionEndDate ? new Date(school.subscriptionEndDate) : null;
 
-  const trialPassedEndDate = status === 'trial' && trialEnd !== null && trialEnd.getTime() < now.getTime();
-  const subPassedEndDate = status === 'active' && subEnd !== null && subEnd.getTime() < now.getTime();
+  const trialPassedEndDate = status === 'trial' && trialEnd !== null && trialEnd.getTime() + GRACE_MS < now.getTime();
+  const subPassedEndDate = status === 'active' && subEnd !== null && subEnd.getTime() + GRACE_MS < now.getTime();
 
   const effectiveStatus: OfflineSubscriptionAccess['effectiveStatus'] =
     trialPassedEndDate || subPassedEndDate ? 'expired' : status;

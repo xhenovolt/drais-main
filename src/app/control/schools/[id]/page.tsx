@@ -450,7 +450,7 @@ function PlanUsagePanel({ plan, usage, ent, act }: { plan: any; usage: any[] | n
         <p className="text-[11px] text-slate-400 mb-3">
           {Number(plan.price) > 0 ? `${plan.currency} ${Number(plan.price).toLocaleString()}` : 'Custom / free'} / {plan.billing_cycle}
           {plan.installments > 1 && Number(plan.price) > 0 ? ` · ${plan.installments}× ${plan.currency} ${Math.ceil(plan.price / plan.installments).toLocaleString()}` : ''}
-          {' · '}Assigning or renewing sets the expiry that drives auto-suspend.
+          {' · '}Assigning keeps paid time that is left. Renewing adds a cycle to the end date.
         </p>
       )}
       {ent?.subscription?.endDate && (
@@ -529,6 +529,7 @@ function PlanUsagePanel({ plan, usage, ent, act }: { plan: any; usage: any[] | n
 }
 
 function SubscriptionControl({ school, act }: { school: any; act: (b: any) => Promise<boolean> }) {
+  const plans = useSWR<any>('/api/control-center/plans', fetcher).data?.plans || [];
   const [plan, setPlan] = useState(school.subscription_plan || '');
   const [subStatus, setSubStatus] = useState(school.subscription_status || '');
   const [endDate, setEndDate] = useState(school.subscription_end_date ? String(school.subscription_end_date).slice(0, 10) : '');
@@ -542,12 +543,14 @@ function SubscriptionControl({ school, act }: { school: any; act: (b: any) => Pr
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <label className="text-[11px] text-slate-400">Plan
           <select value={plan} onChange={(e) => setPlan(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-sm">
-            {['', 'Trial', 'Bronze', 'Silver', 'Gold', 'Enterprise'].map(p => <option key={p} value={p}>{p || '—'}</option>)}
+            <option value="">No change</option>
+            {school.subscription_plan && !plans.some((p: any) => p.code === school.subscription_plan) && <option value={school.subscription_plan}>{school.subscription_plan}</option>}
+            {plans.map((p: any) => <option key={p.code} value={p.code}>{p.name}</option>)}
           </select>
         </label>
         <label className="text-[11px] text-slate-400">Status
           <select value={subStatus} onChange={(e) => setSubStatus(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-sm">
-            {['', 'trial', 'active', 'past_due', 'cancelled'].map(p => <option key={p} value={p}>{p || '—'}</option>)}
+            {[['', 'No change'], ['trial', 'Free trial'], ['active', 'Active'], ['expired', 'Expired']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
         <label className="text-[11px] text-slate-400">Ends
@@ -555,7 +558,7 @@ function SubscriptionControl({ school, act }: { school: any; act: (b: any) => Pr
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => run('save', { action: 'set_subscription', plan, subscription_status: subStatus, subscription_end_date: endDate || null })}
+        <button onClick={() => run('save', { action: 'set_subscription', plan: plan === (school.subscription_plan || '') ? null : plan, subscription_status: subStatus === (school.subscription_status || '') ? null : subStatus, subscription_end_date: endDate || null })}
           disabled={busy === 'save'} className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-50">
           {busy === 'save' ? 'Saving…' : 'Save subscription'}
         </button>

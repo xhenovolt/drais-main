@@ -76,6 +76,8 @@ export async function sendCentralSMS(phone: string, message: string, recipientNa
   // An explicit per-school route (Control Center → SMS → School routing) takes precedence over the
   // platform-wide active provider. Schools without one keep the behaviour below, unchanged.
   if (legacyCreds?.schoolId) {
+    const { smsStoppedFor } = await import('@/lib/subscriptions/service');
+    if (await smsStoppedFor(legacyCreds.schoolId)) return { success: false, error: 'Not sent: the school\'s subscription has expired' };
     const routed = await sendViaSchoolRoute(legacyCreds.schoolId, { to: phone, body: message, senderName: senderId, recipientName });
     if (routed) return routed.response;
   }

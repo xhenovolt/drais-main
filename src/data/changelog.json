@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T15:59:18.624Z",
-  "last_commit": "54ef3d599d7a4722fe1c4c35f8f660a2e71e237b",
+  "generated_at": "2026-12-30T16:26:21.936Z",
+  "last_commit": "ffb282da0821ee23187a387bf0fc243ea76e75b4",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11087,7 +11087,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.51.0",
+      "date": "2026-12-30",
+      "release_type": "minor",
+      "title": "Schools see their subscription, renew it by mobile money (also from the login screen after expiry), get a 7-day grace period and reminders. Control Center: online prices, a subscriptions list, two switches, audited changes. Payments recorded by hand extend access again.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Schools see their subscription, renew it by mobile money (also from the login screen after expiry), get a 7-day grace period and reminders. Control Center: online prices, a subscriptions list, two switches, audited changes. Payments recorded by hand extend access again."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.50.189"
+  "app_version": "2.51.0"
 }

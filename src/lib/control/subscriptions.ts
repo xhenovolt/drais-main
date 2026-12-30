@@ -10,9 +10,11 @@
  * limit maths (`usageAgainst`, `checkCanAdd`) so quotas can be surfaced now and
  * hard-enforced at each create path later without re-deriving the rules.
  */
-import { query } from '@/lib/control/db';
+import { getConnection, query } from '@/lib/control/db';
 import { controlAudit } from '@/lib/control/auth';
 import { getSetting, setSetting } from '@/lib/control/platform-settings';
+import { addDays, dayOf, schoolState, today, type SchoolState } from '@/lib/subscriptions/rules';
+import { ensureSubscriptionSchema } from '@/lib/subscriptions/schema';
 import { getUsage } from '@/lib/entitlements/limits';
 
 export interface PlanLimits {
@@ -44,7 +46,10 @@ export interface SubscriptionPlan extends PlanBilling {
   enforce_features: boolean;
   /** Exact pages and APIs blocked on this plan, each with everything below it. */
   blocked_routes: string[];
+  /** What schools pay online for a month, a term (4 months) and a year. null = not sold online. */
+  price_month_ugx: number | null; price_term_ugx: number | null; price_year_ugx: number | null;
 }
+export type OnlinePrices = Pick<SubscriptionPlan, 'price_month_ugx' | 'price_term_ugx' | 'price_year_ugx'>;
 
 export const LIMIT_KEYS = ['learners', 'staff', 'devices', 'sms_monthly', 'storage_mb'] as const;
 export type LimitKey = typeof LIMIT_KEYS[number];
@@ -72,7 +77,7 @@ export function installmentAmount(price: number, installments: number): number {
 const b = (installation: number, price: number, cycle: BillingCycle, installments: number, deliverables: string[]): PlanBilling =>
   ({ installation_fee: installation, price, currency: 'UGX', billing_cycle: cycle, installments, deliverables });
 
-const PRESETS: Array<Omit<SubscriptionPlan, 'enforce_features' | 'blocked_routes'>> = [
+const PRESETS: Array<Omit<SubscriptionPlan, 'enforce_features' | 'blocked_routes' | keyof OnlinePrices>> = [
   { code: 'starter', name: 'Starter', tier: 1, is_active: true,
     limits: { learners: 300, staff: 30, devices: 1, sms_monthly: 500, storage_mb: 2000 },
     features: ['attendance'],
@@ -149,6 +154,10 @@ export function ensureSubscriptionPlansSchema(): Promise<void> {
       // What a school on this plan may open (migration 062). Off by default: turning it on is a deliberate act.
       `ADD COLUMN enforce_features TINYINT NOT NULL DEFAULT 0`,
       `ADD COLUMN blocked_routes JSON`,
+      // Online prices (migration 066). Empty until a price is typed in, so no school is ever offered a made-up one.
+      `ADD COLUMN price_month_ugx INT DEFAULT NULL`,
+      `ADD COLUMN price_term_ugx INT DEFAULT NULL`,
+      `ADD COLUMN price_year_ugx INT DEFAULT NULL`,
     ]) {
       await query(`ALTER TABLE subscription_plans ${ddl}`, []).catch(() => {});
     }
@@ -194,6 +203,7 @@ const rowToPlan = (r: any): SubscriptionPlan => ({
   billing_cycle: (BILLING_CYCLES as readonly string[]).includes(r.billing_cycle) ? r.billing_cycle : 'annual',
   installments: Math.max(1, Number(r.installments || 1)), deliverables: parse(r.deliverables, []),
   enforce_features: Number(r.enforce_features) === 1, blocked_routes: parse(r.blocked_routes, []),
+  price_month_ugx: Number(r.price_month_ugx) || null, price_term_ugx: Number(r.price_term_ugx) || null, price_year_ugx: Number(r.price_year_ugx) || null,
 });
 
 export async function listPlans(): Promise<SubscriptionPlan[]> {
@@ -233,6 +243,19 @@ export async function upsertPlan(input: {
   return (await getPlanByCode(code))!;
 }
 
+/** PURE: one mobile money payment covers the price and, the first time, the installation fee. Returns what is wrong, or null. */
+export function onlinePriceError(prices: OnlinePrices, installationFee: number): string | null {
+  for (const p of Object.values(prices)) {
+    if (p == null) continue;
+    if (!Number.isInteger(p) || p < 500) return 'An online price must be a whole amount of at least UGX 500, or empty';
+    if (p + Math.round(installationFee) > 10_000_000) return 'Mobile money takes at most UGX 10,000,000 in one payment. Lower the online price or the installation fee, or leave that online price empty.';
+  }
+  return null;
+}
+export async function setOnlinePrices(code: string, p: OnlinePrices): Promise<void> {
+  await query(`UPDATE subscription_plans SET price_month_ugx = ?, price_term_ugx = ?, price_year_ugx = ? WHERE code = ?`, [p.price_month_ugx, p.price_term_ugx, p.price_year_ugx, code]);
+}
+
 /** Save what schools on a plan may open. Returns null when the plan does not exist. */
 export async function setPlanAccess(code: string, input: { features: string[]; enforce: boolean; blockedRoutes: string[] }): Promise<SubscriptionPlan | null> {
   if (!(await getPlanByCode(code))) return null;
@@ -261,50 +284,72 @@ export async function deletePlan(code: string, operatorId: number | null, ip?: s
   return { ok: true };
 }
 
+type SchoolChange = { set: Record<string, string | null>; meta?: Record<string, unknown>; cancelWaitingPlan?: boolean } | { error: string };
+
+/** Change a school's subscription by hand, under a lock, with the old and new values in the audit log. */
+export async function changeSchoolSubscription(
+  schoolId: number, action: string, operatorId: number | null, ip: string | null,
+  decide: (row: any, state: SchoolState, day: string) => SchoolChange,
+): Promise<{ ok: true; ends: string | null } | { ok: false; reason: string }> {
+  await ensureSubscriptionSchema();
+  const conn = await getConnection();
+  const fields = ['subscription_plan', 'subscription_status', 'subscription_end_date', 'trial_end_date'];
+  try {
+    await conn.beginTransaction();
+    const [rows]: any = await conn.query(`SELECT ${fields.join(', ')} FROM schools WHERE id = ? FOR UPDATE`, [schoolId]);
+    if (!rows[0]) { await conn.rollback(); return { ok: false, reason: 'School not found' }; }
+    const day = today();
+    const c = decide(rows[0], schoolState(rows[0], day), day);
+    if ('error' in c) { await conn.rollback(); return { ok: false, reason: c.error }; }
+    const keys = Object.keys(c.set).filter((k) => fields.includes(k));
+    if (keys.length) await conn.query(`UPDATE schools SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = NOW() WHERE id = ?`, [...keys.map((k) => c.set[k]), schoolId]);
+    if (c.cancelWaitingPlan) await conn.query(`UPDATE subscription_periods SET plan_applied = 1 WHERE school_id = ? AND plan_applied = 0`, [schoolId]);
+    const plain = (r: any) => Object.fromEntries(fields.map((f) => [f, f.endsWith('_date') ? dayOf(r[f]) : r[f]]));
+    const old = plain(rows[0]); const next = { ...old, ...c.set };
+    await conn.query(`INSERT INTO control_audit_logs (user_id, action, resource, metadata, ip) VALUES (?, ?, ?, ?, ?)`,
+      [operatorId, action, `schools:${schoolId}`, JSON.stringify({ old, new: next, ...c.meta }), ip]);
+    await conn.commit();
+    return { ok: true, ends: next.subscription_end_date ?? null };
+  } catch (e) {
+    await conn.rollback().catch(() => undefined);
+    throw e;
+  } finally { await conn.end().catch(() => undefined); }
+}
+
 /**
- * Assign a plan to a school. Also starts the billing clock: the subscription
- * end date is set from the plan's billing cycle (annual → +365d, etc.), which
- * is exactly what the session gate uses to AUTO-SUSPEND a school when it lapses.
- * A one_time plan sets no expiry.
+ * Put a school on a plan. A school with paid time left keeps its end date; otherwise one billing cycle starts today
+ * (a one-time plan has no end).
  */
 export async function assignPlanToSchool(schoolId: number, code: string, operatorId: number | null, ip?: string | null) {
   const plan = await getPlanByCode(code);
   if (!plan) return { ok: false as const, reason: 'Unknown plan' };
-  const end = nextEndDate(plan.billing_cycle);
-  await query(
-    `UPDATE schools SET subscription_plan = ?, subscription_status = 'active',
-            subscription_end_date = ?, updated_at = NOW() WHERE id = ?`,
-    [code, end, schoolId],
-  );
-  await controlAudit(operatorId, 'plan_assigned', `schools:${schoolId}`,
-    { plan: code, name: plan.name, price: plan.price, currency: plan.currency, cycle: plan.billing_cycle, ends: end }, ip ?? null);
-  return { ok: true as const, plan, ends: end };
+  const r = await changeSchoolSubscription(schoolId, 'plan_assigned', operatorId, ip ?? null, (_row, s, day) => ({
+    set: { subscription_plan: code, subscription_status: 'active', subscription_end_date: s.state === 'active' && !s.trial && s.endDate ? s.endDate : nextEndDate(plan.billing_cycle, new Date(`${day}T00:00:00Z`)) },
+    meta: { price: plan.price, currency: plan.currency, cycle: plan.billing_cycle }, cancelWaitingPlan: true,
+  }));
+  return r.ok === true ? { ok: true as const, plan, ends: r.ends } : r;
 }
 
-/**
- * Renew a school's current plan for another billing cycle. Extends from the
- * later of "today" or the current end date (so early renewals stack), and
- * clears any expired/suspended state. This is the counterpart to auto-suspend.
- */
+/** Give a school another billing cycle of its plan: added to the end date, or from today once it has expired. */
 export async function renewSchool(schoolId: number, operatorId: number | null, ip?: string | null) {
-  const rows = (await query(
-    `SELECT subscription_plan, subscription_end_date FROM schools WHERE id = ? LIMIT 1`, [schoolId],
-  ).catch(() => [])) as any[];
-  const code = rows[0]?.subscription_plan;
+  const code = ((await query(`SELECT subscription_plan FROM schools WHERE id = ? LIMIT 1`, [schoolId])) as any[])[0]?.subscription_plan;
   if (!code) return { ok: false as const, reason: 'School has no plan assigned' };
   const plan = await getPlanByCode(code);
   if (!plan) return { ok: false as const, reason: 'Assigned plan no longer exists' };
-  const cur = rows[0]?.subscription_end_date ? new Date(rows[0].subscription_end_date) : null;
-  const from = cur && cur.getTime() > Date.now() ? cur : new Date(); // stack early renewals
-  const end = nextEndDate(plan.billing_cycle, from);
-  await query(
-    `UPDATE schools SET subscription_status = 'active', subscription_end_date = ?, updated_at = NOW() WHERE id = ?`,
-    [end, schoolId],
-  );
-  await controlAudit(operatorId, 'subscription_renewed', `schools:${schoolId}`,
-    { plan: code, cycle: plan.billing_cycle, new_end: end, price: plan.price, currency: plan.currency }, ip ?? null);
-  return { ok: true as const, ends: end, plan };
+  const r = await changeSchoolSubscription(schoolId, 'subscription_renewed', operatorId, ip ?? null, (_row, s, day) => ({
+    set: { subscription_status: 'active', subscription_end_date: nextEndDate(plan.billing_cycle, new Date(`${s.state !== 'expired' && s.endDate ? s.endDate : day}T00:00:00Z`)) },
+    meta: { plan: code, cycle: plan.billing_cycle, price: plan.price, currency: plan.currency },
+  }));
+  return r.ok === true ? { ok: true as const, ends: r.ends, plan } : r;
 }
+
+/** Add days: to the end date, or from today once it has expired. A trial stays a trial. */
+export const extendSchool = (schoolId: number, days: number, operatorId: number, ip: string | null) =>
+  changeSchoolSubscription(schoolId, 'subscription_extended', operatorId, ip, (row, s, day) => {
+    if (s.state === 'active' && !s.endDate) return { error: 'This school has no end date, so there is nothing to extend' };
+    const trial = s.trial || (row.subscription_status === 'expired' && !row.subscription_end_date && !!row.trial_end_date);
+    return { set: { subscription_status: trial ? 'trial' : 'active', subscription_end_date: addDays(s.state !== 'expired' && s.endDate ? s.endDate : day, days) }, meta: { days } };
+  });
 
 /** Current resource usage for a school (learners / staff / devices). */
 /**

@@ -222,6 +222,14 @@ export async function drainNotificationOutbox(): Promise<DrainResult> {
         continue;
       }
 
+      const { smsStoppedFor } = await import('@/lib/subscriptions/service');
+      if (await smsStoppedFor(row.school_id)) {
+        result.attempted++;
+        await query(`UPDATE notification_outbox SET status = 'expired', last_error = ?, claim_token = NULL WHERE ${OWNED}`, ["Not sent: the school's subscription has expired", row.id, token]);
+        result.failed++;
+        continue;
+      }
+
       const pace = await paceFor(row.school_id);
       const cooling = pace ? coolingDown.get(pace.providerId) : undefined;
       if (pace && (pace.budget.remaining <= 0 || cooling != null)) {

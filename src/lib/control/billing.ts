@@ -10,6 +10,7 @@
  * Pure money maths (`outstanding`, `deriveInvoiceStatus`, `computePeriod`) are
  * unit-tested. Every mutation is audited.
  */
+import { dayOf } from '@/lib/subscriptions/rules';
 import { query, getConnection } from '@/lib/control/db';
 import { controlAudit } from '@/lib/control/auth';
 import { getPlanByCode, billingCycleDays, invoiceAmounts } from '@/lib/control/subscriptions';
@@ -136,7 +137,7 @@ export async function schoolBilling(schoolId: number) {
     ...i,
     paid: Number(i.paid || 0),
     outstanding: outstanding(Number(i.amount), Number(i.paid || 0)),
-    status: deriveInvoiceStatus({ amount: Number(i.amount), paid: Number(i.paid || 0), dueDate: i.due_date ? String(i.due_date).slice(0, 10) : null, voided: !!Number(i.voided) }),
+    status: deriveInvoiceStatus({ amount: Number(i.amount), paid: Number(i.paid || 0), dueDate: dayOf(i.due_date), voided: !!Number(i.voided) }),
   }));
   const totalOutstanding = withStatus.filter((i) => i.status !== 'void').reduce((a, b) => a + b.outstanding, 0);
   return { invoices: withStatus, payments, totalOutstanding };
@@ -207,8 +208,8 @@ export async function recordPayment(args: {
   // Progressive access: every payment (partial or full) buys pro-rata time, so a
   // school paying in installments isn't locked out until the last shilling.
   let newEnd: string | null = null;
-  const periodEnd = inv[0].period_end ? String(inv[0].period_end).slice(0, 10) : null;
-  const periodStart = inv[0].period_start ? String(inv[0].period_start).slice(0, 10) : null;
+  const periodEnd = dayOf(inv[0].period_end);
+  const periodStart = dayOf(inv[0].period_start);
   if (periodEnd && periodStart) {
     const installationAmount = Number(inv[0].installation_amount || 0);
     // Legacy invoices predate the split → treat (amount − installation) as the subscription.

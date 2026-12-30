@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { reconcilePayments } from '@/lib/payments/service';
 import { reconcileWithdrawals } from '@/lib/wallet/service';
+import { subscriptionUpkeep } from '@/lib/subscriptions/service';
 import { finishOldTopups } from '@/lib/sms/topup';
 
 export const runtime = 'nodejs';
@@ -16,5 +17,6 @@ export async function GET(req: NextRequest) {
   const given = req.headers.get('x-cron-secret') || req.headers.get('authorization')?.replace(/^Bearer /, '');
   if (!expected || given !== expected) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const result = await reconcilePayments(50);
+  await subscriptionUpkeep().catch((e) => console.error('[subscriptions] upkeep failed:', e?.message));
   return NextResponse.json({ success: true, ...result, withdrawalsChecked: await reconcileWithdrawals(), oldTopupsCredited: await finishOldTopups() });
 }

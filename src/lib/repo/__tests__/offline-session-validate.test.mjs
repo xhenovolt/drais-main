@@ -115,7 +115,9 @@ describe('offline-auth: validateOfflineSession', () => {
     const session = createOfflineSession(db, { userId: user.id, schoolId: lapsing.id });
 
     assert.ok(await validateOfflineSession(db, repos, session.sessionToken, new Date()));
-    const afterExpiry = await validateOfflineSession(db, repos, session.sessionToken, new Date(Date.now() + 5000));
+    // The grace period (7 days after the end date) still works, as online; after it the session ends.
+    assert.ok(await validateOfflineSession(db, repos, session.sessionToken, new Date(Date.now() + 5000)));
+    const afterExpiry = await validateOfflineSession(db, repos, session.sessionToken, new Date(Date.now() + 9 * 86_400_000));
     assert.equal(afterExpiry, null, 'a session must be invalidated once the carried subscription snapshot lapses, even mid-session');
   });
 

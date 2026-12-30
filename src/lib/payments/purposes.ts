@@ -34,4 +34,10 @@ export const PURPOSES: Record<string, Purpose> = {
       return buildTopupConfirmationSms({ school, amountUgx: p.amountUgx, units: Number(p.item.units), remaining: position?.remaining ?? null, ref: p.receiptNo });
     },
   },
+  // Loaded when needed: the subscription service itself starts payments.
+  subscription: {
+    label: 'Subscription',
+    fulfil: async (conn, p) => (await import('@/lib/subscriptions/service')).deliverSubscription(conn, p),
+    receiptSms: async (p, school) => (await import('@/lib/subscriptions/service')).subscriptionReceiptSms(p, school),
+  },
 };

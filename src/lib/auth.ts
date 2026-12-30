@@ -7,6 +7,7 @@
 import { NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { getDbMode } from '@/lib/db/db-mode';
+import { blockedWhileExpired, schoolState, today } from '@/lib/subscriptions/rules';
 
 const SESSION_COOKIE_NAME = 'drais_session';
 
@@ -130,23 +131,12 @@ export async function getSessionSchoolId(request: NextRequest): Promise<SessionI
       return null;
     }
 
-    // Block expired subscriptions on every protected request. Open-ended
-    // active accounts (no end date) are never blocked here. Treating a blocked
-    // session like an invalid one sends the user to /login, which states why.
-    {
-      const now = Date.now();
-      const subEnd   = s.subscription_end_date ? new Date(s.subscription_end_date).getTime() : null;
-      const trialEnd = s.trial_end_date ? new Date(s.trial_end_date).getTime() : null;
-      const ss = s.subscription_status;
-      const expired =
-        ss === 'expired' ||
-        ss === 'inactive' ||
-        (ss === 'active' && subEnd != null && subEnd < now) ||
-        (ss === 'trial'  && trialEnd != null && trialEnd < now);
-      if (expired) {
-        console.warn(`[Auth] SUBSCRIPTION_EXPIRED: school_id=${s.school_id} blocked — renew to restore access`);
-        return null;
-      }
+    // An expired school can still sign in, look, download and pay. The middleware refuses changes with a clear message;
+    // this is the second lock, for when the middleware could not get an answer.
+    const path = request.nextUrl?.pathname;
+    if (path && blockedWhileExpired(request.method, path) && schoolState(s, today()).state === 'expired') {
+      console.warn(`[Auth] SUBSCRIPTION_EXPIRED: ${request.method} ${path} refused for school_id=${s.school_id}`);
+      return null;
     }
 
     // Update last_activity_at in the background — non-blocking, never throws

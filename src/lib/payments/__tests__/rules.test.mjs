@@ -82,7 +82,7 @@ describe('safe by construction', () => {
   it('the callback cannot deliver', () => assert.doesNotMatch(read('app/api/webhooks/marzpay/route.ts'), /fulfil|UPDATE |INSERT |allocations/));
   it('the scheduled check refuses to run without a secret', () => assert.match(read('app/api/cron/payments/route.ts'), /if \(!expected \|\| given !== expected\)/));
   it('a school reads only its own payments', () => assert.match(read('app/api/payments/[reference]/route.ts'), /getPayment\(reference, s\.schoolId\)/));
-  it('payment records outlive a deleted school', () => assert.match(read('lib/control/school-hard-delete.ts'), /KEPT_TABLES = \['online_payments'\]/));
+  it('payment records outlive a deleted school', () => assert.match(read('lib/control/school-hard-delete.ts'), /KEPT_TABLES = \['online_payments', 'subscription_periods'\]/));
   it('the migration and the runtime tables are the same', () => {
     const sql = readFileSync(new URL('../../../../database/migrations/tidb/064_online_payments.sql', import.meta.url), 'utf8');
     const flat = (s) => (s.replace(/--.*$/gm, '').match(/CREATE TABLE[\s\S]*?utf8mb4/g) || []).map((x) => x.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')'));

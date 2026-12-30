@@ -14,11 +14,10 @@ export function registerCoreHandlers(): void {
   if (registered) return;
   registered = true;
 
-  // Billing dunning — expiry warnings / suspension notices. As a job it now
-  // retries with backoff if a run fails, instead of being lost for the day.
+  // Subscription reminders and plan changes that are due. As a job it retries with backoff if a run fails.
   registerJobHandler('dunning', async () => {
-    const { runDunningSweep } = await import('@/lib/control/dunning');
-    return runDunningSweep();
+    const { applyDuePlans, sendDueNotices } = await import('@/lib/subscriptions/service');
+    return { plansStarted: await applyDuePlans(), ...(await sendDueNotices()) };
   });
 
   // Platform health — daily per-school score snapshot + founder alert on a

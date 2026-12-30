@@ -11442,5 +11442,85 @@
     "titleFeature": "{{feature}} is not in your school's package",
     "text": "Your data is safe and nothing was deleted. To use it, ask your school's administrator to contact DRAIS support.",
     "back": "Back to the dashboard"
+  },
+  "subscriptionPage": {
+    "nav": "Subscription",
+    "title": "Subscription",
+    "loading": "Loading…",
+    "loadError": "Could not load your subscription. Refresh and try again.",
+    "ugx": "UGX {{n}}",
+    "freeTrial": "Free trial",
+    "noPlan": "No plan",
+    "plan": "Plan",
+    "yourPlan": "your plan",
+    "state": {
+      "active": "Active",
+      "grace": "Ended, still working",
+      "expired": "Expired"
+    },
+    "activeText": "Ends on {{date}}. Days left: {{n}}.",
+    "lastDay": "Ends today, {{date}}.",
+    "openEnded": "Your subscription has no end date.",
+    "graceText": "Ended on {{date}}. Everything keeps working for {{n}} more day(s).",
+    "expiredText": "Ended on {{date}}. Your records are safe. You can look at and download them, but changes are stopped until you renew.",
+    "expiredNoDate": "Your records are safe. You can look at and download them, but changes are stopped until you subscribe.",
+    "since": "Started on {{date}}",
+    "nextPlan": "{{plan}} starts on {{date}}.",
+    "limit": {
+      "learners": "Up to {{n}} learners",
+      "staff": "Up to {{n}} staff",
+      "devices": "Attendance machines: {{n}}"
+    },
+    "askAdmin": "Only your school's administrator, head teacher, director or bursar can pay. Please ask one of them to sign in.",
+    "notOnSale": "Online payment is not ready yet. Please contact Xhenvolt to renew.",
+    "renew": "Renew",
+    "choose": "Choose a plan",
+    "howLong": "Pay for",
+    "duration": {
+      "month": "1 month",
+      "term": "1 term",
+      "year": "1 year"
+    },
+    "installation": "One-time installation fee: {{amount}}",
+    "total": "Total: {{amount}}",
+    "newEnd": "Paid until {{date}}",
+    "planLater": "{{plan}} starts on {{date}}, when your current time ends.",
+    "phone": "Mobile Money number to pay from",
+    "starting": "Starting…",
+    "pay": "Pay {{amount}}",
+    "approve": "Check your phone and enter your Mobile Money PIN to approve {{amount}}.",
+    "m": {
+      "paid": "Payment received. Your subscription is active.",
+      "notCompleted": "The payment was not completed. You can try again.",
+      "review": "The payment needs checking. Xhenvolt will look at it.",
+      "waiting": "No answer yet. If you approved it, your subscription will update by itself.",
+      "couldNotStart": "The payment could not be started. Please try again.",
+      "network": "No connection. Check your internet and press Pay again: you will not be charged twice."
+    },
+    "payments": "Payments",
+    "noPayments": "No payments yet.",
+    "receipt": "Receipt",
+    "recorded": "Payment recorded by Xhenvolt",
+    "st": {
+      "initiated": "Starting",
+      "pending": "Waiting for approval",
+      "failed": "Not completed",
+      "expired": "Not approved in time",
+      "review": "Being checked by Xhenvolt",
+      "successful": "Paid"
+    },
+    "renewToContinue": "Your subscription has expired",
+    "welcomeBack": "You are all set",
+    "open": "Open DRAIS",
+    "lookOnly": "Look at my records first",
+    "signOut": "Sign out",
+    "banner": {
+      "soon": "Your DRAIS subscription ends in {{n}} day(s).",
+      "today": "Your DRAIS subscription ends today.",
+      "grace": "Your DRAIS subscription has ended. Everything keeps working for {{n}} more day(s).",
+      "expired": "Your DRAIS subscription has expired. You can look at your records, but not change them.",
+      "renew": "Renew now",
+      "close": "Close"
+    }
   }
 }

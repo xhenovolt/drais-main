@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { canAny } from '@/lib/rbac/fallback';
+import { mayPaySubscription } from '@/lib/subscriptions/access';
 import { query } from '@/lib/db';
 import { getPayment, syncPayment } from '@/lib/payments/service';
 import { isReference } from '@/lib/payments/rules';
@@ -17,12 +18,11 @@ type Ctx = { params: Promise<{ reference: string }> };
 export async function GET(req: NextRequest, ctx: Ctx) {
   const s = await getSessionSchoolId(req);
   if (!s) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  if (!(await canAny({ userId: s.userId, schoolId: s.schoolId, isSuperAdmin: !!s.isSuperAdmin }, ['comm.settings.manage', 'comm.dispatch.send'], ['admin']))) {
-    return NextResponse.json({ error: 'Only a school administrator can view payments' }, { status: 403 });
-  }
   const { reference } = await ctx.params;
   const own = isReference(reference) ? await getPayment(reference, s.schoolId) : null;
   if (!own) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const may = own.purpose === 'subscription' ? await mayPaySubscription(s) : await canAny(s, ['comm.settings.manage', 'comm.dispatch.send'], ['admin']);
+  if (!may) return NextResponse.json({ error: 'Only a school administrator can view payments' }, { status: 403 });
 
   // If the check fails, show what we know; the scheduled check tries again.
   const p = (await syncPayment(reference, 'page').catch((e) => { console.error('[payments] check failed:', e?.message); return null; })) ?? own;

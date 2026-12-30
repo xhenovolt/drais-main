@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { denied } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
-import { listPlans, upsertPlan, deletePlan, getPlanByCode, setPlanAccess } from '@/lib/control/subscriptions';
+import { listPlans, upsertPlan, deletePlan, getPlanByCode, onlinePriceError, setOnlinePrices, setPlanAccess, type OnlinePrices } from '@/lib/control/subscriptions';
 import { MODULE_CATALOG } from '@/lib/school-modules';
 import { query } from '@/lib/control/db';
 
@@ -40,7 +40,14 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => null);
   if (!b?.code || !b?.name) return NextResponse.json({ error: 'code and name are required' }, { status: 400 });
 
+  const prices: OnlinePrices | null = 'price_month_ugx' in b || 'price_term_ugx' in b || 'price_year_ugx' in b
+    ? { price_month_ugx: Number(b.price_month_ugx) || null, price_term_ugx: Number(b.price_term_ugx) || null, price_year_ugx: Number(b.price_year_ugx) || null } : null;
+  const wrong = prices && onlinePriceError(prices, Number(b.installation_fee) || 0);
+  if (wrong) return NextResponse.json({ error: wrong }, { status: 400 });
+
   try {
+    const money = (p: Awaited<ReturnType<typeof getPlanByCode>>) => p && { price: p.price, installation: p.installation_fee, month: p.price_month_ugx, term: p.price_term_ugx, year: p.price_year_ugx };
+    const before = await getPlanByCode(String(b.code).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'));
     const plan = await upsertPlan({
       code: String(b.code), name: String(b.name), tier: Number(b.tier) || 0,
       limits: b.limits && typeof b.limits === 'object' ? b.limits : {},
@@ -51,10 +58,11 @@ export async function POST(req: NextRequest) {
       billing_cycle: b.billing_cycle, installments: Number(b.installments) || 1,
       deliverables: Array.isArray(b.deliverables) ? b.deliverables.map(String) : [],
     });
+    if (prices) await setOnlinePrices(plan.code, prices);
     // A duplicated plan keeps the original's restrictions; losing them silently would open everything again.
     const source = b._copyOf ? await getPlanByCode(String(b._copyOf)) : null;
     if (source && source.code !== plan.code) await setPlanAccess(plan.code, { features: plan.features, enforce: source.enforce_features, blockedRoutes: source.blocked_routes });
-    await controlAudit(user.id, 'plan_saved', `plans:${plan.code}`, { name: plan.name, tier: plan.tier }, clientIp(req));
+    await controlAudit(user.id, 'plan_saved', `plans:${plan.code}`, { name: plan.name, tier: plan.tier, old: money(before), new: money(await getPlanByCode(plan.code)) }, clientIp(req));
     return NextResponse.json({ success: true, plan });
   } catch (e: any) {
     return NextResponse.json({ error: e.message || 'Failed to save plan' }, { status: 500 });

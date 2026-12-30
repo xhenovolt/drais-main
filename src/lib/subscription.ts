@@ -6,6 +6,7 @@
  */
 
 import { query } from '@/lib/db';
+import { dayOf, schoolState, today } from '@/lib/subscriptions/rules';
 
 // ============================================
 // TYPES
@@ -29,7 +30,10 @@ export interface SubscriptionInfo {
   subscriptionDaysRemaining: number | null;
   isTrialExpired: boolean;
   isSubscriptionExpired: boolean;
+  /** The school may sign in and change things: active or in the grace period. */
   hasAccess: boolean;
+  state: 'active' | 'grace' | 'expired';
+  graceDaysLeft: number | null;
   /** Days until access ends (trial or paid, whichever applies); null if open-ended/expired. */
   daysUntilExpiry: number | null;
   /** True when access is still valid but ends within EXPIRING_SOON_DAYS. */
@@ -87,7 +91,7 @@ export function classifyPlan(row: {
 
   const label =
     plan_kind === 'trial' ? 'Free trial'
-    : plan_kind === 'paid' ? `Paid${type ? ` (${type})` : ''}`
+    : plan_kind === 'paid' ? `Paid${type && type !== 'none' ? ` (${type})` : ''}`
     : 'No plan';
 
   return {
@@ -157,51 +161,28 @@ export async function getSubscriptionInfo(schoolId: number): Promise<Subscriptio
   const trialStartDate: Date | null  = row.trial_start_date        ? new Date(row.trial_start_date)        : null;
   const subStartDate: Date | null    = row.subscription_start_date ? new Date(row.subscription_start_date) : null;
 
-  let status: SubscriptionStatus = row.subscription_status as SubscriptionStatus;
-
-  // Auto-expire: trial window has passed but DB still says 'trial'
-  const isTrialExpired = status === 'trial' && trialEndDate !== null && trialEndDate < now;
-  if (isTrialExpired) {
-    status = 'expired';
-    // Fire-and-forget DB update (don't await to keep this path fast)
-    query(
-      `UPDATE schools SET subscription_status = 'expired', updated_at = NOW() WHERE id = ?`,
-      [schoolId]
-    ).catch(() => {});
+  const s = schoolState(row, today(now.getTime()));
+  const status: SubscriptionStatus = s.state === 'expired' ? 'expired' : s.trial ? 'trial' : 'active';
+  const ended = s.daysLeft != null && s.daysLeft < 0;
+  const isTrialExpired = ended && (s.trial || !dayOf(row.subscription_end_date));
+  const isSubscriptionExpired = ended && !isTrialExpired;
+  // Record the end once the grace period is over (fire-and-forget, to keep this path fast).
+  if (s.state === 'expired' && ended && ['active', 'trial'].includes(row.subscription_status)) {
+    query(`UPDATE schools SET subscription_status = 'expired', updated_at = NOW() WHERE id = ? AND subscription_status = ?`, [schoolId, row.subscription_status]).catch(() => {});
   }
 
-  // Paid subscription end check
-  const isSubscriptionExpired =
-    status === 'active' &&
-    subEndDate !== null &&
-    subEndDate < now;
+  const left = s.state !== 'expired' && s.daysLeft != null ? Math.max(0, s.daysLeft) : null;
+  const trialDaysRemaining: number | null = s.trial ? left : null;
+  const subscriptionDaysRemaining: number | null = s.trial ? null : left;
 
-  if (isSubscriptionExpired) {
-    status = 'expired';
-    query(
-      `UPDATE schools SET subscription_status = 'expired', updated_at = NOW() WHERE id = ?`,
-      [schoolId]
-    ).catch(() => {});
-  }
-
-  const trialDaysRemaining: number | null =
-    status === 'trial' && trialEndDate
-      ? Math.max(0, daysBetween(now, trialEndDate))
-      : null;
-
-  const subscriptionDaysRemaining: number | null =
-    status === 'active' && subEndDate
-      ? Math.max(0, daysBetween(now, subEndDate))
-      : null;
-
-  const hasAccess = status === 'active' || status === 'trial';
+  const hasAccess = s.state !== 'expired';
 
   // Whichever clock applies (trial vs paid). Null = open-ended or already gone.
   const daysUntilExpiry =
     trialDaysRemaining != null ? trialDaysRemaining
     : subscriptionDaysRemaining != null ? subscriptionDaysRemaining
     : null;
-  const expiringSoon = hasAccess && daysUntilExpiry != null && daysUntilExpiry <= EXPIRING_SOON_DAYS;
+  const expiringSoon = s.state === 'active' && daysUntilExpiry != null && daysUntilExpiry <= EXPIRING_SOON_DAYS;
 
   return {
     schoolId:                   Number(row.id),
@@ -217,6 +198,8 @@ export async function getSubscriptionInfo(schoolId: number): Promise<Subscriptio
     isTrialExpired,
     isSubscriptionExpired,
     hasAccess,
+    state: s.state,
+    graceDaysLeft: s.graceDaysLeft,
     daysUntilExpiry,
     expiringSoon,
   };

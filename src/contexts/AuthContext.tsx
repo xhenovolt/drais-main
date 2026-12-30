@@ -57,7 +57,7 @@ interface AuthContextType {
    *  don't work, rather than relying on a user discovering that by clicking
    *  into a blank page with no error. */
   isOfflineMode: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string; setupComplete?: boolean }>;
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string; setupComplete?: boolean; expired?: boolean }>;
   logout: () => Promise<void>;
   signup: (data: SignupData) => Promise<{ success: boolean; error?: string; pendingApproval?: boolean; redirectTo?: string }>;
   refreshUser: () => Promise<void>;
@@ -224,7 +224,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // LOGIN
   // ========================================
   
-  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string; setupComplete?: boolean }> => {
+  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string; setupComplete?: boolean; expired?: boolean }> => {
     try {
       setIsLoading(true);
       
@@ -236,6 +236,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       const data = await response.json();
+
+      // Signed in, but the subscription has run out: the login screen offers renewal before going further.
+      if (data.success && data.subscriptionState === 'expired') return { success: true, expired: true };
 
       if (data.success) {
         setUser(data.user);

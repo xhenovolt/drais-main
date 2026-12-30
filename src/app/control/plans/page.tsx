@@ -20,6 +20,7 @@ const fmt = (v: any) => (v == null || v === 0 ? '∞' : Number(v).toLocaleString
 const CYCLES = ['monthly', 'termly', 'annual', 'one_time'];
 const money = (p: any, c: string) => (Number(p) > 0 ? `${c} ${Number(p).toLocaleString()}` : 'Custom / free');
 const perInstallment = (p: any, n: any) => Math.ceil((Number(p) || 0) / Math.max(1, Number(n) || 1));
+const ONLINE: Array<[string, string]> = [['price_month_ugx', 'Month'], ['price_term_ugx', 'Term (4 months)'], ['price_year_ugx', 'Year']];
 const blankDraft = () => ({ code: '', name: '', tier: 0, limits: {}, features: [], is_active: true,
   price: 0, installation_fee: 0, currency: 'UGX', billing_cycle: 'annual', installments: 1, deliverables: [], _isNew: true });
 
@@ -130,6 +131,7 @@ export default function ControlPlans() {
                 </div>
               ))}
             </div>
+            <p className="mt-3 text-[11px] text-slate-400">{ONLINE.some(([k]) => p[k]) ? `Online: ${ONLINE.filter(([k]) => p[k]).map(([k, label]) => `${label} UGX ${Number(p[k]).toLocaleString()}`).join(' · ')}` : 'No online price yet, so schools cannot buy this plan themselves'}</p>
             {p.deliverables?.length > 0 && (
               <ul className="mt-3 space-y-0.5">
                 {p.deliverables.map((d: string, i: number) => <li key={i} className="text-[11px] text-slate-400 flex gap-1.5"><span className="text-emerald-400">✓</span> {d}</li>)}
@@ -204,6 +206,20 @@ export default function ControlPlans() {
               {Number(draft.price) > 0 && draft.installments > 1 && (
                 <p className="text-[10px] text-slate-500 mt-1">{draft.installments} installments of ~{draft.currency} {perInstallment(draft.price, draft.installments).toLocaleString()} each, due every {draft.billing_cycle}.</p>
               )}
+            </div>
+
+            <div>
+              <p className="text-[11px] text-slate-400 mb-1">Online prices (UGX), what schools pay by mobile money</p>
+              <div className="grid grid-cols-3 gap-2">
+                {ONLINE.map(([key, label]) => (
+                  <label key={key} className="text-[10px] text-slate-500">{label}
+                    <input type="number" min={500} value={draft[key] ?? ''} placeholder="Not sold"
+                      onChange={e => setDraft((d: any) => ({ ...d, [key]: e.target.value === '' ? null : Number(e.target.value) }))}
+                      className="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-sm text-slate-100" />
+                  </label>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-500 mt-1">An empty price is not offered. The installation fee is added once, when a school buys after its free trial.</p>
             </div>
 
             {/* Deliverables */}

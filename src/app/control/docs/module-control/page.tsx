@@ -55,7 +55,7 @@ export default function Page() {
 
       <p>
         Each module factors its decision logic into a pure, unit-tested function with I/O and{' '}
-        <code>controlAudit</code> wrapped around it: <code>dunningStage</code>, <code>healthScore</code>,{' '}
+        <code>controlAudit</code> wrapped around it: <code>schoolState</code>, <code>healthScore</code>,{' '}
         <code>throttleDecision</code>, <code>controlCan</code>, <code>resolveEnforcement</code>,{' '}
         <code>monthlyEquivalent</code>, <code>computeBackoffSeconds</code>, <code>validateDeviceAction</code>,{' '}
         <code>usageAgainst</code>.

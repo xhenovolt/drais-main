@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { NON_SCHOOL_AUTH_PREFIXES } from '@/lib/routes/auth-scope';
 import { OPEN_ACCESS, decideAccess, isAlwaysOpen, type SchoolAccess } from '@/lib/modules/access';
 import { actionFor, type RoleAccess } from '@/lib/rbac/role-access';
+import { blockedWhileExpired, EXPIRED_MESSAGE } from '@/lib/subscriptions/rules';
 import { shouldEnforceForcedPasswordReset } from '@/lib/auth/password-reset-policy';
 
 /**
@@ -189,7 +190,7 @@ function createApiError(message: string, code: string, status: number): NextResp
 /** How long one session's answer is reused. A change in the Control Center reaches every school within this time. */
 const ACCESS_TTL_MS = 20_000;
 /** `role` is missing when the answer is unknown: then only the cookie guard below stands in for it. */
-type Access = SchoolAccess & { role?: RoleAccess; refused?: Set<string> };
+type Access = SchoolAccess & { role?: RoleAccess; refused?: Set<string>; /** The subscription has run out: look and pay, no changes. */ expired?: boolean };
 const accessCache = new Map<string, { access: Access; until: number }>();
 
 /**
@@ -210,7 +211,7 @@ async function accessFor(request: NextRequest, token: string): Promise<Access> {
     if (!Array.isArray(access?.off) || !Array.isArray(access?.routes)) throw new Error('unexpected answer');
     if (Array.isArray(access.role?.refused)) access.refused = new Set(access.role.refused);
     if (accessCache.size > 5000) accessCache.clear();
-    accessCache.set(token, { access, until: Date.now() + ACCESS_TTL_MS });
+    accessCache.set(token, { access, until: Date.now() + (access.expired ? 5_000 : ACCESS_TTL_MS) });
     return access;
   } catch (e) {
     console.error('[middleware] access check failed:', e instanceof Error ? e.message : e);
@@ -221,6 +222,9 @@ async function accessFor(request: NextRequest, token: string): Promise<Access> {
 /** A refusal when the school, or this person's roles, may not open this path, else null. */
 function refuseIfBlocked(request: NextRequest, access: Access): NextResponse | null {
   const { pathname } = request.nextUrl;
+  if (access.expired && blockedWhileExpired(request.method, pathname)) {
+    return NextResponse.json({ success: false, error: EXPIRED_MESSAGE, message: EXPIRED_MESSAGE, code: 'SUBSCRIPTION_EXPIRED' }, { status: 402 });
+  }
   const d = decideAccess(pathname, access);
   if (d.allowed !== false) {
     if (!access.refused?.size) return null;

@@ -145,26 +145,7 @@ export async function GET(request: NextRequest) {
           );
         }
 
-        // Check subscription access
         subscriptionInfo = await getSubscriptionInfo(Number(session.schoolId));
-        if (subscriptionInfo && !subscriptionInfo.hasAccess) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: {
-                message: 'Your subscription has expired. Please subscribe to continue using DRAIS.',
-                code: 'SUBSCRIPTION_EXPIRED',
-              },
-              subscriptionInfo: {
-                status: subscriptionInfo.subscriptionStatus,
-                type: subscriptionInfo.subscriptionType,
-                trialEndDate: subscriptionInfo.trialEndDate,
-                subscriptionEndDate: subscriptionInfo.subscriptionEndDate,
-              },
-            },
-            { status: 402 }
-          );
-        }
       }
     }
 
@@ -236,6 +217,8 @@ export async function GET(request: NextRequest) {
         hasAccess: subscriptionInfo.hasAccess,
         daysUntilExpiry: subscriptionInfo.daysUntilExpiry,
         expiringSoon: subscriptionInfo.expiringSoon,
+        state: subscriptionInfo.state,
+        graceDaysLeft: subscriptionInfo.graceDaysLeft,
       } : null,
       setupComplete,
       roles: roles.map((r: any) => ({

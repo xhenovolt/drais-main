@@ -9,11 +9,13 @@ import Link from 'next/link';
 import SystemThemeWrapper from '@/components/auth/SystemThemeWrapper';
 import DbModeBadge from '@/components/db/DbModeBadge';
 import { BrandBadge } from '@/components/brand/Logo';
+import { ExpiredSignIn } from '@/components/subscription/ExpiredSignIn';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [connectionSelected, setConnectionSelected] = useState(false);
+  const [expired, setExpired] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     email: '',
@@ -68,6 +70,7 @@ export default function LoginPage() {
 
     try {
       const result = await login(formData.email, formData.password);
+      if (result.expired) { setExpired(true); return; }
       if (!result.success) {
         setLoginError(result.error || 'Login failed. Please check your credentials.');
       }
@@ -79,6 +82,14 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
+
+  if (expired) {
+    return (
+      <SystemThemeWrapper>
+        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 px-4 py-8"><div className="max-w-xl mx-auto"><ExpiredSignIn /></div></div>
+      </SystemThemeWrapper>
+    );
+  }
 
   return (
     <SystemThemeWrapper>
