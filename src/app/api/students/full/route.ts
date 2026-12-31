@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
-import { getSchoolFromDB } from '@/lib/schoolDB';
 import { getNextAdmissionNumber, formatAdmissionNumber } from '@/lib/admissionNumber';
 import { getSessionSchoolId } from '@/lib/auth';
 import { storeImage } from '@/lib/media/upload';
-import { launchPdfBrowser } from '@/lib/pdf/browser';
 import { getDbMode } from '@/lib/db/db-mode';
 
 export const config = {
@@ -356,154 +354,18 @@ export async function POST(req: NextRequest) {
       }
       await connection.commit();
 
-      // Use the generated admission number
-      const finalAdmissionNo = admission_no;
-
-      // Use newStudentId and newPersonId consistently
-      const student_id = newStudentId;
-      const person_id = newPersonId;
-
-      // Get school info from database (single source of truth)
-      const schoolInfo = await getSchoolFromDB(schoolId);
-      const schoolName = schoolInfo.name;
-      const schoolAddress = schoolInfo.address || '';
-      const schoolPhone = schoolInfo.phone || '';
-      const schoolEmail = schoolInfo.email || '';
-      const schoolShortCode = schoolInfo.short_code || 'DRAIS';
-
-      // Generate PDF admission form
-      const pdfHtml = `
-        <html>
-        <head>
-          <style>
-            body { font-family: Arial, sans-serif; margin: 40px; }
-            h1 { color: #1a237e; text-align: center; }
-            .header { text-align: center; margin-bottom: 30px; }
-            .section { margin-bottom: 24px; }
-            .label { font-weight: bold; color: #333; }
-            .value { margin-left: 8px; }
-            .info-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-            .info-table td { padding: 6px 12px; border-bottom: 1px solid #eee; }
-            .info-table .label { width: 180px; font-weight: bold; }
-            .signature-section { margin-top: 40px; display: flex; justify-content: space-between; }
-            .signature-block { width: 200px; text-align: center; }
-            .signature-line { border-top: 1px solid #333; margin-top: 40px; padding-top: 5px; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h1>OFFICIAL ADMISSION LETTER</h1>
-            <p><strong>${schoolName}</strong></p>
-            <p>${schoolAddress}</p>
-            <p>Tel: ${schoolPhone} | Email: ${schoolEmail}</p>
-            <hr style="margin: 20px 0;">
-          </div>
-
-          <div class="section">
-            <p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p>
-            <p><strong>Ref:</strong> ${schoolShortCode}/ADM/${admission_no}/${new Date().getFullYear()}</p>
-          </div>
-
-          <div class="section">
-            <h3>STUDENT ADMISSION DETAILS</h3>
-            <table class="info-table">
-              <tr><td class="label">Admission Number</td><td>${admission_no}</td></tr>
-              <tr><td class="label">Student Name</td><td>${body.first_name} ${body.last_name} ${body.other_name || ''}</td></tr>
-              <tr><td class="label">Gender</td><td>${body.gender || '-'}</td></tr>
-              <tr><td class="label">Date of Birth</td><td>${body.date_of_birth || '-'}</td></tr>
-              <tr><td class="label">Phone</td><td>${body.phone || '-'}</td></tr>
-              <tr><td class="label">Address</td><td>${body.address || '-'}</td></tr>
-              <tr><td class="label">Admission Date</td><td>${new Date().toLocaleDateString()}</td></tr>
-            </table>
-          </div>
-
-          <div class="section">
-            <h3>ACADEMIC INFORMATION</h3>
-            <table class="info-table">
-              <tr><td class="label">Secular Class</td><td>${body.class_id || 'To be assigned'}</td></tr>
-              <tr><td class="label">Theology Class</td><td>${body.theology_class_id || 'To be assigned'}</td></tr>
-              <tr><td class="label">Academic Year</td><td>${body.academic_year_id || 'Current Year'}</td></tr>
-              <tr><td class="label">Term</td><td>${body.term_id || 'Current Term'}</td></tr>
-            </table>
-          </div>
-
-          ${(body.contacts && body.contacts.length > 0) ? `
-          <div class="section">
-            <h3>PARENT/GUARDIAN INFORMATION</h3>
-            <ul>
-              ${body.contacts.map((c:any) => `
-                <li><strong>${c.contact_type}:</strong> ${c.name || '-'}
-                ${c.contact ? `(${c.contact})` : ''}
-                ${c.occupation ? `- ${c.occupation}` : ''}
-                ${c.alive_status && c.alive_status !== 'unknown' ? `- ${c.alive_status}` : ''}
-                </li>
-              `).join('')}
-            </ul>
-          </div>
-          ` : ''}
-
-          <div class="section">
-            <h3>ADMISSION STATEMENT</h3>
-            <p>We are pleased to inform you that <strong>${body.first_name} ${body.last_name}</strong> has been officially admitted to ${schoolName} for the academic year ${new Date().getFullYear()}. This admission is subject to the terms and conditions outlined in our school handbook.</p>
-          </div>
-
-          <div class="section">
-            <h3>REQUIREMENTS</h3>
-            <ul>
-              <li>Complete and submit all required documentation</li>
-              <li>Payment of admission fees as per school fee structure</li>
-              <li>Medical examination and vaccination records</li>
-              <li>Previous school records and transcripts (if applicable)</li>
-              <li>Passport-size photographs (4 copies)</li>
-              <li>Copy of birth certificate or identification documents</li>
-            </ul>
-          </div>
-
-          <div class="signature-section">
-            <div class="signature-block">
-              <div class="signature-line">Headteacher</div>
-              <p>Date: _____________</p>
-            </div>
-            <div class="signature-block">
-              <div class="signature-line">Parent/Guardian</div>
-              <p>Date: _____________</p>
-            </div>
-          </div>
-
-          <div style="text-align: center; margin-top: 40px; font-style: italic; font-size: 12px;">
-            <p>This is an official document from ${schoolName}. Please keep this letter for your records.</p>
-          </div>
-        </body>
-        </html>
-      `;
-
-      const pdfDir = path.join(process.cwd(), 'public', 'admissions');
-      await fs.mkdir(pdfDir, { recursive: true });
-      const pdfPath = path.join(pdfDir, `admission_${student_id}.pdf`);
-
-      let pdfUrl = null;
-      try {
-        const browser = await launchPdfBrowser();
-        const page = await browser.newPage();
-        await page.setContent(pdfHtml, { waitUntil: 'networkidle0' });
-        await page.pdf({ path: pdfPath, format: 'A4', printBackground: true });
-        await browser.close();
-
-        pdfUrl = `/admissions/admission_${student_id}.pdf`;
-      } catch (pdfError) {
-        console.error('PDF generation failed:', pdfError);
-      }
-
-      // Close connection before sending response
-      await connection.end();
+      // The learner is saved from here on, so nothing below may turn this into
+      // a failure: the form would report an error and the learner would be
+      // admitted a second time. The admission letter is made in the browser
+      // (StudentWizard), never written under public/, where anyone could open it.
+      try { await connection.end(); } catch (closeError) { console.error('Close error:', closeError); }
 
       return NextResponse.json({
         success: true,
-        student_id,
-        person_id,
+        student_id: newStudentId,
+        person_id: newPersonId,
         admission_no,
-        pdf_url: pdfUrl,
-        message: pdfUrl ? 'Student admitted successfully' : 'Student admitted but PDF generation failed'
+        message: 'Student admitted successfully'
       }, { status: 201 });
 
     } catch (e: any) {

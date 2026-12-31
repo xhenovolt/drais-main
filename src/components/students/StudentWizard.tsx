@@ -316,7 +316,8 @@ export const StudentWizard:React.FC<{open:boolean; onClose:()=>void; onCreated?:
     }
   };
 
-  const generateAdmissionPDF = async (studentData: any) => {
+  /** Makes and downloads the admission letter. Resolves to whether it worked. */
+  const generateAdmissionPDF = async (studentData: any): Promise<boolean> => {
     setGeneratingPDF(true);
     
     try {
@@ -711,10 +712,12 @@ export const StudentWizard:React.FC<{open:boolean; onClose:()=>void; onCreated?:
       doc.save(filename);
       
       toast.success('Admission form downloaded successfully!', { id: 'pdf-toast' });
+      return true;
       
     } catch (error: any) {
       console.error('PDF generation error:', error);
       toast.error('Failed to generate admission form PDF', { id: 'pdf-toast' });
+      return false;
     } finally {
       setGeneratingPDF(false);
     }
@@ -800,14 +803,8 @@ export const StudentWizard:React.FC<{open:boolean; onClose:()=>void; onCreated?:
         
         setAdmissionData(studentData);
         
-        try {
-          // Auto-generate and download PDF first
-          await generateAdmissionPDF(studentData);
-        } catch (pdfError) {
-          console.error('PDF generation failed:', pdfError);
-          // Continue with success flow even if PDF fails
-        }
-        
+        const letterDownloaded = await generateAdmissionPDF(studentData);
+
         // Set step to review
         setStep(4);
         
@@ -820,11 +817,12 @@ export const StudentWizard:React.FC<{open:boolean; onClose:()=>void; onCreated?:
         }
         
         // Show success message with PDF info
-        Swal.fire({
+        const choice = await Swal.fire({
           title: 'Student Admitted Successfully!',
           html: `
             <div class="text-center">
               <p><strong>${responseData?.admission_no || 'Student'}</strong> has been admitted to ${schoolName}</p>
+              ${letterDownloaded ? `
               <p class="mt-2 text-sm text-gray-600">The admission form has been automatically downloaded to your device.</p>
               <div class="mt-3 p-3 bg-green-50 rounded-lg">
                 <div class="flex items-center justify-center gap-2">
@@ -834,15 +832,21 @@ export const StudentWizard:React.FC<{open:boolean; onClose:()=>void; onCreated?:
                   <span class="text-sm font-medium text-green-800">PDF Downloaded</span>
                 </div>
               </div>
+              ` : `
+              <p class="mt-2 text-sm text-gray-600">The learner is saved, but the admission letter could not be made. Do not admit the learner again.</p>
+              `}
             </div>
           `,
           icon: 'success',
           confirmButtonText: 'Continue',
+          showDenyButton: !letterDownloaded,
+          denyButtonText: 'Try the letter again',
           customClass: {
             popup: 'rounded-2xl',
             confirmButton: 'bg-green-600 hover:bg-green-700'
           }
         });
+        if (choice.isDenied) await generateAdmissionPDF(studentData);
         
       } else {
         setMessage({type:'error',text:responseData?.error||'Failed'});

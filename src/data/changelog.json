@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T16:38:01.496Z",
-  "last_commit": "a4acf8a50d9e44482c1eff47a5dc2eed8545a6e6",
+  "generated_at": "2026-12-31T17:03:36.649Z",
+  "last_commit": "6d2e20e873cadbd7c2c0b3f1a9f15b7af1916f6a",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11321,7 +11321,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.14",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "Admitting a learner from Tahfiz no longer shows an error after the learner is saved; the admission letter downloads, and can be tried again if it fails",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Admitting a learner from Tahfiz no longer shows an error after the learner is saved; the admission letter downloads, and can be tried again if it fails"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.13"
+  "app_version": "2.54.14"
 }
