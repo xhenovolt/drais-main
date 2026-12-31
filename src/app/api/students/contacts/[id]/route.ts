@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { isLearnerPerson, ownContactPerson } from '@/lib/contacts/learner-contacts';
 import { getSessionSchoolId } from '@/lib/auth';
 import { getDbMode } from '@/lib/db/db-mode';
 
@@ -80,15 +81,15 @@ export async function PUT(req: NextRequest, props: { params: Promise<{ id: strin
     try {
       // Get the contact's person_id first
       const [contactRows] = await connection.execute(
-        'SELECT person_id FROM contacts WHERE id = ?',
-        [contactId]
+        'SELECT person_id FROM contacts WHERE id = ? AND school_id = ?',
+        [contactId, schoolId]
       );
 
       if (!Array.isArray(contactRows) || contactRows.length === 0) {
         throw new Error('Contact not found');
       }
 
-      const personId = contactRows[0].person_id;
+      const personId = await ownContactPerson(connection, Number(schoolId), contactId, Number(contactRows[0].person_id));
 
       // Update person record (name, phone, email, address)
       await connection.execute(`
@@ -158,8 +159,8 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
     try {
       // Get the contact's person_id first
       const [contactRows] = await connection.execute(
-        'SELECT person_id FROM contacts WHERE id = ?',
-        [contactId]
+        'SELECT person_id FROM contacts WHERE id = ? AND school_id = ?',
+        [contactId, schoolId]
       );
 
       if (!Array.isArray(contactRows) || contactRows.length === 0) {
@@ -180,11 +181,14 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
         [contactId]
       );
 
-      // Soft delete person record
-      await connection.execute(
-        'UPDATE people SET deleted_at = NOW() WHERE id = ?',
-        [personId]
-      );
+      // Soft delete person record — never the learner's own, which some
+      // older contacts point at.
+      if (!(await isLearnerPerson(connection, Number(personId)))) {
+        await connection.execute(
+          'UPDATE people SET deleted_at = NOW() WHERE id = ?',
+          [personId]
+        );
+      }
 
       await connection.commit();
 

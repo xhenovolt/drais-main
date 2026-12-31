@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { X, Download, Printer, Mail, MessageCircle } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { statusLetterHtml, statusLetterText, statusLetterTitle, type StatusLetter } from '@/lib/letters/status-letter';
 
 interface StudentBrief {
   id: number;
@@ -22,63 +22,12 @@ interface Props {
 
 const API_BASE = '/api';
 
-const formatDate = (d?: string) => {
-  if (!d) return '';
-  const dt = new Date(d);
-  return dt.toLocaleDateString();
-};
+const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('en-GB') : '');
 
-const letterTemplate = (opts: {
-  schoolName: string;
-  schoolAddress?: string;
-  logoUrl?: string;
-  dateStr: string;
-  studentName: string;
-  admissionNo?: string;
-  className?: string;
-  bodyHtml: string;
-  signatureName?: string;
-}) => {
-  return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<title>Letter</title>
-<style>
-  body { font-family: Arial, Helvetica, sans-serif; color:#111; padding:40px; }
-  .header { display:flex; align-items:center; gap:16px; margin-bottom:24px;}
-  .logo { width:72px; height:72px; object-fit:contain; }
-  .school { font-size:18px; font-weight:700; }
-  .address { font-size:12px; color:#555; }
-  .date { text-align:right; margin-top:8px; font-size:13px; color:#333 }
-  .content { margin-top:24px; font-size:15px; line-height:1.6; }
-  .center { text-align:center; }
-  .signature { margin-top:40px; }
-  .signature-line { margin-top:40px; border-top:1px solid #999; width:220px; text-align:center; padding-top:8px; color:#444; }
-</style>
-</head>
-<body>
-  <div class="header">
-    ${opts.logoUrl ? `<img src="${opts.logoUrl}" class="logo" alt="logo" />` : ''}
-    <div>
-      <div class="school">${opts.schoolName}</div>
-      <div class="address">${opts.schoolAddress || ''}</div>
-    </div>
-    <div style="flex:1"></div>
-    <div class="date">${opts.dateStr}</div>
-  </div>
-
-  <div class="content">
-    <p>To: <strong>${opts.studentName}</strong> ${opts.admissionNo ? ` (Admission No: ${opts.admissionNo})` : ''}</p>
-    ${opts.className ? `<p>Class: ${opts.className}</p>` : ''}
-    <div style="margin-top:20px">${opts.bodyHtml}</div>
-    <div class="signature">
-      <div class="signature-line">${opts.signatureName || 'Headteacher'}</div>
-    </div>
-  </div>
-</body>
-</html>`;
-};
+const FIELD = 'mt-1 block w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm';
+const BUTTON = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50';
+const PRIMARY = `${BUTTON} bg-indigo-600 text-white hover:bg-indigo-700`;
+const SECONDARY = `${BUTTON} border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700`;
 
 export function StatusActionModal({ open, onClose, student, action, onCompleted }: Props) {
    const [suspendFrom, setSuspendFrom] = React.useState<string>('');
@@ -89,10 +38,11 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
    const [permanent, setPermanent] = React.useState<boolean>(false);
    const [previewHtml, setPreviewHtml] = React.useState<string>('');
    const [loading, setLoading] = React.useState(false);
-   const [letterUrl, setLetterUrl] = React.useState<string | null>(null);
+   const [saved, setSaved] = React.useState(false);
+   const [error, setError] = React.useState('');
    const [schoolConfig, setSchoolConfig] = React.useState<any>({
-     name: 'School Name',
-     address: 'School Address Line 1 • Phone: 000-000-000',
+     name: '',
+     address: '',
      logo: '/uploads/logo.png',
      principal: 'Principal / Headteacher'
    });
@@ -107,8 +57,8 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
            const school = data.school || data.data;
            if (school) {
              setSchoolConfig({
-               name: school.name || school.school_name || 'School Name',
-               address: `${school.address || 'School Address'} • Phone: ${school.contact?.phone || '000-000-000'}`,
+               name: school.name || school.school_name || '',
+               address: [school.address, (school.contact?.phone || school.phone) && `Phone: ${school.contact?.phone || school.phone}`].filter(Boolean).join(' • '),
                logo: school.branding?.logo || '/uploads/logo.png',
                principal: school.principal?.name || school.principal?.title || 'Principal / Headteacher'
              });
@@ -134,46 +84,37 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
        setExpelReason('');
        setPermanent(false);
        setPreviewHtml('');
-       setLetterUrl(null);
+       setSaved(false);
+       setError('');
      }
    }, [open, action, student]);
  
    if (!open || !student || !action) return null;
  
-   const buildPreview = () => {
-     const dateStr = new Date().toLocaleDateString();
-     let body = '';
-     if (action === 'suspend') {
-       body = `<h2 class="center">Notice of Suspension</h2>
- <p>Dear Parent/Guardian,</p>
- <p>This is to inform you that <strong>${student.first_name} ${student.last_name}</strong> (Admission No: ${student.admission_no || '—'}) has been suspended effective <strong>${formatDate(suspendFrom)}</strong> and is expected to return on <strong>${formatDate(returnDate)}</strong>.</p>
- <p><strong>Reason:</strong> ${suspendReason || 'Not specified'}</p>
- <p>Please ensure the learner observes the suspension conditions and returns on the stipulated date.</p>`;
-     } else {
-       body = `<h2 class="center">Notice of Expulsion</h2>
- <p>Dear Parent/Guardian,</p>
- <p>This is to inform you that <strong>${student.first_name} ${student.last_name}</strong> (Admission No: ${student.admission_no || '—'}) has been expelled effective <strong>${formatDate(effectiveDate)}</strong>.</p>
- <p><strong>Reason:</strong> ${expelReason || 'Not specified'}</p>
- <p>${permanent ? '<strong>This expulsion is permanent; the learner is barred from returning.</strong>' : ''}</p>`;
-     }
+   const letter = (): StatusLetter => ({
+     action,
+     studentName: `${student.first_name ?? ''} ${student.last_name ?? ''}`.trim(),
+     admissionNo: student.admission_no,
+     className: student.class_name,
+     date: formatDate(new Date().toISOString()),
+     from: formatDate(action === 'suspend' ? suspendFrom : effectiveDate),
+     returnDate: formatDate(returnDate),
+     reason: action === 'suspend' ? suspendReason : expelReason,
+     permanent,
+     school: {
+       name: schoolConfig.name,
+       address: schoolConfig.address,
+       // Absolute, so the logo still shows in a downloaded letter.
+       logoUrl: schoolConfig.logo ? new URL(schoolConfig.logo, window.location.origin).href : undefined,
+       signatory: schoolConfig.principal,
+     },
+   });
  
-     // Fetch school info from centralized configuration
-     const html = letterTemplate({
-       schoolName: schoolConfig.name,
-       schoolAddress: schoolConfig.address,
-       logoUrl: schoolConfig.logo,
-       dateStr,
-       studentName: `${student.first_name} ${student.last_name}`,
-       admissionNo: student.admission_no,
-       className: student.class_name,
-       bodyHtml: body,
-       signatureName: schoolConfig.principal
-     });
-     setPreviewHtml(html);
-   };
+   const buildPreview = () => setPreviewHtml(statusLetterHtml(letter()));
  
    const submitAction = async () => {
      setLoading(true);
+     setError('');
      try {
        const payload: any = {
          student_id: student.id,
@@ -202,12 +143,14 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
        });
        const data = await res.json();
        if (res.ok && data.success) {
-         setLetterUrl(data.letterUrl || null);
-         if (onCompleted) onCompleted({ success: true, letterUrl: data.letterUrl, data });
+         setSaved(true);
+         if (onCompleted) onCompleted({ success: true, data });
        } else {
+         setError(data.error || 'Could not save. Please try again.');
          if (onCompleted) onCompleted({ success: false, error: data.error || 'Failed' });
        }
      } catch (err: any) {
+       setError('Could not save. Check your connection and try again.');
        if (onCompleted) onCompleted({ success: false, error: err.message });
      } finally {
        setLoading(false);
@@ -215,83 +158,34 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
    };
  
    const openPreviewWindow = () => {
-     if (!previewHtml && !letterUrl) buildPreview();
-     const url = letterUrl || null;
-     if (url) {
-       window.open(url, '_blank');
-       return;
-     }
      const w = window.open('', '_blank');
-     if (w) {
-       w.document.open();
-       w.document.write(previewHtml);
-       w.document.close();
-     }
+     if (!w) return;
+     w.document.open();
+     w.document.write(statusLetterHtml(letter()));
+     w.document.close();
+     w.focus();
+     setTimeout(() => w.print(), 400);
    };
  
-   const downloadLetter = async () => {
-    // Prefer server-stored letter URL; fetch blob and force download with proper extension
-    if (letterUrl) {
-      try {
-        const resp = await fetch(letterUrl);
-        if (!resp.ok) {
-          // fallback: open in new tab
-          window.open(letterUrl, '_blank');
-          return;
-        }
-        const blob = await resp.blob();
-        const ct = resp.headers.get('content-type') || blob.type || '';
-        let ext = 'html';
-        if (ct.includes('pdf')) ext = 'pdf';
-        else if (ct.includes('html')) ext = 'html';
-        const filename = `letter_${student.id}.${ext}`;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        return;
-      } catch (err) {
-        // fallback to opening url
-        window.open(letterUrl, '_blank');
-        return;
-      }
-    }
-    // If no server file, download preview HTML
-    if (previewHtml) {
-      const blob = new Blob([previewHtml], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `letter_${student.id}.html`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } else {
-      // create preview then download
-      buildPreview();
-      setTimeout(() => downloadLetter(), 300);
-    }
-  };
+   const downloadLetter = () => {
+     const url = URL.createObjectURL(new Blob([statusLetterHtml(letter())], { type: 'text/html' }));
+     const a = document.createElement('a');
+     a.href = url;
+     a.download = `letter_${student.id}.html`;
+     document.body.appendChild(a);
+     a.click();
+     a.remove();
+     setTimeout(() => URL.revokeObjectURL(url), 1000);
+   };
  
+   // The letter's words are sent, not a link: it is not stored anywhere to link to.
    const sendWhatsApp = () => {
-     const target = letterUrl || null;
-     if (navigator.share && target) {
-       navigator.share({ title: `Official letter - ${student.first_name} ${student.last_name}`, url: target }).catch(() => {});
-       return;
-     }
-     const text = encodeURIComponent(`Please see the official letter for ${student.first_name} ${student.last_name}: ${target || ''}`);
-     window.open(`https://wa.me/?text=${text}`, '_blank');
+     window.open(`https://wa.me/?text=${encodeURIComponent(statusLetterText(letter()))}`, '_blank');
    };
  
    const sendEmail = () => {
-     const subject = encodeURIComponent(`Official letter - ${student.first_name} ${student.last_name}`);
-     const body = encodeURIComponent(`Please find the official letter here: ${letterUrl || ''}`);
-     window.location.href = `mailto:?subject=${subject}&body=${body}`;
+     const l = letter();
+     window.location.href = `mailto:?subject=${encodeURIComponent(`${statusLetterTitle(l)} - ${l.studentName}`)}&body=${encodeURIComponent(statusLetterText(l))}`;
    };
  
    return (
@@ -319,15 +213,15 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                      <div>
                        <label className="text-xs text-gray-500">Start Date</label>
-                       <input type="date" className="input-field" value={suspendFrom} onChange={e => setSuspendFrom(e.target.value)} />
+                       <input type="date" className={FIELD} value={suspendFrom} onChange={e => setSuspendFrom(e.target.value)} />
                      </div>
                      <div>
                        <label className="text-xs text-gray-500">Return Date</label>
-                       <input type="date" className="input-field" value={returnDate} onChange={e => setReturnDate(e.target.value)} />
+                       <input type="date" className={FIELD} value={returnDate} onChange={e => setReturnDate(e.target.value)} />
                      </div>
                      <div>
                        <label className="text-xs text-gray-500">Reason</label>
-                       <input className="input-field" value={suspendReason} onChange={e => setSuspendReason(e.target.value)} />
+                       <input className={FIELD} value={suspendReason} onChange={e => setSuspendReason(e.target.value)} />
                      </div>
                    </div>
                  )}
@@ -336,7 +230,7 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                      <div>
                        <label className="text-xs text-gray-500">Effective Date</label>
-                       <input type="date" className="input-field" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} />
+                       <input type="date" className={FIELD} value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} />
                      </div>
                      <div>
                        <label className="text-xs text-gray-500">Permanent?</label>
@@ -349,42 +243,39 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
                      </div>
                      <div>
                        <label className="text-xs text-gray-500">Reason</label>
-                       <input className="input-field" value={expelReason} onChange={e => setExpelReason(e.target.value)} />
+                       <input className={FIELD} value={expelReason} onChange={e => setExpelReason(e.target.value)} />
                      </div>
                    </div>
                  )}
  
-                 <div className="flex items-center gap-3">
-                   <button onClick={() => { buildPreview(); }} className="btn-secondary">Preview</button>
+                 <div className="flex flex-wrap items-center gap-3">
+                   <button onClick={() => { buildPreview(); }} className={SECONDARY}>Preview</button>
                    <button
                      onClick={async () => {
-                       await buildPreview();
+                       buildPreview();
                        await submitAction();
                      }}
-                     className="btn-primary"
-                     disabled={loading}
+                     className={PRIMARY}
+                     disabled={loading || saved}
                    >
-                     {loading ? 'Processing...' : 'Generate & Save Letter'}
+                     {loading ? 'Saving...' : saved ? 'Saved' : action === 'suspend' ? 'Suspend learner' : 'Expel learner'}
                    </button>
                    <>
-                     <button onClick={openPreviewWindow} className="btn-secondary"><Printer className="w-4 h-4" /> Preview / Print</button>
-                     <button onClick={downloadLetter} className="btn-secondary"><Download className="w-4 h-4" /> Download</button>
-                     <button onClick={sendWhatsApp} className="btn-secondary"><MessageCircle className="w-4 h-4" /> WhatsApp</button>
-                     <button onClick={sendEmail} className="btn-secondary"><Mail className="w-4 h-4" /> Email</button>
-                     {navigator.share && (
-                       <button onClick={() => {
-                         const shareUrl = letterUrl || '';
-                         navigator.share({ title: `Official letter - ${student.first_name} ${student.last_name}`, url: shareUrl }).catch(()=>{});
-                       }} className="btn-secondary">Share</button>
-                     )}
+                     <button onClick={openPreviewWindow} className={SECONDARY}><Printer className="w-4 h-4" /> Print</button>
+                     <button onClick={downloadLetter} className={SECONDARY}><Download className="w-4 h-4" /> Download</button>
+                     <button onClick={sendWhatsApp} className={SECONDARY}><MessageCircle className="w-4 h-4" /> WhatsApp</button>
+                     <button onClick={sendEmail} className={SECONDARY}><Mail className="w-4 h-4" /> Email</button>
                    </>
                  </div>
  
+                 {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+                 {saved && <p role="status" className="text-sm text-green-700 dark:text-green-400">Saved. You can now print, download or send the letter.</p>}
+ 
                  <div className="mt-4">
                    <h4 className="text-sm font-semibold mb-2">Letter Preview</h4>
-                   <div className="border rounded p-3 bg-white dark:bg-slate-900" style={{ minHeight: 160 }}>
-                     <div dangerouslySetInnerHTML={{ __html: previewHtml || (letterUrl ? `<a href="${letterUrl}" target="_blank">Open generated letter</a>` : '<em>No preview. Click Preview.</em>') }} />
-                   </div>
+                   {previewHtml
+                     ? <iframe title="Letter preview" sandbox="" srcDoc={previewHtml} className="w-full h-96 border rounded bg-white" />
+                     : <p className="text-sm italic text-gray-500">No preview yet. Choose Preview.</p>}
                  </div>
                </div>
              </Dialog.Panel>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getNextAdmissionNumber, formatAdmissionNumber } from '@/lib/admissionNumber';
 import { getSessionSchoolId } from '@/lib/auth';
+import { saveLearnerContacts } from '@/lib/contacts/learner-contacts';
 import { storeImage } from '@/lib/media/upload';
 import { getDbMode } from '@/lib/db/db-mode';
 
@@ -334,24 +335,7 @@ export async function POST(req: NextRequest) {
           await connection.execute(`INSERT INTO student_fee_items (student_id, term_id, item, amount, discount, paid) VALUES ${placeholders}`, values);
         }
       }
-      if (Array.isArray(body.contacts)) {
-        for (const c of body.contacts) {
-          Object.keys(c).forEach(k => { c[k] = safe(c[k]); });
-
-          // Insert contact with AUTO_INCREMENT
-          const [contactResult]: any = await connection.execute(
-            'INSERT INTO contacts (school_id, person_id, contact_type, occupation, alive_status, date_of_death) VALUES (?, ?, ?, ?, ?, ?)',
-            [schoolId, newPersonId, safe(c.contact_type), safe(c.occupation), safe(c.alive_status), safe(c.date_of_death)]
-          );
-          const newContactId = contactResult.insertId;
-
-          // Insert student_contact with AUTO_INCREMENT
-          await connection.execute(
-            'INSERT INTO student_contacts (student_id, contact_id, relationship, is_primary) VALUES (?, ?, ?, ?)',
-            [newStudentId, newContactId, safe(c.relationship), safe(c.is_primary)]
-          );
-        }
-      }
+      await saveLearnerContacts(connection, Number(schoolId), Number(newStudentId), body.contacts);
       await connection.commit();
 
       // The learner is saved from here on, so nothing below may turn this into

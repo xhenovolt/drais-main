@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { ownContactPerson } from '@/lib/contacts/learner-contacts';
 
 /**
  * Quick endpoint to create or update a student's primary contact by phone
@@ -69,8 +70,8 @@ export async function POST(
 
       if (existing.length > 0) {
         // Update existing primary contact
-        const personId = existing[0].person_id;
         const contactId = existing[0].contact_id;
+        const personId = await ownContactPerson(connection, Number(schoolId), contactId, Number(existing[0].person_id));
 
         await connection.execute(
           `UPDATE people SET phone = ?, first_name = ?, last_name = ? WHERE id = ?`,

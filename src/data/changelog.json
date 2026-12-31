@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T17:03:36.649Z",
-  "last_commit": "6d2e20e873cadbd7c2c0b3f1a9f15b7af1916f6a",
+  "generated_at": "2026-12-31T17:29:29.880Z",
+  "last_commit": "0475c89e99e61d539585d98e5f5490d4c0e8c98d",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11334,7 +11334,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.15",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "Parents, guardians and next of kin entered at Tahfiz admission are now saved with their phones; editing or deleting a contact can no longer change the learner's own record; suspension and expulsion letters are made on screen and never stored where others could open them",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Parents, guardians and next of kin entered at Tahfiz admission are now saved with their phones; editing or deleting a contact can no longer change the learner's own record; suspension and expulsion letters are made on screen and never stored where others could open them"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.14"
+  "app_version": "2.54.15"
 }

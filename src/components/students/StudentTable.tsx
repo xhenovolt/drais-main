@@ -2281,34 +2281,7 @@ export const StudentTable: React.FC = () => {
         onClose={() => setStatusModalOpen(false)}
         student={statusTargetStudent}
         action={statusAction}
-        onConfirm={async (reason?) => {
-          if (statusAction === 'suspend' && reason) {
-            // Enhanced suspend flow with reason and letter generation
-            const letterResponse = await fetch('/api/letters/generate-suspension', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ student_id: statusTargetStudent?.id, reason }),
-            });
-            
-            const letterResult = await letterResponse.json();
-            
-            if (letterResult.success) {
-              // Auto-download the generated letter
-              const pdfUrl = letterResult.data.url;
-              const link = document.createElement('a');
-              link.href = pdfUrl;
-              link.download = `Suspension_Letter_${statusTargetStudent?.id}.pdf`;
-              link.click();
-              
-              toast.success('Suspension letter generated and downloaded!', { duration: 4000 });
-            } else {
-              toast.error('Failed to generate suspension letter.', { duration: 4000 });
-            }
-          }
-          
-          handleStatusChange(statusTargetStudent!, statusAction === 'expel' ? 'expelled' : 'suspended');
-        }}
-        onCancel={() => setStatusModalOpen(false)}
+        onCompleted={(res) => { if (res.success) mutate(); }}
       />
 
       {/* Fingerprint Modal */}
