@@ -52,10 +52,11 @@ export default function Page() {
         what you change is changed. It is written in the audit log.
       </p>
 
-      <h2>Demo learner total</h2>
+      <h2>Demo totals</h2>
       <p>
-        The dashboard can show a larger learner total for demonstrations. It is marked &ldquo;Demo data&rdquo; in the Control Center,
-        super admins also see the real total, and schools never see it.
+        A super admin can put a sample learner total and a sample school total on the dashboard for demonstrations. Super admins also
+        see the real totals, and schools never see any of it. The &ldquo;Demo data&rdquo; badge is hidden unless a super admin switches it on
+        under <Link href="/control/settings">Settings</Link>.
       </p>
 
       <h2>Database changes</h2>

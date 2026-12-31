@@ -9,15 +9,20 @@ import { School, Users, Briefcase, HardDrive, MessageSquare, Activity, AlertTria
 
 const fetcher = (u: string) => fetch(u, { cache: 'no-store' }).then(r => r.json());
 
+interface Tile { value: number; demo: boolean; real?: number }
+
 export default function ControlDashboard() {
   const { data, mutate } = useSWR<any>('/api/control-center/overview', fetcher, { refreshInterval: 60_000 });
   const { isSuperAdmin } = useControlAccess();
 
   const dv = data?.devices;
+  const { badge = false, learners: ln, schools: sc } = (data?.tiles ?? {}) as { badge?: boolean; learners?: Tile; schools?: Tile };
+  // Under a sample number: the real one for a super admin; for others a plain line, "sample number" while the badge is on.
+  const sampleSub = (t: Tile | undefined, normal: string) => !t?.demo ? normal : t.real != null ? `Real total: ${t.real.toLocaleString()}` : badge ? 'sample number' : 'on the platform';
   // Every card opens the list behind its number, with the matching filter already applied.
   const tiles = [
-    { label: 'Schools', value: data?.schools?.total, sub: `${data?.schools?.active ?? 0} active · ${data?.schools?.suspended ?? 0} suspended`, icon: School, href: '/control/schools' },
-    { label: 'Active Learners', value: data?.learners, sub: data?.learners_real != null ? `Real total: ${data.learners_real.toLocaleString()}` : data?.learners_demo ? 'sample number' : 'across all schools', icon: Users, href: '/control/bi', demo: !!data?.learners_demo },
+    { label: 'Schools', value: sc?.value, sub: sampleSub(sc, `${data?.schools?.active ?? 0} active · ${data?.schools?.suspended ?? 0} suspended`), icon: School, href: '/control/schools', demo: badge && sc?.demo },
+    { label: 'Active Learners', value: ln?.value, sub: sampleSub(ln, 'across all schools'), icon: Users, href: '/control/bi', demo: badge && ln?.demo },
     { label: 'Active Staff', value: data?.staff, sub: 'across all schools', icon: Briefcase, href: '/control/bi' },
     { label: 'Devices Online', value: dv ? `${dv.online ?? 0}/${dv.total ?? 0}` : undefined,
       sub: dv ? `${dv.total} active · ${dv.retired} retired` : 'biometric devices', icon: HardDrive, href: '/control/devices?status=online' },
@@ -48,7 +53,12 @@ export default function ControlDashboard() {
           </Link>
         ))}
       </div>
-      {isSuperAdmin && data?.success && <DemoTotal current={data.learners_demo ? data.learners : null} onSaved={() => mutate()} />}
+      {isSuperAdmin && data?.success && (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <DemoTotal kind="students" name="learner" tile="Active Learners" badge={badge} current={ln?.demo ? ln.value : null} onSaved={() => mutate()} />
+          <DemoTotal kind="schools" name="school" tile="Schools" badge={badge} current={sc?.demo ? sc.value : null} onSaved={() => mutate()} />
+        </div>
+      )}
 
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
         <p className="text-sm font-semibold text-slate-200 mb-2 flex items-center gap-1.5">
@@ -70,25 +80,25 @@ export default function ControlDashboard() {
   );
 }
 
-/** Super admin only: show a sample learner total to everyone in the Control Center. */
-function DemoTotal({ current, onSaved }: { current: number | null; onSaved: () => void }) {
+/** Super admin only: show a sample total on one tile to everyone in the Control Center. */
+function DemoTotal({ kind, name, tile, badge, current, onSaved }: { kind: 'students' | 'schools'; name: string; tile: string; badge: boolean; current: number | null; onSaved: () => void }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const save = async (total: number | null) => {
     setBusy(true); setError('');
     try {
-      const r = await fetch('/api/control-center/demo-students', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ total }) });
+      const r = await fetch('/api/control-center/demo-students', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, total }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok) { setValue(''); onSaved(); } else setError(j.error || 'Could not save');
     } catch { setError('Could not save'); } finally { setBusy(false); }
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(Number(value)); }} className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
-      <p className="text-sm font-semibold text-slate-200">Demo learner total: {current == null ? 'off' : current.toLocaleString()}</p>
-      <p className="text-xs text-slate-400">Everyone in the Control Center sees this number under Active Learners, marked &quot;Demo data&quot;. Only super admins also see the real total. Schools never see it.</p>
+      <p className="text-sm font-semibold text-slate-200">Demo {name} total: {current == null ? 'off' : current.toLocaleString()}</p>
+      <p className="text-xs text-slate-400">Everyone in the Control Center sees this number under {tile}. Only super admins also see the real total. Schools never see it. The &quot;Demo data&quot; badge is {badge ? 'shown' : 'hidden'}: change it in <Link href="/control/settings" className="underline">Settings</Link>.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <input type="number" min={1} max={10000000} step={1} required value={value} onChange={(e) => setValue(e.target.value)} aria-label="Demo learner total" placeholder="e.g. 5000" className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500" />
+        <input type="number" min={1} max={10000000} step={1} required value={value} onChange={(e) => setValue(e.target.value)} aria-label={`Demo ${name} total`} placeholder={kind === 'schools' ? 'e.g. 200' : 'e.g. 5000'} className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500" />
         <button type="submit" disabled={busy || !value} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">Show demo total</button>
         {current != null && <button type="button" disabled={busy} onClick={() => save(null)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-50">Switch off</button>}
       </div>

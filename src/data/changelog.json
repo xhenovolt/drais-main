@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T17:52:15.523Z",
-  "last_commit": "1f693a5b86934cdb249396e966b8b23008e5d26b",
+  "generated_at": "2026-12-31T18:08:42.069Z",
+  "last_commit": "ddbcc52c8290ed89e3a5f7612003c6087f809cfd",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11373,7 +11373,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.18",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "Control Center: a sample school total next to the learner one, and a switch in Settings that shows or hides the Demo data badge (hidden by default)",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center: a sample school total next to the learner one, and a switch in Settings that shows or hides the Demo data badge (hidden by default)"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.17"
+  "app_version": "2.54.18"
 }

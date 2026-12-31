@@ -8,7 +8,7 @@ import { query } from '@/lib/control/db';
 import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { denied } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
-import { getDemoStudents, learnersFor } from '@/lib/control/demo-students';
+import { demoBadgeOn, demoTile, getDemo } from '@/lib/control/demo-students';
 import { lowBalances } from '@/lib/sms/balance-watch';
 import changelog from '@/data/changelog.json';
 import { deviceCounts, DEVICE_LIFECYCLE_SQL, DEVICE_ONLINE_SQL, type DeviceCounts } from '@/lib/control/devices';
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const one = async (sql: string, params: any[] = []) =>
     (await query(sql, params).catch(() => [{}])) as any[];
 
-  const [schools, learners, staff, deviceN, sms24, anomalies, offline, demo, lowSms] = await Promise.all([
+  const [schools, learners, staff, deviceN, sms24, anomalies, offline, demoLearners, demoSchools, demoBadge, lowSms] = await Promise.all([
     one(`SELECT COUNT(*) total,
                 SUM(status = 'active' OR status IS NULL) active,
                 SUM(status = 'suspended') suspended
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
              FROM devices d LEFT JOIN schools s ON s.id = d.school_id
             WHERE (${DEVICE_LIFECYCLE_SQL}) = 'in_service' AND NOT ${DEVICE_ONLINE_SQL}
             ORDER BY d.last_seen ASC LIMIT 10`).catch(() => []) as Promise<any[]>,
-    getDemoStudents(),
+    getDemo('students'), getDemo('schools'), demoBadgeOn(),
     controlCan(user, 'sms.provider.view') ? lowBalances().catch(() => []) : [],
   ]);
 
@@ -58,15 +58,18 @@ export async function GET(req: NextRequest) {
   }
 
   await controlAudit(user.id, 'viewed_overview', 'overview', null, clientIp(req));
+  const superAdmin = user.role === 'XHENVOLT_SUPER_ADMIN';
   return NextResponse.json({
     success: true,
-    schools: {
-      total: Number(schools[0]?.total || 0),
-      active: Number(schools[0]?.active || 0),
-      suspended: Number(schools[0]?.suspended || 0),
+    // With a sample total the real split would contradict it, so only a super admin still gets it.
+    schools: demoSchools == null || superAdmin
+      ? { active: Number(schools[0]?.active || 0), suspended: Number(schools[0]?.suspended || 0) } : null,
+    // Sample totals when a super admin has set them; only they are also sent the real ones. The badge is a setting.
+    tiles: {
+      badge: demoBadge,
+      learners: demoTile(Number(learners[0]?.n || 0), demoLearners, superAdmin),
+      schools: demoTile(Number(schools[0]?.total || 0), demoSchools, superAdmin),
     },
-    // A labelled demo number when a super admin has set one; only they are also sent the real total.
-    ...learnersFor(Number(learners[0]?.n || 0), demo, user.role === 'XHENVOLT_SUPER_ADMIN'),
     staff: Number(staff[0]?.n || 0),
     // `total` = in service (what the fleet is); retired/suspended reported separately.
     devices: {
