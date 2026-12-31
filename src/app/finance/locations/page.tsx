@@ -120,8 +120,8 @@ export default function MoneyLocationsPage() {
 
       {/* Create modal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowCreate(false)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowCreate(false)}>
+          <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">Add money location</h2>
             <input placeholder="Name (e.g. Stanbic Main Account)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm" />
             <select value={form.location_type} onChange={(e) => setForm({ ...form, location_type: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm">
@@ -144,8 +144,8 @@ export default function MoneyLocationsPage() {
 
       {/* Transfer modal */}
       {showTransfer && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowTransfer(false)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowTransfer(false)}>
+          <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">Transfer between locations</h2>
             <div className="grid grid-cols-2 gap-2">
               <select value={xfer.from_wallet_id} onChange={(e) => setXfer({ ...xfer, from_wallet_id: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm">

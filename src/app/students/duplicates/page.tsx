@@ -173,8 +173,7 @@ export default function DuplicatesPage() {
       `,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
+      confirmButtonColor: '#dc2626',
       confirmButtonText: t('students.duplicates.mergeAll.confirm'),
       cancelButtonText: t('students.duplicates.cancel'),
     });
@@ -268,8 +267,7 @@ export default function DuplicatesPage() {
         `,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#ef4444',
-        cancelButtonColor: '#6b7280',
+        confirmButtonColor: '#dc2626',
         confirmButtonText: t('students.duplicates.purge.confirm'),
         cancelButtonText: t('students.duplicates.cancel'),
       });

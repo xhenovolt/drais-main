@@ -213,8 +213,8 @@ export default function ExaminationDeadlinesPage() {
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setModalOpen(false)} />
-          <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full p-6">
+          <div className="modal-overlay absolute inset-0 bg-black/40" onClick={() => setModalOpen(false)} />
+          <div className="modal-panel relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">{editing ? t('academicsPages.deadlines.editTitle', "Edit Deadline") : t('academicsPages.deadlines.newDeadline', "New Deadline")}</h3>
               <button onClick={() => setModalOpen(false)} title={t('academicsPages.deadlines.close', "Close")} aria-label={t('academicsPages.deadlines.close', "Close")} className="p-2 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">

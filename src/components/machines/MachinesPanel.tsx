@@ -133,8 +133,8 @@ function Dialog({ title, tr, onClose, children }: { title: string; tr: Tr; onClo
   const close = useRef(onClose); close.current = onClose;
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4">
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-white dark:bg-slate-800 p-5 space-y-4 text-sm">
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4">
+      <div role="dialog" aria-modal="true" aria-label={title} className="modal-panel w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-white dark:bg-slate-800 p-5 space-y-4 text-sm">
         <div className="flex justify-between gap-3"><h2 className="text-base font-semibold">{title}</h2><button type="button" aria-label={tr('close')} onClick={onClose}><X className="w-5 h-5 text-gray-500" /></button></div>
         {children}
       </div>

@@ -369,7 +369,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
   const dec = data?.decision;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={t('commPages.outbox.d.title', "SMS details")}>
+    <div className="modal-overlay fixed inset-0 z-50 flex justify-end bg-black/40" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={t('commPages.outbox.d.title', "SMS details")}>
       <div className="w-full max-w-lg h-full overflow-y-auto bg-white dark:bg-gray-900 shadow-2xl p-5 space-y-5" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">{t('commPages.outbox.d.title', "SMS details")}</h2>

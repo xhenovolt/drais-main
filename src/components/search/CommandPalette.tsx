@@ -113,11 +113,11 @@ export const CommandPalette: React.FC = () => {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 backdrop-blur-sm pt-[10vh] px-4"
+      className="modal-overlay fixed inset-0 z-[100] flex items-start justify-center bg-black/40 backdrop-blur-sm pt-[10vh] px-4"
       onMouseDown={close}
     >
       <div
-        className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden"
+        className="modal-panel w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden"
         onMouseDown={e => e.stopPropagation()}
       >
         {/* Input */}

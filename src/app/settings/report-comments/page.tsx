@@ -114,8 +114,8 @@ export default function ReportCommentsPage() {
       </div>
 
       {modal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setModal(null)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setModal(null)}>
+          <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-gray-900 dark:text-white">{modal.id ? 'Edit' : 'New'} comment rule</h2><button onClick={() => setModal(null)}><X className="w-5 h-5 text-gray-400" /></button></div>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs text-gray-500">Scope<select value={modal.scope} onChange={(e) => setModal({ ...modal, scope: e.target.value })} className="w-full mt-1 px-2 py-1.5 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm capitalize">{SCOPES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>

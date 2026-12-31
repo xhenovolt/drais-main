@@ -92,6 +92,7 @@ export default function ControlPlans() {
               <div className="flex items-center gap-1">
                 <span className="text-[10px] text-slate-500 mr-1">{p.schools} school{p.schools === 1 ? '' : 's'}</span>
                 <Link href={`/control/plans/${encodeURIComponent(p.code)}/routes`} className="text-[11px] px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-medium">Routes</Link>
+                <Link href={`/control/plans/${encodeURIComponent(p.code)}/themes`} className="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Themes</Link>
                 <button onClick={() => setDraft({ ...p, limits: { ...p.limits }, features: [...(p.features || [])] })} className="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Edit</button>
                 <button onClick={() => setDraft({ ...p, code: `${p.code}_copy`, name: `${p.name} (copy)`, limits: { ...p.limits }, features: [...(p.features || [])], _isNew: true, _copyOf: p.code })} title="Duplicate" className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400"><Copy className="w-3.5 h-3.5" /></button>
                 <button onClick={() => del(p.code, p.schools)} disabled={busy} title="Delete" className="p-1.5 rounded bg-slate-800 hover:bg-rose-600/40 text-rose-400 disabled:opacity-50"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -151,8 +152,8 @@ export default function ControlPlans() {
       </div>
 
       {draft && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => !busy && setDraft(null)}>
-          <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg p-5 space-y-3 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => !busy && setDraft(null)}>
+          <div className="modal-panel bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg p-5 space-y-3 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-100">{draft._isNew ? 'New plan' : `Edit ${draft.name}`}</h2>
               <button onClick={() => setDraft(null)} className="text-slate-400 hover:text-slate-200"><X className="w-4 h-4" /></button>

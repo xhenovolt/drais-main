@@ -23,8 +23,8 @@ export default function TimetableModal({ isOpen, onClose, lesson, onSave }: Time
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full">
+    <div className="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="modal-panel bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full">
         <h2 className="text-xl font-bold mb-4">
           {lesson ? 'Edit Lesson' : 'Add Lesson'}
         </h2>

@@ -259,12 +259,12 @@ export const StaffBiometricModal: React.FC<StaffBiometricModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.9 }}
-          className="bg-white dark:bg-slate-800 rounded-lg shadow-xl w-full max-w-md mx-4"
+          className="modal-panel bg-white dark:bg-slate-800 rounded-lg shadow-xl w-full max-w-md mx-4"
         >
           {/* Header */}
           <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-6 flex items-center justify-between rounded-t-lg">

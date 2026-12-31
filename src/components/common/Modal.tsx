@@ -24,7 +24,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, title }) => {
           leaveFrom="opacity-100 scale-100"
           leaveTo="opacity-0 scale-95"
         >
-          <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm" />
+          <div className="modal-overlay fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm" />
         </Transition.Child>
         <div className="fixed inset-0 overflow-y-auto">
           <div className="flex items-center justify-center min-h-full p-4">
@@ -37,7 +37,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, title }) => {
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-lg p-6 bg-white dark:bg-gray-800 rounded-lg shadow-lg">
+              <Dialog.Panel className="modal-panel w-full max-w-lg p-6 bg-white dark:bg-gray-800 rounded-lg shadow-lg">
                 {title && (
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-lg font-semibold">{title}</h2>

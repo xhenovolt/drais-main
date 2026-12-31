@@ -298,8 +298,8 @@ export default function OfflineAcademicsPage() {
         )}
 
         {assignOpen && (
-          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setAssignOpen(false)}>
-            <div className="bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setAssignOpen(false)}>
+            <div className="modal-panel bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold text-gray-900 dark:text-gray-100">Assign Teacher</h2>
                 <button onClick={() => setAssignOpen(false)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-400"><X className="w-4 h-4" /></button>
@@ -383,8 +383,8 @@ export default function OfflineAcademicsPage() {
       </div>
 
       {classFormOpen && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setClassFormOpen(false)}>
-          <div className="bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setClassFormOpen(false)}>
+          <div className="modal-panel bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-semibold text-gray-900 dark:text-gray-100">Add Class</h2>
             <input placeholder="Class name *" value={classForm.name} onChange={(e) => setClassForm((f) => ({ ...f, name: e.target.value }))}
               className="w-full px-2 py-1.5 rounded border border-gray-300 dark:border-slate-600 bg-transparent text-sm" />
@@ -399,8 +399,8 @@ export default function OfflineAcademicsPage() {
       )}
 
       {subjectsOpen && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setSubjectsOpen(false)}>
-          <div className="bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-md max-h-[80vh] overflow-y-auto space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setSubjectsOpen(false)}>
+          <div className="modal-panel bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-md max-h-[80vh] overflow-y-auto space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100">Subjects</h2>
               <button onClick={() => setSubjectsOpen(false)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-400"><X className="w-4 h-4" /></button>

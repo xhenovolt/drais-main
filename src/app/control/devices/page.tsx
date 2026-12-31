@@ -290,7 +290,7 @@ function TimelineDrawer({ sn, onClose }: { sn: string; onClose: () => void }) {
   );
   const when = (v: any) => (v ? new Date(v).toLocaleString() : '—');
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex justify-end" onClick={onClose}>
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/60 flex justify-end" onClick={onClose}>
       <div className="w-full max-w-md bg-slate-900 border-l border-slate-800 h-full p-5 overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2"><History className="w-4 h-4 text-indigo-400" /> Device · <span className="font-mono">{sn}</span></h2>

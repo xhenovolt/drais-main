@@ -145,8 +145,8 @@ function AddCustom({ onClose, onAdded }) {
     if (r?.success) onAdded(); else setErr(r?.error || 'Failed');
   }
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-slate-800 dark:text-white">Add custom book</h2><button onClick={onClose} className="p-1 text-slate-400"><X className="w-5 h-5" /></button></div>
         <input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder="Book title (e.g. local Qaida)" className="w-full mb-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm outline-none text-slate-800 dark:text-white" />
         <select value={type} onChange={e => setType(e.target.value)} className="w-full mb-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm">
@@ -195,8 +195,8 @@ function EditCustom({ book, onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-bold text-slate-800 dark:text-white">Edit book</h2>
           <button onClick={onClose} className="p-1 text-slate-400"><X className="w-5 h-5" /></button>
@@ -255,8 +255,8 @@ function DeleteCustom({ book, onClose, onDone }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-bold text-slate-800 dark:text-white">Remove “{book.title}”?</h2>
           <button onClick={onClose} className="p-1 text-slate-400"><X className="w-5 h-5" /></button>
@@ -322,8 +322,8 @@ function QuranSelector({ onClose }) {
   else if (mode === 'hizb') address = `Ḥizb ${hizb}` + (ref ? ` (from ${sName(ref.hizb[hizb-1]?.start_surah)} ${ref.hizb[hizb-1]?.start_ayah}, p${ref.hizb[hizb-1]?.start_page})` : '');
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-lg p-5" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-lg p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-slate-800 dark:text-white">Qur'an portion selector</h2><button onClick={onClose} className="p-1 text-slate-400"><X className="w-5 h-5" /></button></div>
         {!ref ? (refError ? <LoadState error={refError} code={refCode} onRetry={loadRef} /> : <p className="text-sm text-slate-400">{t('tahfizPages.books.loadingReference', 'Loading reference…')}</p>) : (
           <>

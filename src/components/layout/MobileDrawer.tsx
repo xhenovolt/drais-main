@@ -161,7 +161,7 @@ export const MobileDrawer = ({ isOpen, onClose }: MobileDrawerProps) => {
 
   return (
     <>
-      {isOpen && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={onClose} />}
+      {isOpen && <div className="modal-overlay fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={onClose} />}
 
       <div className={`fixed start-0 top-0 h-full w-72 bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 shadow-2xl z-50 flex flex-col transform transition-transform duration-300 lg:hidden ${isOpen ? 'translate-x-0' : 'rtl:translate-x-full ltr:-translate-x-full'}`}>
 

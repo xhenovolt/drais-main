@@ -40,8 +40,8 @@ export const TermWizard: React.FC<Props> = ({ open, onClose, onCreated }) => {
       setMessage(e?.message && !(uiIsArabic() && isEnglishText(e.message)) ? e.message : t('academicsPages.termList.w.failed', "Failed"));
     } finally { setLoading(false);} }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-      <div className="rounded-2xl border border-blue-200 dark:border-indigo-700 bg-gradient-to-br from-white/80 via-blue-50/60 to-pink-50/60 dark:from-slate-900/80 dark:via-indigo-900/60 dark:to-purple-900/60 shadow-2xl p-8 mx-4 sm:mx-20 max-w-xl w-full">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div className="modal-panel rounded-2xl border border-blue-200 dark:border-indigo-700 bg-gradient-to-br from-white/80 via-blue-50/60 to-pink-50/60 dark:from-slate-900/80 dark:via-indigo-900/60 dark:to-purple-900/60 shadow-2xl p-8 mx-4 sm:mx-20 max-w-xl w-full">
         <h2 className="text-xl font-bold text-indigo-700 dark:text-pink-300 mb-4">{t('terms.add')}</h2>
         <form onSubmit={submit} className="space-y-4">
           <div>

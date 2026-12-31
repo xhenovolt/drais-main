@@ -51,12 +51,12 @@ function ModalShell({ open, onClose, title, children }: { open: boolean; onClose
     <Transition show={open} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={onClose}>
         <Transition.Child as={Fragment} enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="modal-overlay fixed inset-0 bg-black/60 backdrop-blur-sm" />
         </Transition.Child>
         <div className="fixed inset-0 overflow-y-auto p-4 md:p-8">
           <div className="mx-auto max-w-lg">
             <Transition.Child as={Fragment} enter="ease-out duration-200" enterFrom="opacity-0 -translate-y-4 scale-95" enterTo="opacity-100 translate-y-0 scale-100" leave="ease-in duration-150" leaveFrom="opacity-100 translate-y-0 scale-100" leaveTo="opacity-0 -translate-y-4 scale-95">
-              <Dialog.Panel className="rounded-2xl border border-white/20 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl">
+              <Dialog.Panel className="modal-panel rounded-2xl border border-white/20 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl">
                 <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <Dialog.Title className="text-base font-semibold text-slate-800 dark:text-white">{title}</Dialog.Title>
                   <button type="button" onClick={onClose} aria-label={t('academicsPages.classes.close', "Close")} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><X className="w-4 h-4" /></button>

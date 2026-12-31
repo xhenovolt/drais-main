@@ -199,7 +199,7 @@ export default function DeviceManagementModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/50 z-40"
+            className="modal-overlay fixed inset-0 bg-black/50 z-40"
           />
 
           {/* Modal */}
@@ -210,7 +210,7 @@ export default function DeviceManagementModal({
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-white dark:bg-slate-900 rounded-lg shadow-2xl max-w-2xl w-full max-h-96 overflow-y-auto">
+            <div className="modal-panel bg-white dark:bg-slate-900 rounded-lg shadow-2xl max-w-2xl w-full max-h-96 overflow-y-auto">
               {/* Header */}
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-6 sticky top-0 bg-white dark:bg-slate-900">
                 <h2 className="text-xl font-semibold text-slate-900 dark:text-white">

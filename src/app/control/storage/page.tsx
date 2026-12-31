@@ -379,7 +379,7 @@ function PreviewDrawer({ f, onClose, onAction, onTrash, onRestore, busy }: {
   const [copied, setCopied] = useState(false);
   const trashed = isTrash(f.folder);
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onMouseDown={onClose}>
+    <div className="modal-overlay fixed inset-0 z-50 flex justify-end bg-black/50" onMouseDown={onClose}>
       <div className="w-full max-w-lg h-full overflow-y-auto bg-slate-900 border-l border-slate-800 p-5 space-y-4" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-100 break-all">{nameOf(f)}</h2>
@@ -440,8 +440,8 @@ function Dialogs({ dialog, folder, selected, busy, onClose, run }: {
   const { data: stats } = useSWR<any>(dialog.kind === 'deleteFolder' && dialog.folder ? `/api/control-center/storage/folders?stats=${encodeURIComponent(dialog.folder)}` : null, getJson);
   const S = '/api/control-center/storage';
   const shell = (title: string, body: React.ReactNode, action: React.ReactNode, danger = false) => (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onMouseDown={onClose}>
-      <div className={`w-full max-w-md rounded-2xl border ${danger ? 'border-rose-700' : 'border-slate-700'} bg-slate-900 p-5 space-y-4`} onMouseDown={(e) => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onMouseDown={onClose}>
+      <div className={`modal-panel w-full max-w-md rounded-2xl border ${danger ? '!border-rose-700' : 'border-slate-700'} bg-slate-900 p-5 space-y-4`} onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-100">{title}</h3><button onClick={onClose} className="text-slate-400 hover:text-slate-100"><X className="w-4 h-4" /></button></div>
         <div className="space-y-3 text-sm text-slate-300">{body}</div>
         <div className="flex justify-end gap-2"><button onClick={onClose} className="px-3 py-1.5 rounded-lg bg-slate-800 text-sm text-slate-200">Cancel</button>{action}</div>

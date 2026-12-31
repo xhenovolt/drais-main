@@ -196,10 +196,10 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
    return (
      <Transition show={open} as={React.Fragment}>
        <Dialog as="div" className="relative z-50" onClose={onClose}>
-         <div className="fixed inset-0 bg-black/40" aria-hidden />
+         <div className="modal-overlay fixed inset-0 bg-black/40" aria-hidden />
          <div className="fixed inset-0 overflow-y-auto p-4">
            <div className="mx-auto max-w-3xl">
-             <Dialog.Panel className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 max-h-[90vh] overflow-auto">
+             <Dialog.Panel className="modal-panel bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 max-h-[90vh] overflow-auto">
                <div className="flex items-start justify-between">
                  <h3 className="text-lg font-semibold">
                    {t(action === 'suspend' ? 'students.statusAction.suspend' : 'students.statusAction.expel')}

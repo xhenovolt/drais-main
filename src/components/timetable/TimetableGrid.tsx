@@ -230,7 +230,7 @@ export default function TimetableGrid() {
       text: t('academicsPages.timetable.removeText', "This will clear this timetable slot."),
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#ef4444',
+      confirmButtonColor: '#dc2626',
       confirmButtonText: t('academicsPages.timetable.remove', "Remove"),
       cancelButtonText: t('academicsPages.timetable.cancel', "Cancel"),
     });
@@ -545,7 +545,7 @@ export default function TimetableGrid() {
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
           >
-            <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+            <div className="modal-overlay fixed inset-0 bg-black/40 backdrop-blur-sm" />
           </Transition.Child>
 
           <div className="fixed inset-0 overflow-y-auto">
@@ -559,7 +559,7 @@ export default function TimetableGrid() {
                 leaveFrom="opacity-100 scale-100"
                 leaveTo="opacity-0 scale-95"
               >
-                <Dialog.Panel className="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <Dialog.Panel className="modal-panel w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
                   {/* Header */}
                   <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 px-6 py-4">
                     <div className="flex items-center justify-between">

@@ -125,8 +125,8 @@ function Details({ reference, canRecheck, onClose, onChanged }: { reference: str
     } catch { setMsg('Could not reach the server. Try again.'); } finally { setBusy(false); }
   };
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Payment details" onClick={(e) => e.stopPropagation()} className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-xl sm:rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-4 text-sm">
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Payment details" onClick={(e) => e.stopPropagation()} className="modal-panel w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-xl sm:rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-4 text-sm">
         <div className="flex justify-between"><h2 className="text-slate-100 font-semibold">Payment {p?.receiptNo}</h2><button aria-label="Close" onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button></div>
         {error && <p className="text-red-300">{(error as Error).message}</p>}
         {p && (

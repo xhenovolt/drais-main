@@ -134,8 +134,8 @@ export default function StaffPhotoModal({ open, onClose, staff, onUpdated }: Pro
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6">
+      <div className="modal-overlay absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="modal-panel relative bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6">
         <div className="flex items-start justify-between">
           <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
             {staff?.first_name} {staff?.last_name} — Photo

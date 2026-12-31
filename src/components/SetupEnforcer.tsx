@@ -34,8 +34,8 @@ export const SetupEnforcer: React.FC<SetupEnforcerProps> = ({ blockNavigation = 
   // If blocking navigation, show full screen alert
   if (blockNavigation) {
     return (
-      <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg shadow-xl p-8 max-w-md">
+      <div className="modal-overlay fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50">
+        <div className="modal-panel bg-white rounded-lg shadow-xl p-8 max-w-md">
           <div className="flex items-center justify-center w-12 h-12 mx-auto bg-yellow-100 rounded-full mb-4">
             <svg className="w-6 h-6 text-yellow-600" fill="currentColor" viewBox="0 0 20 20">
               <path
@@ -45,10 +45,10 @@ export const SetupEnforcer: React.FC<SetupEnforcerProps> = ({ blockNavigation = 
               />
             </svg>
           </div>
-          <h3 className="text-lg font-medium text-center text-gray-900 mb-2">
+          <h3 className="text-lg font-medium text-center text-gray-900 dark:text-white mb-2">
             Complete School Setup
           </h3>
-          <p className="text-center text-gray-600 mb-6">
+          <p className="text-center text-gray-600 dark:text-gray-300 mb-6">
             Your school needs to be set up before you can access the full system. This usually takes a few
             minutes.
           </p>

@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { denied } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
-import { listPlans, upsertPlan, deletePlan, getPlanByCode, onlinePriceError, setOnlinePrices, setPlanAccess, type OnlinePrices } from '@/lib/control/subscriptions';
+import { listPlans, upsertPlan, deletePlan, getPlanByCode, onlinePriceError, setOnlinePrices, setPlanAccess, setPlanThemes, type OnlinePrices } from '@/lib/control/subscriptions';
 import { MODULE_CATALOG } from '@/lib/school-modules';
 import { query } from '@/lib/control/db';
 
@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
     // A duplicated plan keeps the original's restrictions; losing them silently would open everything again.
     const source = b._copyOf ? await getPlanByCode(String(b._copyOf)) : null;
     if (source && source.code !== plan.code) await setPlanAccess(plan.code, { features: plan.features, enforce: source.enforce_features, blockedRoutes: source.blocked_routes });
+    if (source?.allowed_themes && source.code !== plan.code) await setPlanThemes(plan.code, source.allowed_themes);
     await controlAudit(user.id, 'plan_saved', `plans:${plan.code}`, { name: plan.name, tier: plan.tier, old: money(before), new: money(await getPlanByCode(plan.code)) }, clientIp(req));
     return NextResponse.json({ success: true, plan });
   } catch (e: any) {

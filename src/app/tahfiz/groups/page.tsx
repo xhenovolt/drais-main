@@ -440,14 +440,14 @@ export default function TahfizGroups() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+              className="modal-overlay fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
               onClick={(e) => e.target === e.currentTarget && setShowAddModal(false)}
             >
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-card rounded-2xl p-6 max-w-md w-full shadow-2xl"
+                className="modal-panel bg-card rounded-2xl p-6 max-w-md w-full shadow-2xl"
               >
                 <div className="flex items-center justify-between mb-6">
                   <div>

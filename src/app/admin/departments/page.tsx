@@ -169,8 +169,8 @@ export default function AdminDepartmentsPage() {
 
       {/* Create / Edit Modal */}
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-4">
+        <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="modal-panel w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-slate-800 dark:text-white">
                 {modal.type === 'create' ? t('staffPages.depts.add', "Add Department") : t('staffPages.depts.edit', "Edit Department")}

@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T17:39:16.252Z",
-  "last_commit": "26ecc30aa5d6cb45552504fb1fee29c1eb8f2d31",
+  "generated_at": "2026-12-31T17:52:15.523Z",
+  "last_commit": "1f693a5b86934cdb249396e966b8b23008e5d26b",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11360,7 +11360,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.17",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "Every pop-up now has the same look, in light, dark and glass. Settings, Branding offers 28 ready-made themes, and the Control Center decides which themes each plan includes",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Every pop-up now has the same look, in light, dark and glass. Settings, Branding offers 28 ready-made themes, and the Control Center decides which themes each plan includes"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.16"
+  "app_version": "2.54.17"
 }

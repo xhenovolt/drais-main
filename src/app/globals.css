@@ -386,3 +386,85 @@ html[dir="rtl"] [data-no-mirror] {
   -webkit-backdrop-filter: blur(18px) saturate(1.5);
   backdrop-filter: blur(18px) saturate(1.5);
 }
+
+/* ─── Pop-ups: one look everywhere ──────────────────────────────────────────
+   Every pop-up is a dimmed page (`modal-overlay`) with a panel on it (`modal-panel`).
+   These rules are outside Tailwind's layers, so they win over whatever colours,
+   corners or gradients a pop-up's own classes ask for. Write new pop-ups as:
+
+     <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
+       <div className="modal-panel w-full max-w-md p-6"> … </div>
+     </div>
+
+   Glass on: the page behind is frosted and the panel lets a little of it through.
+   The blur is on the overlay only. A blurred panel would trap position:fixed
+   children, such as a second pop-up opened from inside the first. */
+:root {
+  --modal-dim: rgb(15 23 42 / 0.5);
+  --modal-blur: 3px;
+  --modal-surface: var(--popover);
+  --modal-edge: var(--border);
+  --modal-shadow: 0 24px 60px -16px rgb(15 23 42 / 0.35), 0 4px 12px -4px rgb(15 23 42 / 0.12);
+}
+html.dark {
+  --modal-dim: rgb(2 6 23 / 0.7);
+  --modal-edge: #334155;
+  --modal-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.7);
+}
+[data-glass='on'] {
+  --modal-dim: color-mix(in oklch, var(--color-blue-900, #1e3a8a) 34%, transparent);
+  --modal-blur: 14px;
+  --modal-surface: rgb(255 255 255 / 0.9);
+  --modal-edge: rgb(255 255 255 / 0.75);
+}
+.dark[data-glass='on'] {
+  --modal-dim: color-mix(in oklch, var(--color-blue-950, #172554) 62%, transparent);
+  --modal-surface: rgb(15 23 42 / 0.88);
+  --modal-edge: rgb(255 255 255 / 0.14);
+}
+.modal-overlay {
+  background: var(--modal-dim);
+  -webkit-backdrop-filter: blur(var(--modal-blur));
+  backdrop-filter: blur(var(--modal-blur));
+}
+.modal-panel {
+  background: var(--modal-surface);
+  color: var(--popover-foreground);
+  border: 1px solid var(--modal-edge);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--modal-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* A close button placed with `absolute` belongs to the panel's corner, not the screen's. */
+.modal-panel:not(.absolute, .fixed, .sticky) { position: relative; }
+/* Date pickers and drop-downs drawn by the browser follow dark mode inside pop-ups. */
+html.dark .modal-panel { color-scheme: dark; }
+/* Sheets that rise from the bottom edge of a phone stay attached to it. */
+@media (max-width: 639.98px) {
+  .modal-panel[class*='rounded-t-'] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+}
+
+/* Confirmation boxes and messages (SweetAlert). Its own styles are added to the page later, hence `html`. */
+html .swal2-container.swal2-backdrop-show:not(.swal2-toast-shown *) {
+  background: var(--modal-dim);
+  -webkit-backdrop-filter: blur(var(--modal-blur));
+  backdrop-filter: blur(var(--modal-blur));
+}
+html .swal2-popup {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--modal-edge);
+  font-family: inherit;
+  --swal2-confirm-button-background-color: var(--color-blue-600);
+  --swal2-cancel-button-background-color: #64748b;
+  --swal2-confirm-button-border-radius: var(--radius-lg);
+  --swal2-cancel-button-border-radius: var(--radius-lg);
+  --swal2-deny-button-border-radius: var(--radius-lg);
+}
+html .swal2-popup:not(.swal2-toast) {
+  background: var(--modal-surface);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--modal-shadow);
+}
+html .swal2-popup :is(.swal2-title, .swal2-html-container) { color: inherit; }

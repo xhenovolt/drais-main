@@ -57,7 +57,7 @@ export function LoadingProvider({ children }: { children: React.ReactNode }) {
       {/* Skeleton Overlays */}
       {Object.entries(skeletons).map(([key, isLoading]) => 
         isLoading && (
-          <div key={key} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 backdrop-blur-sm">
+          <div key={key} className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 backdrop-blur-sm">
             <Skeleton className="w-full max-w-2xl mx-4" />
             {longLoadingKeys.has(key) && (
               <div className="absolute bottom-4 left-0 right-0 text-center text-sm text-slate-600">

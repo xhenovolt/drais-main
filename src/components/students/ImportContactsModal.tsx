@@ -76,8 +76,8 @@ export default function ImportContactsModal({ open, onClose, onSuccess }: Import
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-800">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="modal-panel w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-800">
         <div className="mb-5 flex items-center justify-between">
           <div><h2 className="flex items-center gap-2 text-xl font-semibold text-gray-900 dark:text-white"><FileSpreadsheet className="h-5 w-5 text-emerald-600" /> {t('students.contacts.import.title')}</h2><p className="mt-1 text-sm text-gray-500">{t('students.contacts.import.subtitle')}</p></div>
           <button onClick={close} className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-slate-700"><X className="h-5 w-5" /></button>

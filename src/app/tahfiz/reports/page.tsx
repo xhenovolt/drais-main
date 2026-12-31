@@ -1092,8 +1092,8 @@ const ReportsPage = () => {
 
         {/* Customization Modal - Enhanced layout and controls */}
         {showCustomization && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
-            <div className="bg-white rounded-lg shadow-lg max-w-3xl w-full p-6 relative overflow-y-auto max-h-[90vh]">
+          <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
+            <div className="modal-panel bg-white rounded-lg shadow-lg max-w-3xl w-full p-6 relative overflow-y-auto max-h-[90vh]">
               <button className="absolute top-2 right-2 text-2xl" onClick={() => setShowCustomization(false)}>&times;</button>
               <h2 className="text-xl font-bold mb-4">Customize Report Style</h2>
               <div className="mb-4 flex gap-2 border-b">

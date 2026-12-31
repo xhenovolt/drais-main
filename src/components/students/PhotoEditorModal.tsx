@@ -161,8 +161,8 @@ export default function PhotoEditorModal({ open, onClose, learner, onUpdated }: 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-lg w-full p-6">
+      <div className="modal-overlay absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="modal-panel relative bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-lg w-full p-6">
         <div className="flex items-start justify-between">
           <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{`${t('actions.edit')} — ${t('fields.photo')}`}</h3>
           <button onClick={onClose} className="p-2 rounded-md text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700">

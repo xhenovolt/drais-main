@@ -350,8 +350,8 @@ function AddWorkPlanModal({ onClose, onCreated }: { onClose: () => void; onCreat
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md space-y-4 p-6">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md space-y-4 p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Clipboard className="w-5 h-5 text-blue-500" />

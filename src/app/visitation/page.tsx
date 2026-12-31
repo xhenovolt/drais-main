@@ -140,8 +140,8 @@ function IssueModal({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   }, [form, student, onDone]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('gateMovement.visit.issueTitle')}</h2>
         <input value={form.card_uid} onChange={(e) => setForm({ ...form, card_uid: e.target.value })} placeholder={t('gateMovement.visit.issueUidPh')} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm" />
         <select value={form.card_type} onChange={(e) => setForm({ ...form, card_type: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm">

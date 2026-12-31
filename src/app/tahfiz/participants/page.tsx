@@ -135,8 +135,8 @@ function AddParticipant({ onClose, onAdded }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-lg p-5" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-lg p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-bold text-slate-800 dark:text-white">Add Tahfiz participant</h2>
           <button onClick={onClose} className="p-1 text-slate-400"><X className="w-5 h-5" /></button>

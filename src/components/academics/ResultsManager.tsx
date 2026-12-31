@@ -56,8 +56,6 @@ export const ResultsManager: React.FC = () => {
       text: "You won't be able to revert this!",
       icon: "warning",
       showCancelButton: true,
-      confirmButtonColor: "#3085d6",
-      cancelButtonColor: "#d33",
       confirmButtonText: "Yes, delete it!",
     });
     if (!result.isConfirmed) return;
@@ -182,8 +180,8 @@ export const ResultsManager: React.FC = () => {
 
       {/* Edit Modal */}
       {isEditing && editForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
+        <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+          <div className="modal-panel bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
             <h2 className="text-lg font-semibold mb-4">Edit Result</h2>
             <div className="space-y-4">
               <input

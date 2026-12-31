@@ -40,7 +40,7 @@ export const EnhancedModal: React.FC<EnhancedModalProps> = ({
           leaveFrom="modal-overlay-leave-from"
           leaveTo="modal-overlay-leave-to"
         >
-          <div className="fixed inset-0 modal-backdrop-glass" />
+          <div className="modal-overlay fixed inset-0" />
         </Transition.Child>
 
         <div className="fixed inset-0 overflow-y-auto">
@@ -54,7 +54,7 @@ export const EnhancedModal: React.FC<EnhancedModalProps> = ({
               leaveFrom="modal-leave-from"
               leaveTo="modal-leave-to"
             >
-              <Dialog.Panel className={`w-full ${maxWidthClasses[maxWidth]} modal-panel-enhanced p-8`}>
+              <Dialog.Panel className={`w-full ${maxWidthClasses[maxWidth]} modal-panel p-8`}>
                 <div className="flex items-center justify-between mb-8">
                   <Dialog.Title className="text-2xl font-bold text-gray-900 dark:text-gray-100">
                     {title}
@@ -62,7 +62,7 @@ export const EnhancedModal: React.FC<EnhancedModalProps> = ({
                   {showCloseButton && (
                     <button 
                       onClick={onClose} 
-                      className="modal-button-enhanced p-3"
+                      className="p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800"
                     >
                       <X className="w-5 h-5 text-gray-500" />
                     </button>

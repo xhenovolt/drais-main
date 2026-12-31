@@ -285,8 +285,8 @@ export default function OfflineStudentsPage() {
       </div>
 
       {formOpen && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setFormOpen(false)}>
-          <div className="bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setFormOpen(false)}>
+          <div className="modal-panel bg-white dark:bg-slate-900 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-semibold text-gray-900 dark:text-gray-100">{editingId != null ? t('students.offline.editStudent') : t('students.offline.addStudent')}</h2>
             <div className="grid grid-cols-2 gap-2">
               <input placeholder={t('students.offline.f.firstName')} value={form.firstName}

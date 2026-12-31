@@ -10,13 +10,14 @@
  * someone who follows the school's branding will see it; Save applies it at once.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, RotateCcw, Save, Palette, Sun, Moon, Undo2 } from 'lucide-react';
+import { Loader2, RotateCcw, Save, Palette, Sun, Moon, Undo2, Check, Lock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import ThemePreviewFrame from '@/components/theme/ThemePreviewFrame';
 import { refreshSchoolTheme } from '@/components/theme/SchoolThemeApplier';
 import { effectiveTheme } from '@/lib/theme/apply';
 import { normalizeHex, normalizeRadius, colorScale } from '@/lib/theme/palette';
 import { useThemeStore } from '@/hooks/useThemeStore';
+import { CUSTOM, SCHOOL_THEMES, themeOf } from '@/lib/theme/school-themes';
 
 interface Theme {
   primary_color: string | null;
@@ -51,11 +52,15 @@ const COLOURS: { key: 'primary_color' | 'secondary_color' | 'accent_color'; labe
 ];
 const PRESETS = ['#2563eb', '#7c3aed', '#0ea5e9', '#059669', '#16a34a', '#dc2626', '#d97706', '#0f766e', '#be123c', '#1e293b'];
 
+const GROUPS = [...new Set(SCHOOL_THEMES.map((t) => t.group))];
+
 const card = 'rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-white dark:bg-slate-800';
 
 export default function BrandingPage() {
   const [theme, setTheme] = useState<Theme>(DEFAULTS);
   const [saved, setSaved] = useState<Theme>(DEFAULTS);
+  // Themes the school's plan allows; null = all of them, and own colours.
+  const [allowed, setAllowed] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const appDark = useThemeStore((s) => s.mode === 'dark');
@@ -66,7 +71,8 @@ export default function BrandingPage() {
       try {
         const res = await fetch('/api/settings/branding');
         if (res.ok) {
-          const { theme: t } = await res.json();
+          const { theme: t, allowed_themes } = await res.json();
+          setAllowed(Array.isArray(allowed_themes) ? allowed_themes : null);
           const loaded: Theme = {
             ...DEFAULTS, ...t,
             primary_color: t.primary_color || DEFAULTS.primary_color,
@@ -83,6 +89,10 @@ export default function BrandingPage() {
 
   const set = <K extends keyof Theme>(k: K, v: Theme[K]) => setTheme((t) => ({ ...t, [k]: v }));
   const dirty = JSON.stringify(theme) !== JSON.stringify(saved);
+  const current = themeOf({ primary: theme.primary_color, secondary: theme.secondary_color, accent: theme.accent_color });
+  const mine = themeOf({ primary: saved.primary_color, secondary: saved.secondary_color, accent: saved.accent_color });
+  const included = (id: string) => !allowed || allowed.includes(id);
+  const ownColours = included(CUSTOM);
   const badColour = COLOURS.find((c) => theme[c.key] && !normalizeHex(theme[c.key]));
 
   // As seen by someone who follows the school's branding (no personal overrides).
@@ -146,7 +156,42 @@ export default function BrandingPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] gap-6 items-start">
         <div className="space-y-4 min-w-0">
-          {COLOURS.map(({ key, label, help }) => {
+          <div className={card}>
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">Theme</div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+              Choose a ready-made set of colours. The preview shows it before you save.
+              {allowed && ' Themes with a lock are not part of your plan.'}
+            </p>
+            <div className="space-y-3">
+              {GROUPS.map((g) => (
+                <div key={g}>
+                  <div className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">{g}</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {SCHOOL_THEMES.filter((t) => t.group === g).map((t) => {
+                      const on = current === t.id; const open = included(t.id) || mine === t.id;
+                      return (
+                        <button key={t.id} type="button" disabled={!open} aria-pressed={on} title={open ? t.name : `${t.name} is not part of your plan`}
+                          onClick={() => setTheme((x) => ({ ...x, primary_color: t.primary, secondary_color: t.secondary, accent_color: t.accent }))}
+                          className={`overflow-hidden rounded-lg border-2 text-start ${on ? 'border-blue-600 dark:border-blue-400' : 'border-slate-200 dark:border-slate-700 enabled:hover:border-slate-400'} disabled:cursor-not-allowed`}>
+                          <span className={`flex h-8 ${open ? '' : 'opacity-40'}`}>
+                            <span className="flex-[3]" style={{ background: t.primary }} /><span className="flex-[2]" style={{ background: t.secondary }} /><span className="flex-1" style={{ background: t.accent }} />
+                          </span>
+                          <span className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                            <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                            {on && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />}
+                            {!open && <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {!ownColours && <p className="text-xs text-slate-500 dark:text-slate-400">Choosing your own colours is not part of your plan.</p>}
+          {ownColours && COLOURS.map(({ key, label, help }) => {
             const v = theme[key] || '#000000';
             const valid = !!normalizeHex(v);
             const sc = valid ? colorScale(v) : null;
@@ -194,7 +239,7 @@ export default function BrandingPage() {
             <label className="flex items-start justify-between gap-3 cursor-pointer">
               <span>
                 <span className="block text-sm font-semibold text-slate-900 dark:text-white">Glass effect</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400">Frosted, see-through cards and bars over a soft colour background. Menus and forms stay solid.</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">Frosted, see-through cards and bars over a soft colour background, with a frosted page behind pop-ups. Menus and forms stay solid.</span>
               </span>
               <input type="checkbox" checked={theme.glass_enabled === 1}
                 onChange={(e) => set('glass_enabled', e.target.checked ? 1 : 0)} className="w-5 h-5 mt-1 accent-blue-600 shrink-0" />

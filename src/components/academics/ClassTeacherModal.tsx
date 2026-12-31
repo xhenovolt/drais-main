@@ -78,8 +78,8 @@ export default function ClassTeacherModal({ open, onClose, classId, className }:
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="modal-overlay absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="modal-panel relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-700">
           <div>
             <h3 className="text-lg font-semibold">{t('academicsPages.classes.ct.title', { cls: className })}</h3>

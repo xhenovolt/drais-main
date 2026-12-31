@@ -173,7 +173,7 @@ export default function GuidedTour() {
   return (
     <div className="fixed inset-0 z-[9998]" style={{ pointerEvents: 'all' }}>
       {/* Dark overlay */}
-      <div className="absolute inset-0 bg-black/70" />
+      <div className="modal-overlay absolute inset-0 bg-black/70" />
 
       {/* Spotlight cutout — transparent window over target element */}
       {spotlightRect && (

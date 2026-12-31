@@ -163,7 +163,7 @@ export const SearchBar: React.FC<{ isMobile?: boolean }> = ({ isMobile = false }
 
         {/* Mobile Full-Screen Modal */}
         {isOpen && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex flex-col">
+          <div className="modal-overlay fixed inset-0 bg-black/50 z-50 flex flex-col">
             <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-4">
               <div className="flex items-center gap-2">
                 <input

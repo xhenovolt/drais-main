@@ -189,8 +189,8 @@ function BlockEditor({ block, onClose, onSaved }: {
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center bg-black/40 backdrop-blur-sm pt-[6vh] px-4" onMouseDown={onClose}>
-      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col max-h-[88vh]" onMouseDown={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-[80] flex items-start justify-center bg-black/40 backdrop-blur-sm pt-[6vh] px-4" onMouseDown={onClose}>
+      <div className="modal-panel w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col max-h-[88vh]" onMouseDown={e => e.stopPropagation()}>
         <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-sm font-bold text-slate-800 dark:text-white">{isEdit ? t('drce.blockLib.editTitle', { id: block!.id }) : t('drce.blockLib.newBlock', "New block")}</h2>
           <button onClick={onClose} title={t('drce.blockLib.close', "Close")} aria-label={t('drce.blockLib.close', "Close")} className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">

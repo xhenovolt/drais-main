@@ -228,8 +228,8 @@ function CreateModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
 
   const S = panel?.student;
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-lg space-y-3 my-8" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-lg space-y-3 my-8" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('gateMovement.create.title')}</h2>
 
         {!panel ? (
@@ -354,8 +354,8 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   }, [s, onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-4" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-4" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('gateMovement.settings.title')}</h2>
         {!s ? <div className="py-8 text-center"><Loader2 className="w-5 h-5 animate-spin inline text-indigo-600" /></div> : (
           <>
@@ -399,8 +399,8 @@ function DevicesModal({ onClose }: { onClose: () => void }) {
     setRows((p) => p.map((d) => d.sn === sn ? { ...d, passout_enabled: on ? 1 : 0 } : d)); toast.success(t('gateMovement.devices.updated'));
   }, []);
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('gateMovement.devices.title')}</h2>
         <p className="text-xs text-gray-500">{t('gateMovement.devices.help')}</p>
         <div className="divide-y divide-gray-100 dark:divide-gray-700 max-h-72 overflow-y-auto">

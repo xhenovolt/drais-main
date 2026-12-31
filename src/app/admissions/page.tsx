@@ -218,8 +218,8 @@ function NewApplicationModal({ onClose, onCreated }: { onClose: () => void; onCr
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="modal-overlay absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="modal-panel relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-700">
           <h3 className="text-lg font-semibold">{t('admissions.list.newApplication')}</h3>
           <button onClick={onClose} aria-label={t('admissions.common.close')} className="p-2 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">

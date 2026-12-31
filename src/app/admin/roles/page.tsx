@@ -551,8 +551,8 @@ function RoleModal({ role, onClose, onSaved }: { role?: Role; onClose: () => voi
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-4">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="modal-panel w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-slate-800 dark:text-white">{role ? t('roleAccess.edit') : `${t('actions.create')} — ${t('identity.role')}`}</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><X className="w-4 h-4" /></button>

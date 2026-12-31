@@ -192,8 +192,7 @@ export default function BulkImportPage() {
       showCancelButton: true,
       confirmButtonText: 'Yes, stop it',
       cancelButtonText: 'Keep going',
-      confirmButtonColor: '#ef4444',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: '#dc2626',
     });
     if (!confirmed.isConfirmed) return;
 

@@ -642,8 +642,8 @@ export default function ReportsKitchen() {
 
       {/* Phase 1 — rename modal (replaces window.prompt) */}
       {renameTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={() => setRenameTarget(null)}>
-          <div className="w-full max-w-sm rounded-xl bg-card border border-border shadow-2xl p-5" onClick={e => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={() => setRenameTarget(null)}>
+          <div className="modal-panel w-full max-w-sm rounded-xl bg-card border border-border shadow-2xl p-5" onClick={e => e.stopPropagation()}>
             <h3 className="text-sm font-semibold text-foreground mb-3">{t('drce.kitchen.renameHeading', "Rename template")}</h3>
             <input
               autoFocus

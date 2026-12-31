@@ -18,7 +18,7 @@ export default function WelcomeModal() {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="modal-overlay fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
         {/* Backdrop click = skip */}
         <div className="absolute inset-0" onClick={dismissWelcome} />
 
@@ -27,7 +27,7 @@ export default function WelcomeModal() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.85, y: 40 }}
           transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-          className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden z-10"
+          className="modal-panel relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden z-10"
         >
           {/* Gradient header */}
           <div className="bg-gradient-to-br from-indigo-600 via-blue-600 to-purple-700 px-8 pt-10 pb-8 text-white text-center">

@@ -468,8 +468,8 @@ function HistoryAnalysisModal({ deviceSn, onClose, onDone, t }: { deviceSn: stri
   }, [deviceSn, run]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-2xl flex flex-col max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-2xl flex flex-col max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between flex-shrink-0">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-1.5"><History className="w-4 h-4 text-indigo-500" /> {t('attendanceIntel.timeHealth.analyzeTitle', { sn: deviceSn }, 'Analyze historical data — {{sn}}')}</h2>
           <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X className="w-4 h-4" /></button>
@@ -550,9 +550,9 @@ function CorrectionModal({ fix, onClose, onDone, t }: { fix: any; onClose: () =>
   const [mode, setMode] = useState<'batch' | 'selective'>('batch');
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
       <div
-        className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md flex flex-col max-h-[85vh]"
+        className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md flex flex-col max-h-[85vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between flex-shrink-0">

@@ -22,8 +22,8 @@ export default function LearnerSnapshotModal({
   const { t } = useI18n();
   if (!open || !studentId) return null;
   return (
-    <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/40 backdrop-blur-sm pt-[8vh] px-4" onMouseDown={onClose}>
-      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden" onMouseDown={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-[90] flex items-start justify-center bg-black/40 backdrop-blur-sm pt-[8vh] px-4" onMouseDown={onClose}>
+      <div className="modal-panel w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden" onMouseDown={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
           <div>
             <p className="text-sm font-bold text-slate-800 dark:text-white">{t('students.list.snapshot.title', { name: name || t('students.list.snapshot.learner') })}</p>

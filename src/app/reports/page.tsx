@@ -734,8 +734,8 @@ const ReportsPage: React.FC = () => {
 
       {/* Export Loading Overlay */}
       {isExporting && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-slate-800 p-6 rounded-lg shadow-xl text-center">
+        <div className="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="modal-panel bg-white dark:bg-slate-800 p-6 rounded-lg shadow-xl text-center">
             <RefreshCw className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
             <p className="text-gray-900 dark:text-white">Generating PDF...</p>
           </div>

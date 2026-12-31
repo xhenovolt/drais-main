@@ -984,7 +984,7 @@ export default function StudentsListPage() {
       input: 'text',
       inputPlaceholder: 'DELETE',
       showCancelButton: true,
-      confirmButtonColor: '#d33',
+      confirmButtonColor: '#dc2626',
       confirmButtonText: t('students.list.confirm.confirm'),
       inputValidator: (v) => v !== 'DELETE' ? t('students.list.confirm.mustTypeDelete') : null,
     });
@@ -2595,8 +2595,8 @@ export default function StudentsListPage() {
 
       {/* Bulk message — SMS the guardians of selected learners */}
       {showBulkMessage && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4" onMouseDown={() => !bulkMsgBusy && setShowBulkMessage(false)}>
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5" onMouseDown={e => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-[90] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4" onMouseDown={() => !bulkMsgBusy && setShowBulkMessage(false)}>
+          <div className="modal-panel w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5" onMouseDown={e => e.stopPropagation()}>
             <div className="flex items-center gap-2 mb-1">
               <MessageSquare className="w-4 h-4 text-teal-500" />
               <h3 className="text-sm font-bold text-slate-800 dark:text-white">{`${t('operations.messages')} — ${t('people.guardians')}`}</h3>
@@ -2790,8 +2790,8 @@ function EnrollmentModal({
   });
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+    <div className="modal-overlay fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
         {/* Sticky Header */}
         <div className="sticky top-0 z-20 bg-gradient-to-r from-white/95 to-white/90 dark:from-slate-900/95 dark:to-slate-900/90 backdrop-blur-xl border-b border-slate-200 dark:border-slate-700 px-6 py-4">
           <div className="flex items-center justify-between">
@@ -3059,8 +3059,8 @@ function BulkEnrollModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
             <GraduationCap className="w-5 h-5 text-blue-500" />
@@ -3253,9 +3253,9 @@ function BulkAssignProgramModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-5"
+        className="modal-panel bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-5"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}

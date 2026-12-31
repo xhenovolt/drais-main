@@ -91,7 +91,7 @@ const Modal: React.FC<ModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            className="modal-overlay fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={(e) => {
               e.stopPropagation();
               if (closeOnOverlayClick) onClose();
@@ -106,7 +106,7 @@ const Modal: React.FC<ModalProps> = ({
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
             className={properCn(
-              'relative z-50 w-full bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto',
+              'modal-panel relative z-50 w-full bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto',
               sizeClasses[size],
               className
             )}

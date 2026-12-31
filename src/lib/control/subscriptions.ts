@@ -16,6 +16,7 @@ import { getSetting, setSetting } from '@/lib/control/platform-settings';
 import { addDays, dayOf, schoolState, today, type SchoolState } from '@/lib/subscriptions/rules';
 import { ensureSubscriptionSchema } from '@/lib/subscriptions/schema';
 import { getUsage } from '@/lib/entitlements/limits';
+import { allowedThemes } from '@/lib/theme/school-themes';
 
 export interface PlanLimits {
   learners?: number | null; staff?: number | null; devices?: number | null;
@@ -46,6 +47,8 @@ export interface SubscriptionPlan extends PlanBilling {
   enforce_features: boolean;
   /** Exact pages and APIs blocked on this plan, each with everything below it. */
   blocked_routes: string[];
+  /** Ready-made themes schools may choose (lib/theme/school-themes). null = all, and their own colours. */
+  allowed_themes: string[] | null;
   /** What schools pay online for a month, a term (4 months) and a year. null = not sold online. */
   price_month_ugx: number | null; price_term_ugx: number | null; price_year_ugx: number | null;
 }
@@ -77,7 +80,7 @@ export function installmentAmount(price: number, installments: number): number {
 const b = (installation: number, price: number, cycle: BillingCycle, installments: number, deliverables: string[]): PlanBilling =>
   ({ installation_fee: installation, price, currency: 'UGX', billing_cycle: cycle, installments, deliverables });
 
-const PRESETS: Array<Omit<SubscriptionPlan, 'enforce_features' | 'blocked_routes' | keyof OnlinePrices>> = [
+const PRESETS: Array<Omit<SubscriptionPlan, 'enforce_features' | 'blocked_routes' | 'allowed_themes' | keyof OnlinePrices>> = [
   { code: 'starter', name: 'Starter', tier: 1, is_active: true,
     limits: { learners: 300, staff: 30, devices: 1, sms_monthly: 500, storage_mb: 2000 },
     features: ['attendance'],
@@ -154,6 +157,8 @@ export function ensureSubscriptionPlansSchema(): Promise<void> {
       // What a school on this plan may open (migration 062). Off by default: turning it on is a deliberate act.
       `ADD COLUMN enforce_features TINYINT NOT NULL DEFAULT 0`,
       `ADD COLUMN blocked_routes JSON`,
+      // Themes a plan allows (migration 072). Empty = all.
+      `ADD COLUMN allowed_themes JSON`,
       // Online prices (migration 066). Empty until a price is typed in, so no school is ever offered a made-up one.
       `ADD COLUMN price_month_ugx INT DEFAULT NULL`,
       `ADD COLUMN price_term_ugx INT DEFAULT NULL`,
@@ -202,7 +207,7 @@ const rowToPlan = (r: any): SubscriptionPlan => ({
   price: Number(r.price || 0), installation_fee: Number(r.installation_fee || 0), currency: r.currency || 'UGX',
   billing_cycle: (BILLING_CYCLES as readonly string[]).includes(r.billing_cycle) ? r.billing_cycle : 'annual',
   installments: Math.max(1, Number(r.installments || 1)), deliverables: parse(r.deliverables, []),
-  enforce_features: Number(r.enforce_features) === 1, blocked_routes: parse(r.blocked_routes, []),
+  enforce_features: Number(r.enforce_features) === 1, blocked_routes: parse(r.blocked_routes, []), allowed_themes: allowedThemes(r.allowed_themes),
   price_month_ugx: Number(r.price_month_ugx) || null, price_term_ugx: Number(r.price_term_ugx) || null, price_year_ugx: Number(r.price_year_ugx) || null,
 });
 
@@ -264,6 +269,12 @@ export async function setPlanAccess(code: string, input: { features: string[]; e
     [JSON.stringify(input.features), input.enforce ? 1 : 0, JSON.stringify(input.blockedRoutes), code],
   );
   return getPlanByCode(code);
+}
+
+/** Save which themes schools on a plan may choose. null = all. */
+export async function setPlanThemes(code: string, themes: string[] | null): Promise<void> {
+  await ensureSubscriptionPlansSchema();
+  await query(`UPDATE subscription_plans SET allowed_themes = ? WHERE code = ?`, [themes ? JSON.stringify(themes) : null, code]);
 }
 
 /** How many (non-deleted) schools are currently on a plan code. */

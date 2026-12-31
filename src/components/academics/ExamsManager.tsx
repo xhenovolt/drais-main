@@ -59,8 +59,6 @@ export const ExamsManager: React.FC = () => {
       text: t('academicsPages.exams.noRevert', "You won't be able to revert this!"),
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#3085d6',
-      cancelButtonColor: '#d33',
       confirmButtonText: t('academicsPages.exams.yesDelete', "Yes, delete it!"),
       cancelButtonText: t('academicsPages.exams.cancel', "Cancel"),
     });
@@ -132,52 +130,52 @@ export const ExamsManager: React.FC = () => {
         </table>
       </div>
       <Transition appear show={isModalOpen} as={React.Fragment}>
-        <Dialog as="div" className="relative z-10" onClose={closeModal}>
-          <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-md" />
+        <Dialog as="div" className="relative z-50" onClose={closeModal}>
+          <div className="modal-overlay fixed inset-0 bg-black bg-opacity-50 backdrop-blur-md" />
           <div className="fixed inset-0 overflow-y-auto">
             <div className="flex items-center justify-center min-h-full p-4">
-              <Dialog.Panel className="w-full max-w-lg p-6 bg-gradient-to-br from-gray-800 via-gray-900 to-black text-white rounded-2xl shadow-2xl backdrop-blur-md">
+              <Dialog.Panel className="modal-panel w-full max-w-lg p-6 bg-gradient-to-br from-gray-800 via-gray-900 to-black text-white rounded-2xl shadow-2xl backdrop-blur-md">
                 <Dialog.Title className="text-xl font-bold text-center mb-4">{t('academicsPages.exams.addExam', "Add Exam")}</Dialog.Title>
-                <button onClick={closeModal} title={t('academicsPages.exams.close', "Close")} aria-label={t('academicsPages.exams.close', "Close")} className="absolute top-4 end-4 p-2 rounded-full bg-gray-700 hover:bg-gray-600">
-                  <X className="w-5 h-5 text-white" />
+                <button onClick={closeModal} title={t('academicsPages.exams.close', "Close")} aria-label={t('academicsPages.exams.close', "Close")} className="absolute top-4 end-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
+                  <X className="w-5 h-5" />
                 </button>
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div>
                     <label htmlFor="term_id" className="block text-sm font-medium">{t('academicsPages.exams.term', "Term")}</label>
-                    <select id="term_id" value={formData.term_id} onChange={e=>setFormData({...formData,term_id:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <select id="term_id" value={formData.term_id} onChange={e=>setFormData({...formData,term_id:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                       <option value="">{t('academicsPages.exams.selectTerm', "Select Term")}</option>
                       {list(terms).map((tm:any)=>(<option key={tm.id} value={tm.id}>{tm.name}</option>))}
                     </select>
                   </div>
                   <div>
                     <label htmlFor="class_id" className="block text-sm font-medium">{t('academicsPages.exams.class', "Class")}</label>
-                    <select id="class_id" value={formData.class_id} onChange={e=>setFormData({...formData,class_id:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <select id="class_id" value={formData.class_id} onChange={e=>setFormData({...formData,class_id:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                       <option value="">{t('academicsPages.exams.selectClass', "Select Class")}</option>
                       {list(classes).map((c:any)=>(<option key={c.id} value={c.id}>{c.name}</option>))}
                     </select>
                   </div>
                   <div>
                     <label htmlFor="subject_id" className="block text-sm font-medium">{t('academicsPages.exams.subject', "Subject")}</label>
-                    <select id="subject_id" value={formData.subject_id} onChange={e=>setFormData({...formData,subject_id:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <select id="subject_id" value={formData.subject_id} onChange={e=>setFormData({...formData,subject_id:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                       <option value="">{t('academicsPages.exams.selectSubject', "Select Subject")}</option>
                       {list(subjects).map((s:any)=>(<option key={s.id} value={s.id}>{s.name}</option>))}
                     </select>
                   </div>
                   <div>
                     <label htmlFor="name" className="block text-sm font-medium">{t('academicsPages.exams.examName', "Exam Name")}</label>
-                    <input id="name" type="text" value={formData.name} onChange={e=>setFormData({...formData,name:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="name" type="text" value={formData.name} onChange={e=>setFormData({...formData,name:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div>
                     <label htmlFor="date" className="block text-sm font-medium">{t('academicsPages.exams.date', "Date")}</label>
-                    <input id="date" type="date" value={formData.date} onChange={e=>setFormData({...formData,date:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="date" type="date" value={formData.date} onChange={e=>setFormData({...formData,date:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div>
                     <label htmlFor="start_time" className="block text-sm font-medium">{t('academicsPages.exams.startTime', "Start Time")}</label>
-                    <input id="start_time" type="time" value={formData.start_time} onChange={e=>setFormData({...formData,start_time:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="start_time" type="time" value={formData.start_time} onChange={e=>setFormData({...formData,start_time:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div>
                     <label htmlFor="end_time" className="block text-sm font-medium">{t('academicsPages.exams.endTime', "End Time")}</label>
-                    <input id="end_time" type="time" value={formData.end_time} onChange={e=>setFormData({...formData,end_time:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="end_time" type="time" value={formData.end_time} onChange={e=>setFormData({...formData,end_time:e.target.value})} className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div className="flex justify-end">
                     <button type="submit" className="px-6 py-2 bg-gradient-to-r from-green-400 to-blue-500 text-white rounded-lg shadow-md hover:shadow-lg transition-transform transform hover:scale-105">{t('academicsPages.exams.save', "Save")}</button>

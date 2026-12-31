@@ -159,7 +159,7 @@ export default function HelpSearch() {
         <div className="fixed inset-0 z-[9990] flex items-start justify-center pt-[15vh] px-4">
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="modal-overlay absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => setHelpSearchOpen(false)}
           />
 
@@ -168,7 +168,7 @@ export default function HelpSearch() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -16 }}
             transition={{ duration: 0.2 }}
-            className="relative z-10 w-full max-w-xl bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
+            className="modal-panel relative z-10 w-full max-w-xl bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
           >
             {/* Search input */}
             <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100 dark:border-gray-800">

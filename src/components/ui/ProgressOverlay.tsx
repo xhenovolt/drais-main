@@ -42,11 +42,11 @@ export default function ProgressOverlay() {
       aria-label="Operation progress"
     >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="modal-overlay absolute inset-0 bg-black/60 backdrop-blur-sm" />
 
       {/* Card */}
       <div
-        className={`relative w-full max-w-md mx-4 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border-2 ${borderColor} overflow-hidden`}
+        className={`modal-panel relative w-full max-w-md mx-4 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border-2 ${borderColor} overflow-hidden`}
       >
         {/* Header strip */}
         <div

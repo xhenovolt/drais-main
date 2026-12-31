@@ -239,7 +239,7 @@ export default function DeviceConnectionModal({ isOpen, onClose, schoolId }: Dev
     <Transition appear show={isOpen} as={React.Fragment}>
       <Dialog as="div" className="relative z-50" onClose={onClose}>
         <Transition.Child as={React.Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveTo="opacity-0">
-          <div className="fixed inset-0 bg-black bg-opacity-50" />
+          <div className="modal-overlay fixed inset-0 bg-black bg-opacity-50" />
         </Transition.Child>
 
         <div className="fixed inset-0 overflow-y-auto">
@@ -252,7 +252,7 @@ export default function DeviceConnectionModal({ isOpen, onClose, schoolId }: Dev
               leave="ease-in duration-200"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-3xl transform rounded-lg bg-card shadow-xl transition-all">
+              <Dialog.Panel className="modal-panel w-full max-w-3xl transform rounded-lg bg-card shadow-xl transition-all">
                 {/* Header */}
                 <div className="flex items-center justify-between border-b border-border px-6 py-4">
                   <Dialog.Title className="text-xl font-bold text-foreground">Device Connection Management</Dialog.Title>

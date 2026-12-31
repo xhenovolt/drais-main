@@ -44,11 +44,11 @@ export const SetupLock: React.FC<SetupLockProps> = ({
   return (
     <>
       {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50 z-40 transition-opacity" />
+      <div className="modal-overlay fixed inset-0 bg-black/50 z-40 transition-opacity" />
 
       {/* Modal */}
       <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="bg-card rounded-lg shadow-xl max-w-md w-full p-6 transform transition-all">
+        <div className="modal-panel bg-card rounded-lg shadow-xl max-w-md w-full p-6 transform transition-all">
           {/* Header */}
           <div className="flex items-center gap-3 mb-4">
             <div className="flex-shrink-0">

@@ -308,7 +308,7 @@ export default function NorthgateReportPage() {
 
       {/* ══════════════════ REPORT PANEL (scrollable, printable) ══════════════ */}
       {selectedStudent && (
-        <div className="ng-print-area fixed inset-0 bg-black/60 z-50 overflow-y-auto ng-no-print" style={{ zIndex: 9000 }}>
+        <div className="modal-overlay ng-print-area fixed inset-0 bg-black/60 z-50 overflow-y-auto ng-no-print" style={{ zIndex: 9000 }}>
           {/* Close + print controls (hidden on print) */}
           <div className="ng-no-print sticky top-0 bg-white border-b shadow flex items-center justify-between px-6 py-3 z-10" style={{ display: 'flex' }}>
             <div className="flex items-center gap-3">

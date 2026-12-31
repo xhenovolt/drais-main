@@ -13,6 +13,7 @@ import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission } from '@/lib/rbac';
 import { query } from '@/lib/db';
 import { logAudit, AuditAction } from '@/lib/audit';
+import { allowedThemes, mayUseTheme } from '@/lib/theme/school-themes';
 
 export const runtime = 'nodejs';
 
@@ -40,6 +41,14 @@ function color(v: unknown): string | null {
 const oneOf = (v: unknown, allowed: string[], fallback: string) =>
   (typeof v === 'string' && allowed.includes(v)) ? v : fallback;
 
+/** Themes this school's plan allows; null = all. No plan, or the column not added yet, also means all. */
+async function planThemes(schoolId: number): Promise<string[] | null> {
+  const rows = (await query(
+    `SELECT p.allowed_themes FROM schools s JOIN subscription_plans p ON p.code = s.subscription_plan WHERE s.id = ? LIMIT 1`, [schoolId],
+  ).catch(() => [])) as any[];
+  return allowedThemes(rows[0]?.allowed_themes);
+}
+
 export async function GET(req: NextRequest) {
   // Any authenticated member of the school may READ the visual theme (it's
   // applied to their own UI). Editing still requires school.update (PUT).
@@ -47,7 +56,7 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
   const rows = (await query(`SELECT * FROM school_theme_settings WHERE school_id = ? LIMIT 1`, [session.schoolId])) as any[];
-  return NextResponse.json({ success: true, theme: rows[0] ?? { school_id: session.schoolId, ...DEFAULTS } });
+  return NextResponse.json({ success: true, theme: rows[0] ?? { school_id: session.schoolId, ...DEFAULTS }, allowed_themes: await planThemes(session.schoolId) });
 }
 
 export async function PUT(req: NextRequest) {
@@ -74,6 +83,15 @@ export async function PUT(req: NextRequest) {
     };
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+  }
+
+  const allowed = await planThemes(session.schoolId);
+  if (allowed) {
+    const now = ((await query(`SELECT primary_color, secondary_color, accent_color FROM school_theme_settings WHERE school_id = ? LIMIT 1`, [session.schoolId])) as any[])[0];
+    const colours = (r: any) => ({ primary: r?.primary_color, secondary: r?.secondary_color, accent: r?.accent_color });
+    if (!mayUseTheme(allowed, colours(t), colours(now))) {
+      return NextResponse.json({ error: 'This theme is not part of your plan. Choose one of the themes marked as included.' }, { status: 403 });
+    }
   }
 
   await query(

@@ -947,16 +947,12 @@ export const StudentWizard:React.FC<{open:boolean; onClose:()=>void; onCreated?:
     <Transition show={open} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={handleClose}>
         <Transition.Child as={Fragment} enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0">
-          <div className="fixed inset-0 bg-gradient-to-br from-slate-900/80 via-fuchsia-900/60 to-indigo-900/80 backdrop-blur" />
+          <div className="modal-overlay fixed inset-0 bg-gradient-to-br from-slate-900/80 via-fuchsia-900/60 to-indigo-900/80 backdrop-blur" />
         </Transition.Child>
         <div className="fixed inset-0 overflow-y-auto p-4 md:p-8">
           <div className="mx-auto max-w-5xl">
             <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="ease-in duration-200" leaveFrom="opacity-100 scale-100" leaveTo="opacity-0 scale-95">
-              <Dialog.Panel className="relative rounded-3xl border border-white/15 dark:border-white/10 bg-gradient-to-br from-white/90 via-white/70 to-white/50 dark:from-slate-900/90 dark:via-slate-900/70 dark:to-slate-800/60 backdrop-blur-2xl shadow-2xl overflow-visible flex flex-col h-screen md:h-[85vh] max-h-[85vh]">
-                <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute -top-16 -right-10 w-72 h-72 bg-fuchsia-400/20 blur-3xl rounded-full" />
-                  <div className="absolute -bottom-24 -left-20 w-96 h-96 bg-indigo-500/20 blur-3xl rounded-full" />
-                </div>
+              <Dialog.Panel className="modal-panel relative rounded-3xl border border-white/15 dark:border-white/10 bg-gradient-to-br from-white/90 via-white/70 to-white/50 dark:from-slate-900/90 dark:via-slate-900/70 dark:to-slate-800/60 backdrop-blur-2xl shadow-2xl overflow-visible flex flex-col h-screen md:h-[85vh] max-h-[85vh]">
                 <div className="relative p-6 border-b border-white/30 dark:border-white/10 flex flex-wrap gap-2 flex-shrink-0 z-40">
                   {steps.map((s,i)=>(<button key={s} type="button" onClick={()=>{ if(i<step && !loading) setStep(i); }} className={`px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide transition ${i===step?'bg-gradient-to-r from-indigo-600 via-fuchsia-600 to-pink-600 text-white shadow':'bg-white/40 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300'}`}>{i+1}. {s}</button>))}
                   <div className="ml-auto flex items-center gap-3 text-xs font-medium">

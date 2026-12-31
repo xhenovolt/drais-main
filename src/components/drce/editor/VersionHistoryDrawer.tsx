@@ -69,7 +69,7 @@ export function VersionHistoryDrawer({
 
   return (
     <div className="fixed inset-0 z-[60] flex" onMouseDown={onClose}>
-      <div className="absolute inset-0 bg-black/30" />
+      <div className="modal-overlay absolute inset-0 bg-black/30" />
       <aside
         className="relative ml-auto w-full max-w-sm h-full bg-white dark:bg-slate-900 shadow-2xl border-l border-gray-200 dark:border-slate-700 flex flex-col"
         onMouseDown={e => e.stopPropagation()}

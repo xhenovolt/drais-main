@@ -725,8 +725,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-900 rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-auto"
+    <div className="modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-auto"
            onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-3 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-bold text-sm text-slate-800 dark:text-white">{title}</h2>

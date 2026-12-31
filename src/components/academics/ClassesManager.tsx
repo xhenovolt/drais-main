@@ -17,8 +17,6 @@ export const ClassesManager: React.FC = () => {
       text: 'لن تتمكن من التراجع عن هذا!',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#3085d6',
-      cancelButtonColor: '#d33',
       confirmButtonText: 'نعم، احذفه!'
     });
     if (!result.isConfirmed) return;

@@ -290,7 +290,7 @@ export default function ControlLayout({ children }: { children: React.ReactNode 
       {/* Mobile "More" drawer — the full grouped nav, off the bottom bar. */}
       {drawerOpen && (
         <div className="no-print lg:hidden fixed inset-0 z-50 flex justify-end">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setDrawerOpen(false)} />
+          <div className="modal-overlay absolute inset-0 bg-black/60" onClick={() => setDrawerOpen(false)} />
           <div className="relative w-72 max-w-[85vw] h-full bg-slate-900 border-l border-slate-800 overflow-y-auto">
             <div className="flex items-center justify-between px-4 h-14 border-b border-slate-800">
               <span className="text-sm font-semibold">Menu</span>

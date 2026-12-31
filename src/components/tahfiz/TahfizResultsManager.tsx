@@ -569,7 +569,7 @@ export default function TahfizResultsManager() {
             leave="ease-in duration-150" 
             leaveFrom="opacity-100" 
             leaveTo="opacity-0"
-            className="fixed inset-0 bg-gradient-to-br from-slate-900/80 via-fuchsia-900/60 to-indigo-900/80 backdrop-blur"
+            className="modal-overlay fixed inset-0 bg-gradient-to-br from-slate-900/80 via-fuchsia-900/60 to-indigo-900/80 backdrop-blur"
           />
           <div className="fixed inset-0 overflow-y-auto p-4 md:p-8">
             <div className="mx-auto max-w-6xl">
@@ -581,12 +581,8 @@ export default function TahfizResultsManager() {
                 leave="ease-in duration-200" 
                 leaveFrom="opacity-100 scale-100" 
                 leaveTo="opacity-0 scale-95"
-                className="relative rounded-3xl border border-white/15 dark:border-white/10 bg-gradient-to-br from-white/90 via-white/70 to-white/50 dark:from-slate-900/90 dark:via-slate-900/70 dark:to-slate-800/60 backdrop-blur-2xl shadow-2xl overflow-hidden"
+                className="modal-panel relative rounded-3xl border border-white/15 dark:border-white/10 bg-gradient-to-br from-white/90 via-white/70 to-white/50 dark:from-slate-900/90 dark:via-slate-900/70 dark:to-slate-800/60 backdrop-blur-2xl shadow-2xl overflow-hidden"
               >
-                <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute -top-20 -right-10 w-72 h-72 bg-fuchsia-400/20 blur-3xl rounded-full" />
-                  <div className="absolute -bottom-24 -left-20 w-96 h-96 bg-indigo-500/20 blur-3xl rounded-full" />
-                </div>
                 <div className="relative p-6 border-b border-white/30 dark:border-white/10 flex items-center gap-4">
                   <h2 className="text-sm font-semibold tracking-wide uppercase">{t('tahfiz_results_entry', 'Tahfiz Results Entry')}</h2>
                   {message && <span className={`text-xs font-medium ml-auto ${message==='Saved'?'text-green-600':'text-red-600'}`}>{message}</span>}

@@ -124,6 +124,8 @@ export function themeVars(t: ThemeInput): Record<string, string> {
     const sc = colorScale(brand);
     for (const fam of ['blue', 'indigo']) for (const s of SHADES) vars[`--color-${fam}-${s}`] = sc[s];
     vars['--primary'] = brand; vars['--color-primary'] = brand; vars['--ring'] = brand;
+    // Dark mode puts near-black text on --primary, which is unreadable on a deep brand colour.
+    vars['--primary-foreground'] = hexToOklch(brand).l < 0.68 ? '#ffffff' : '#0a0a0a';
   }
   const secondary = normalizeHex(t.secondary);
   if (secondary) {

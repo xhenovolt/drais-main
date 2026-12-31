@@ -323,8 +323,8 @@ export default function OfflineAttendancePage() {
       </div>
 
       {openPersonId != null && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => setOpenPersonId(null)}>
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 max-w-lg w-full max-h-[80vh] overflow-y-auto p-4 space-y-3"
+        <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => setOpenPersonId(null)}>
+          <div className="modal-panel bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 max-w-lg w-full max-h-[80vh] overflow-y-auto p-4 space-y-3"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100">

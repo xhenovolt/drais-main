@@ -138,12 +138,12 @@ const AddDocumentModal: React.FC<AddDocumentModalProps> = ({ open, onClose, onSu
   const fieldErr  = "border-red-500 dark:border-red-500";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-black/50 backdrop-blur-sm overflow-y-auto">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-black/50 backdrop-blur-sm overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl my-4 sm:my-8 max-h-[90vh] flex flex-col"
+        className="modal-panel bg-white dark:bg-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl my-4 sm:my-8 max-h-[90vh] flex flex-col"
         // Stop click-through to backdrop (which would otherwise close)
         onClick={(e) => e.stopPropagation()}
       >

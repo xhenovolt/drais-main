@@ -323,11 +323,11 @@ export default function ExpendituresPage() {
 
       {showCatModal && (
 
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[60] p-4" onClick={() => setShowCatModal(false)}>
+        <div className="modal-overlay fixed inset-0 bg-black/40 flex items-center justify-center z-[60] p-4" onClick={() => setShowCatModal(false)}>
 
           <form onSubmit={handleAddCategory} onClick={e => e.stopPropagation()}
 
-            className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 w-full max-w-sm p-5">
+            className="modal-panel bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 w-full max-w-sm p-5">
 
             <h2 className="font-bold text-gray-900 dark:text-white mb-1">New expense category</h2>
 
@@ -363,8 +363,8 @@ export default function ExpendituresPage() {
 
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md">
+        <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="modal-panel bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md">
             <h2 className="text-xl font-bold mb-4">{editingItem ? 'Edit Expense' : 'Add Expense'}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

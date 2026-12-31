@@ -27,6 +27,14 @@ export default function Page() {
         yourself, or that already has an end date, a bill or a payment, is not charged it.
       </p>
 
+      <h2>Themes</h2>
+      <p>
+        A school chooses its look in Settings, Branding: a ready-made theme or its own three colours. In{' '}
+        <Link href="/control/plans">Plans</Link>, press <b>Themes</b> on a plan to allow only some of them. Until you do, every
+        theme is allowed. DRAIS Blue is always included, and a school keeps the theme it already uses until it changes it.
+        Each person can still change their own screen in Appearance.
+      </p>
+
       <h2>When a school pays</h2>
       <ul>
         <li>Paying early, or during the grace period, adds time after the current end date. No days are lost.</li>

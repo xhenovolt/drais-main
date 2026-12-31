@@ -83,8 +83,6 @@ export const StreamsManager:React.FC = () => {
       text: t('academicsPages.streams.noRevert', "You won't be able to revert this!"),
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#3085d6',
-      cancelButtonColor: '#d33',
       confirmButtonText: t('academicsPages.streams.yesDelete', "Yes, delete it!"),
       cancelButtonText: t('academicsPages.streams.cancel', "Cancel")
     });
@@ -169,15 +167,15 @@ export const StreamsManager:React.FC = () => {
       )}
 
       <Transition appear show={isModalOpen} as={Fragment}>
-        <Dialog as="div" className="relative z-10" onClose={closeModal}>
-          <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm" />
+        <Dialog as="div" className="relative z-50" onClose={closeModal}>
+          <div className="modal-overlay fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm" />
 
           <div className="fixed inset-0 overflow-y-auto">
             <div className="flex items-center justify-center min-h-full p-4">
-              <Dialog.Panel className="w-full max-w-lg p-6 bg-gradient-to-br from-gray-800 via-gray-900 to-black text-white rounded-2xl shadow-2xl">
+              <Dialog.Panel className="modal-panel w-full max-w-lg p-6 bg-gradient-to-br from-gray-800 via-gray-900 to-black text-white rounded-2xl shadow-2xl">
                 <Dialog.Title className="text-xl font-bold text-center mb-4">{t('academicsPages.streams.addStream', "Add Stream")}</Dialog.Title>
-                <button onClick={closeModal} aria-label={t('academicsPages.streams.close', "Close")} className="absolute top-4 end-4 p-2 rounded-full bg-gray-700 hover:bg-gray-600">
-                  <X className="w-5 h-5 text-white" />
+                <button onClick={closeModal} aria-label={t('academicsPages.streams.close', "Close")} className="absolute top-4 end-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
+                  <X className="w-5 h-5" />
                 </button>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
@@ -188,7 +186,7 @@ export const StreamsManager:React.FC = () => {
                       type="text"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
 
@@ -199,7 +197,7 @@ export const StreamsManager:React.FC = () => {
                       name="class_id"
                       value={formData.class_id || ''}
                       onChange={(e) => setFormData({ ...formData, class_id: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="">{t('academicsPages.streams.selectAClass', "Select a class")}</option>
                       {classes.map((cls) => (

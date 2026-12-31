@@ -721,8 +721,8 @@ function TemplatesPanel() {
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={cancel} />
-          <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-xl w-full p-6 space-y-3">
+          <div className="modal-overlay absolute inset-0 bg-black/40" onClick={cancel} />
+          <div className="modal-panel relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-xl w-full p-6 space-y-3">
             <h3 className="text-lg font-semibold">
               {editing.school_id === null ? t('commPages.admin.tp.createOverride', "Create school override") : t('commPages.admin.tp.editTemplate', "Edit template")}
             </h3>

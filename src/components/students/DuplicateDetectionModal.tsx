@@ -84,7 +84,7 @@ export const DuplicateDetectionModal: React.FC<DuplicateDetectionModalProps> = (
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+          <div className="modal-overlay fixed inset-0 bg-black/40 backdrop-blur-sm" />
         </Transition.Child>
 
         <div className="fixed inset-0 overflow-y-auto">
@@ -98,7 +98,7 @@ export const DuplicateDetectionModal: React.FC<DuplicateDetectionModalProps> = (
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="relative w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-6 border border-gray-200 dark:border-slate-700">
+              <Dialog.Panel className="modal-panel relative w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-6 border border-gray-200 dark:border-slate-700">
                 {/* Header */}
                 <div className="flex items-start gap-4">
                   <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/30">

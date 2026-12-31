@@ -63,8 +63,8 @@ export default function BulkSmsModal({
   const input = "w-full mt-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500";
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4" onMouseDown={onClose}>
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700" onMouseDown={e => e.stopPropagation()}>
+    <div className="modal-overlay fixed inset-0 z-[95] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4" onMouseDown={onClose}>
+      <div className="modal-panel w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700" onMouseDown={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-indigo-500" />

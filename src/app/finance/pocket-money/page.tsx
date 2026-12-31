@@ -108,8 +108,8 @@ export default function PocketMoneyPage() {
 
       {/* Transaction modal */}
       {modal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setModal(null)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setModal(null)}>
+          <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-base font-semibold text-gray-900 dark:text-white capitalize">{modal.type}{modal.name ? ` — ${modal.name}` : ''}</h2>
             {!modal.studentId && (
               <div className="relative">
@@ -141,8 +141,8 @@ export default function PocketMoneyPage() {
 
       {/* Statement modal */}
       {statement && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setStatement(null)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-lg max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setStatement(null)}>
+          <div className="modal-panel bg-white dark:bg-gray-800 rounded-xl p-5 w-full max-w-lg max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3"><h2 className="text-base font-semibold text-gray-900 dark:text-white">Statement — {statement.name}</h2><button onClick={() => setStatement(null)}><X className="w-5 h-5 text-gray-400" /></button></div>
             <table className="w-full text-sm">
               <thead className="text-gray-500"><tr><th className="text-left py-1">Date</th><th className="text-left">Type</th><th className="text-right">Amount</th><th className="text-left pl-2">Note</th></tr></thead>

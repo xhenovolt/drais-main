@@ -102,3 +102,7 @@
   .control-print-area, .control-print-area * { color: #111 !important; }
   .control-print-area [class*='bg-slate'] { background: #fff !important; border-color: #d4d4d8 !important; box-shadow: none !important; }
 }
+
+/* Pop-ups share the main app's look (globals.css), in the console's colours. */
+.ctl { --modal-dim: rgb(2 6 23 / 0.7); --modal-blur: 3px; --modal-surface: var(--color-slate-900); --modal-edge: var(--color-slate-700); --popover-foreground: var(--color-slate-100); }
+.ctl[data-theme='light'] { --modal-dim: rgb(15 23 42 / 0.5); }

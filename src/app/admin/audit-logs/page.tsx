@@ -302,8 +302,8 @@ export default function AuditLogsPage() {
           mandatory and permanent, and the copy says plainly that the purge
           record itself cannot be removed. */}
       {purgeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-5 space-y-4">
+        <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="modal-panel w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-5 space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-rose-100 dark:bg-rose-900/30">
                 <Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />

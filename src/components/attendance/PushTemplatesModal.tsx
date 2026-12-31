@@ -116,8 +116,8 @@ export default function PushTemplatesModal({
   useEffect(() => { if (step === 'report') fetchReport(); }, [step, fetchReport]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2">
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2">
+      <div className="modal-panel bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <UploadCloud className="w-6 h-6 text-indigo-600" />

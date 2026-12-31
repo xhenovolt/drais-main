@@ -294,7 +294,7 @@ export const LearnerDetailsModal: React.FC<LearnerDetailsModalProps> = ({ open, 
 					leaveFrom="opacity-100"
 					leaveTo="opacity-0"
 				>
-					<div className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+					<div className="modal-overlay fixed inset-0 bg-black/40 backdrop-blur-sm" />
 				</Transition.Child>
 
 				<div className="fixed inset-0 overflow-y-auto p-4">
@@ -308,7 +308,7 @@ export const LearnerDetailsModal: React.FC<LearnerDetailsModalProps> = ({ open, 
 							leaveFrom="opacity-100 scale-100 translate-y-0"
 							leaveTo="opacity-0 scale-95 translate-y-6"
 						>
-							<Dialog.Panel className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 max-h-[90vh] overflow-hidden flex flex-col">
+							<Dialog.Panel className="modal-panel relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 max-h-[90vh] overflow-hidden flex flex-col">
 								<div className="flex items-start justify-between gap-4">
 									<div className="flex items-center gap-4">
 										<div className="relative">
