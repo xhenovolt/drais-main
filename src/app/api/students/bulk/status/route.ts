@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       [schoolId, ...student_ids]
     );
 
-    if (verification[0].cnt !== student_ids.length) {
+    if (Number(verification[0].cnt) !== student_ids.length) {
       return NextResponse.json(
         { error: 'Some students do not belong to your school' },
         { status: 403 }
@@ -66,11 +66,11 @@ export async function POST(req: NextRequest) {
 
     // Update status
     let query = `UPDATE students SET status = ?, updated_at = NOW()`;
-    const params: any[] = [status, schoolId];
+    const params: any[] = [status];
 
     if (status === 'left') {
       query += `, left_at = NOW(), left_reason = ?`;
-      params.splice(2, 0, reason);
+      params.push(reason);
     } else if (status === 'graduated') {
       query += `, left_at = NOW()`;
     }

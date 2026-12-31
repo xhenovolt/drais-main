@@ -19,9 +19,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'student_id and action are required' }, { status: 400 });
     }
 
-    const allowedActions = ['suspended', 'expelled'];
+    const allowedActions = ['suspended', 'expelled', 'active']; // active = back at school
     if (!allowedActions.includes(action)) {
-      return NextResponse.json({ success: false, error: 'action must be suspended or expelled' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'action must be suspended, expelled or active' }, { status: 400 });
     }
 
     connection = await getConnection();

@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T17:29:29.880Z",
-  "last_commit": "0475c89e99e61d539585d98e5f5490d4c0e8c98d",
+  "generated_at": "2026-12-31T17:39:16.252Z",
+  "last_commit": "26ecc30aa5d6cb45552504fb1fee29c1eb8f2d31",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11347,7 +11347,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.16",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "Suspend or expel a learner from the Students page, with a letter to print or send, and return them to school in one click; changing the status of several learners at once works again",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Suspend or expel a learner from the Students page, with a letter to print or send, and return them to school in one click; changing the status of several learners at once works again"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.15"
+  "app_version": "2.54.16"
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { X, Download, Printer, Mail, MessageCircle } from 'lucide-react';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { statusLetterHtml, statusLetterText, statusLetterTitle, type StatusLetter } from '@/lib/letters/status-letter';
 
 interface StudentBrief {
@@ -24,12 +25,16 @@ const API_BASE = '/api';
 
 const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('en-GB') : '');
 
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
+
 const FIELD = 'mt-1 block w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm';
 const BUTTON = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50';
 const PRIMARY = `${BUTTON} bg-indigo-600 text-white hover:bg-indigo-700`;
+const DANGER = `${BUTTON} bg-red-600 text-white hover:bg-red-700`;
 const SECONDARY = `${BUTTON} border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700`;
 
 export function StatusActionModal({ open, onClose, student, action, onCompleted }: Props) {
+   const { t } = useI18n();
    const [suspendFrom, setSuspendFrom] = React.useState<string>('');
    const [returnDate, setReturnDate] = React.useState<string>('');
    const [suspendReason, setSuspendReason] = React.useState<string>('');
@@ -77,10 +82,10 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
    React.useEffect(() => {
      // reset when opening
      if (open) {
-       setSuspendFrom('');
+       setSuspendFrom(today());
        setReturnDate('');
        setSuspendReason('');
-       setEffectiveDate('');
+       setEffectiveDate(today());
        setExpelReason('');
        setPermanent(false);
        setPreviewHtml('');
@@ -146,11 +151,11 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
          setSaved(true);
          if (onCompleted) onCompleted({ success: true, data });
        } else {
-         setError(data.error || 'Could not save. Please try again.');
+         setError(data.error || t('students.statusAction.failed'));
          if (onCompleted) onCompleted({ success: false, error: data.error || 'Failed' });
        }
      } catch (err: any) {
-       setError('Could not save. Check your connection and try again.');
+       setError(t('students.statusAction.failed'));
        if (onCompleted) onCompleted({ success: false, error: err.message });
      } finally {
        setLoading(false);
@@ -197,7 +202,7 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
              <Dialog.Panel className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 max-h-[90vh] overflow-auto">
                <div className="flex items-start justify-between">
                  <h3 className="text-lg font-semibold">
-                   {action === 'suspend' ? 'Suspend Learner' : 'Expel Learner'}
+                   {t(action === 'suspend' ? 'students.statusAction.suspend' : 'students.statusAction.expel')}
                  </h3>
                  <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700">
                    <X className="w-5 h-5" />
@@ -212,15 +217,15 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
                  {action === 'suspend' && (
                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                      <div>
-                       <label className="text-xs text-gray-500">Start Date</label>
+                       <label className="text-xs text-gray-500">{t('students.statusAction.start')}</label>
                        <input type="date" className={FIELD} value={suspendFrom} onChange={e => setSuspendFrom(e.target.value)} />
                      </div>
                      <div>
-                       <label className="text-xs text-gray-500">Return Date</label>
+                       <label className="text-xs text-gray-500">{t('students.statusAction.return')}</label>
                        <input type="date" className={FIELD} value={returnDate} onChange={e => setReturnDate(e.target.value)} />
                      </div>
                      <div>
-                       <label className="text-xs text-gray-500">Reason</label>
+                       <label className="text-xs text-gray-500">{t('students.statusAction.reason')}</label>
                        <input className={FIELD} value={suspendReason} onChange={e => setSuspendReason(e.target.value)} />
                      </div>
                    </div>
@@ -229,53 +234,53 @@ export function StatusActionModal({ open, onClose, student, action, onCompleted 
                  {action === 'expel' && (
                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                      <div>
-                       <label className="text-xs text-gray-500">Effective Date</label>
+                       <label className="text-xs text-gray-500">{t('students.statusAction.effective')}</label>
                        <input type="date" className={FIELD} value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} />
                      </div>
                      <div>
-                       <label className="text-xs text-gray-500">Permanent?</label>
+                       <label className="text-xs text-gray-500">{t('students.statusAction.permanent')}</label>
                        <div className="mt-1">
                          <label className="inline-flex items-center gap-2">
                            <input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} />
-                           <span className="text-sm">Permanently barred</span>
+                           <span className="text-sm">{t('students.statusAction.barred')}</span>
                          </label>
                        </div>
                      </div>
                      <div>
-                       <label className="text-xs text-gray-500">Reason</label>
+                       <label className="text-xs text-gray-500">{t('students.statusAction.reason')}</label>
                        <input className={FIELD} value={expelReason} onChange={e => setExpelReason(e.target.value)} />
                      </div>
                    </div>
                  )}
  
                  <div className="flex flex-wrap items-center gap-3">
-                   <button onClick={() => { buildPreview(); }} className={SECONDARY}>Preview</button>
+                   <button onClick={() => { buildPreview(); }} className={SECONDARY}>{t('students.statusAction.preview')}</button>
                    <button
                      onClick={async () => {
                        buildPreview();
                        await submitAction();
                      }}
-                     className={PRIMARY}
+                     className={action === 'expel' ? DANGER : PRIMARY}
                      disabled={loading || saved}
                    >
-                     {loading ? 'Saving...' : saved ? 'Saved' : action === 'suspend' ? 'Suspend learner' : 'Expel learner'}
+                     {loading ? t('students.statusAction.saving') : saved ? t('students.statusAction.saved') : t(action === 'suspend' ? 'students.statusAction.suspend' : 'students.statusAction.expel')}
                    </button>
                    <>
-                     <button onClick={openPreviewWindow} className={SECONDARY}><Printer className="w-4 h-4" /> Print</button>
-                     <button onClick={downloadLetter} className={SECONDARY}><Download className="w-4 h-4" /> Download</button>
-                     <button onClick={sendWhatsApp} className={SECONDARY}><MessageCircle className="w-4 h-4" /> WhatsApp</button>
-                     <button onClick={sendEmail} className={SECONDARY}><Mail className="w-4 h-4" /> Email</button>
+                     <button onClick={openPreviewWindow} className={SECONDARY}><Printer className="w-4 h-4" /> {t('students.statusAction.print')}</button>
+                     <button onClick={downloadLetter} className={SECONDARY}><Download className="w-4 h-4" /> {t('students.statusAction.download')}</button>
+                     <button onClick={sendWhatsApp} className={SECONDARY}><MessageCircle className="w-4 h-4" /> {t('students.statusAction.whatsapp')}</button>
+                     <button onClick={sendEmail} className={SECONDARY}><Mail className="w-4 h-4" /> {t('students.statusAction.email')}</button>
                    </>
                  </div>
  
                  {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-                 {saved && <p role="status" className="text-sm text-green-700 dark:text-green-400">Saved. You can now print, download or send the letter.</p>}
+                 {saved && <p role="status" className="text-sm text-green-700 dark:text-green-400">{t('students.statusAction.savedHint')}</p>}
  
                  <div className="mt-4">
-                   <h4 className="text-sm font-semibold mb-2">Letter Preview</h4>
+                   <h4 className="text-sm font-semibold mb-2">{t('students.statusAction.letterPreview')}</h4>
                    {previewHtml
-                     ? <iframe title="Letter preview" sandbox="" srcDoc={previewHtml} className="w-full h-96 border rounded bg-white" />
-                     : <p className="text-sm italic text-gray-500">No preview yet. Choose Preview.</p>}
+                     ? <iframe title={t('students.statusAction.letterPreview')} sandbox="" srcDoc={previewHtml} className="w-full h-96 border rounded bg-white" />
+                     : <p className="text-sm italic text-gray-500">{t('students.statusAction.noPreview')}</p>}
                  </div>
                </div>
              </Dialog.Panel>

@@ -678,7 +678,10 @@
         "enrollStudent": "Enroll student",
         "clickToEdit": "Click to edit",
         "programTitle": "Program: {{name}}",
-        "feeTitle": "Charged: {{charged}} · Paid: {{paid}}"
+        "feeTitle": "Charged: {{charged}} · Paid: {{paid}}",
+        "suspend": "Suspend",
+        "expel": "Expel",
+        "returnToSchool": "Return to school"
       },
       "showingRange": "Showing {{from}}–{{to}} of {{total}}",
       "bulkMessageHint": "Sends to the guardians of the selected learners ({{count}}). The school SMS prefix is added automatically.",
@@ -2187,6 +2190,29 @@
         "pending": "pending"
       },
       "refresh": "refresh"
+    },
+    "statusAction": {
+      "suspend": "Suspend learner",
+      "expel": "Expel learner",
+      "saving": "Saving...",
+      "saved": "Saved",
+      "start": "Start Date",
+      "return": "Return Date",
+      "reason": "Reason",
+      "effective": "Effective Date",
+      "permanent": "Permanent?",
+      "barred": "Permanently barred",
+      "preview": "Preview",
+      "print": "Print",
+      "download": "Download",
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "letterPreview": "Letter Preview",
+      "noPreview": "No preview yet. Choose Preview.",
+      "savedHint": "Saved. You can now print, download or send the letter.",
+      "failed": "Could not save. Check your connection and try again.",
+      "returnBody": "{{name}} will be active again.",
+      "returned": "{{name}} is active again."
     }
   },
   "common": {

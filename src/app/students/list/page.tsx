@@ -26,6 +26,8 @@ import {
   Camera,
   Loader,
   UserPlus,
+  UserX,
+  Ban,
   GraduationCap,
   FileDown,
   Check,
@@ -43,6 +45,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import ReassignClassModal from '../_client/ReassignClassModal';
 import QuickEditDrawer, { type QuickEditLearner } from '@/components/students/QuickEditDrawer';
+import { StatusActionModal } from '@/components/students/StatusActionModal';
 import LearnerSnapshotModal from '@/components/students/LearnerSnapshotModal';
 import BulkSmsModal from '@/components/students/BulkSmsModal';
 import LearnerOverview from '@/components/students/LearnerOverview';
@@ -94,7 +97,16 @@ interface Student {
   // Stable per-student day/boarding classification (students.residency_status,
   // migration 048) — separate from study_mode_id, which is per-enrollment.
   residency_status?: 'day' | 'boarding' | null;
+  /** The learner's own status: `status` on the admitted list, `student_status` on the enrolled one. */
+  status?: string;
+  student_status?: string;
 }
+
+/** 'suspended' or 'expelled' when the learner is out of school, else null. */
+const outOfSchool = (s: Student): string | null => {
+  const own = s.status ?? s.student_status;
+  return own === 'suspended' || own === 'expelled' ? own : null;
+};
 
 interface EnrolledStudent extends Student {
   enrollment_id: number;
@@ -169,6 +181,7 @@ export default function StudentsListPage() {
   const [bulkStatusBusy, setBulkStatusBusy] = useState(false);
   const [showBulkResidencyMenu, setShowBulkResidencyMenu] = useState(false);
   const [bulkResidencyBusy, setBulkResidencyBusy] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<{ student: Student; action: 'suspend' | 'expel' } | null>(null);
   const [snapshot, setSnapshot] = useState<{ id: number; name: string } | null>(null);
   const [showBulkSms, setShowBulkSms] = useState(false);
   const [showBulkMessage, setShowBulkMessage] = useState(false);
@@ -1123,6 +1136,38 @@ export default function StudentsListPage() {
     setShowExportMenu(false);
   };
 
+  const setLearnerStatus = (id: number, status: string) => {
+    setEnrolledStudents(prev => prev.map(s => (s.id === id ? { ...s, status } : s)));
+    setAdmittedStudents(prev => prev.map(s => (s.id === id ? { ...s, status } : s)));
+  };
+
+  // Back at school after a suspension, or after an expulsion made by mistake.
+  const handleReturnToSchool = async (student: Student) => {
+    const name = `${safeString(student.first_name)} ${safeString(student.last_name)}`;
+    if (!(await confirmAction(t('students.list.row.returnToSchool'), t('students.statusAction.returnBody', { name }), t('students.list.row.returnToSchool')))) return;
+    try {
+      await apiFetch('/api/students/status-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: student.id, action: 'active' }),
+        successMessage: t('students.statusAction.returned', { name }),
+      });
+      setLearnerStatus(student.id, 'active');
+    } catch (error) {
+      logger.error('Return to school error:', error);
+    }
+  };
+
+  /** Row menu: suspend and expel, or return to school when the learner is out. */
+  const statusItems = (student: Student) => {
+    const out = outOfSchool(student);
+    return [
+      ...(out ? [{ label: t('students.list.row.returnToSchool'), icon: <UserPlus className="w-3.5 h-3.5 text-emerald-500" />, onClick: () => handleReturnToSchool(student) }] : []),
+      ...(!out ? [{ label: t('students.list.row.suspend'), icon: <Ban className="w-3.5 h-3.5 text-amber-500" />, onClick: () => setStatusTarget({ student, action: 'suspend' }) }] : []),
+      ...(out !== 'expelled' ? [{ label: t('students.list.row.expel'), icon: <UserX className="w-3.5 h-3.5 text-rose-500" />, onClick: () => setStatusTarget({ student, action: 'expel' }), danger: true }] : []),
+    ];
+  };
+
   // Bulk status change — uses the existing /api/students/bulk/status endpoint.
   const handleBulkStatus = async (status: string) => {
     if (selectedIds.size === 0) { showToast('error', t('students.list.toast.selectLearnersFirst')); return; }
@@ -2063,7 +2108,7 @@ export default function StudentsListPage() {
 
                       {/* Status badge */}
                       <td className="px-3 py-2.5">
-                        <StatusBadge status={(student as any).status ?? (activeTab === 'enrolled' ? (enrolled.enrollment_status ?? 'active') : 'admitted')} />
+                        <StatusBadge status={outOfSchool(student) ?? (student as any).status ?? (activeTab === 'enrolled' ? (enrolled.enrollment_status ?? 'active') : 'admitted')} />
                       </td>
 
                       {/* Gender (inline editable for quick correction) */}
@@ -2138,6 +2183,7 @@ export default function StudentsListPage() {
                               <RowMore
                                 items={[
                                   { label: t('students.list.row.feesLedger'),  icon: <DollarSign className="w-3.5 h-3.5 text-emerald-500" />, href: `/students/${student.id}/fees` },
+                                  ...statusItems(student),
                                   { label: t('students.list.row.softDelete'),  icon: <Trash2     className="w-3.5 h-3.5 text-rose-500" />,    onClick: () => handleDeleteStudent(student.id), danger: true },
                                 ]}
                               />
@@ -2149,6 +2195,7 @@ export default function StudentsListPage() {
                               </button>
                               <RowMore
                                 items={[
+                                  ...statusItems(student),
                                   { label: t('students.list.row.softDelete'),         icon: <Trash2 className="w-3.5 h-3.5 text-rose-500" />, onClick: () => handleDeleteStudent(student.id), danger: true },
                                   { label: t('students.list.row.permanentDelete'),  icon: <X      className="w-3.5 h-3.5 text-rose-600" />, onClick: () => handlePermanentDelete(student.id, `${student.first_name} ${student.last_name}`), danger: true },
                                 ]}
@@ -2460,6 +2507,16 @@ export default function StudentsListPage() {
           }}
         />
       )}
+
+      <StatusActionModal
+        open={!!statusTarget}
+        student={statusTarget?.student ?? null}
+        action={statusTarget?.action ?? null}
+        onClose={() => setStatusTarget(null)}
+        onCompleted={(res) => {
+          if (res.success && statusTarget) setLearnerStatus(statusTarget.student.id, statusTarget.action === 'suspend' ? 'suspended' : 'expelled');
+        }}
+      />
 
       {/* BULK PHOTO UPLOAD MODAL */}
       <BulkPhotoUploadModal
