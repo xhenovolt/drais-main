@@ -32,6 +32,7 @@ export interface DocMeta {
 }
 
 export const SECTION_ORDER = [
+  'Running DRAIS',
   'Reference',
   'Learn',
   'Foundations',
@@ -44,6 +45,63 @@ export const SECTION_ORDER = [
 ] as const;
 
 export const DOCS: DocMeta[] = [
+  // ── Running DRAIS ──────────────────────────────────────────────────────────
+  // For the people who run the business. Plain words, no code.
+  {
+    slug: 'operate-start',
+    section: 'Running DRAIS',
+    title: 'Start here',
+    blurb: 'Where everything is, what is switched off until you switch it on, and how to start taking payments.',
+    topics: ['operators'],
+    keywords: ['start', 'switch', 'settings', 'setup', 'marzpay', 'keys', 'where', 'menu', 'theme', 'dark', 'light', 'guide', 'admin guide'],
+    minutes: 4,
+  },
+  {
+    slug: 'operate-subscriptions',
+    section: 'Running DRAIS',
+    title: 'Subscriptions and payments',
+    blurb: 'Plans and online prices, what happens when a school expires, reminders, and finding a payment.',
+    topics: ['operators', 'subscriptions'],
+    keywords: ['subscription', 'expired', 'expiry', 'grace', 'renew', 'renewal', 'extend', 'plan', 'price', 'installation fee', 'payment', 'receipt', 'recheck', 'review', 'pending', 'card', 'visa', 'reminder', 'charged'],
+    minutes: 6,
+  },
+  {
+    slug: 'operate-money',
+    section: 'Running DRAIS',
+    title: 'Withdrawals, bills and pay',
+    blurb: 'Limits, approved accounts, MarzPay fees, bills and airtime, staff pay, and a withdrawal that looks stuck.',
+    topics: ['operators', 'money'],
+    keywords: ['withdraw', 'withdrawal', 'limit', 'limits', 'bank', 'mobile money', 'fee', 'balance', 'wallet', 'electricity', 'umeme', 'yaka', 'light', 'water', 'nwsc', 'dstv', 'gotv', 'airtime', 'data', 'salary', 'pay', 'authenticator', 'stuck', 'mark as not sent'],
+    minutes: 7,
+  },
+  {
+    slug: 'operate-machines',
+    section: 'Running DRAIS',
+    title: 'Attendance machines',
+    blurb: 'Machines that follow the subscription, the extra fee, adding and moving a machine, and bringing back scans.',
+    topics: ['operators', 'machines'],
+    keywords: ['machine', 'device', 'licence', 'license', 'activation', 'serial number', 'claim', 'block', 'release', 'transfer', 'scans kept', 'secret address', 'extra machine', 'fee'],
+    minutes: 5,
+  },
+  {
+    slug: 'operate-sms',
+    section: 'Running DRAIS',
+    title: 'SMS providers',
+    blurb: 'Adding EgoSMS or another provider, the fallback, low balance warnings, school routes and prices.',
+    topics: ['operators', 'sms'],
+    keywords: ['sms', 'provider', 'egosms', 'yoola', 'ugatext', 'africas talking', 'fallback', 'balance', 'delivery report', 'sandbox', 'sender', 'routing', 'price', 'not delivered', 'no message'],
+    minutes: 5,
+  },
+  {
+    slug: 'operate-access',
+    section: 'Running DRAIS',
+    title: 'People and access',
+    blurb: 'What each operator may do, helping someone who cannot sign in, entering a school, and database changes.',
+    topics: ['operators', 'access'],
+    keywords: ['operator', 'permission', 'preset', 'super admin', 'forgot password', 'otp', 'code', 'locked', 'unlock', 'cannot login', 'cannot sign in', 'impersonate', 'open school', 'demo', 'migrations'],
+    minutes: 5,
+  },
+
   // ── Reference ───────────────────────────────────────────────────────────────
   // Generated from the source on every build (scripts/devdocs/), plus
   // hand-written guides on chosen routes (routes/guide-index.ts).
@@ -373,6 +431,15 @@ export const DOCS: DocMeta[] = [
     topics: ['control', 'operations'],
     keywords: ['xhenvolt', 'operator', 'tenant', 'provisioning', 'billing', 'invoice', 'subscription', 'dunning', 'impersonation', 'suspend', 'hard delete', 'platform_jobs', 'health', 'totp', 'drais_control'],
     minutes: 13,
+  },
+  {
+    slug: 'payments',
+    section: 'Modules',
+    title: 'Payments, subscriptions and machines',
+    blurb: 'How money enters and leaves DRAIS exactly once, and how subscriptions and machine licences hang off it.',
+    topics: ['money', 'architecture'],
+    keywords: ['marzpay', 'payment', 'callback', 'webhook', 'fulfil', 'purpose', 'startpayment', 'settle', 'idempotency', 'wallet_withdrawals', 'online_payments', 'effectivelimit', 'machinegate', 'subscription', 'grace', 'expired', 'reauthenticate', 'exactly once'],
+    minutes: 9,
   },
   {
     slug: 'module-portal',

@@ -245,7 +245,7 @@ export default function ControlDoc({ slug, children }: { slug: string; children:
 
         <main className="flex-1 min-w-0">
           <article
-            className="prose prose-invert max-w-none
+            className="prose prose-invert max-w-none prose-code:before:content-none prose-code:after:content-none
               prose-headings:font-extrabold
               prose-h2:text-2xl prose-h2:mt-9 prose-h2:mb-4 prose-h2:text-slate-100
               prose-h3:text-lg prose-h3:mt-6 prose-h3:mb-2.5 prose-h3:text-slate-200

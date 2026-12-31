@@ -61,8 +61,9 @@ export default function Page() {
       <h2>Building a role</h2>
 
       <p>
-        Permissions are shown as a tree grouped by area. Most areas have a <strong>view</strong> and a
-        <strong> manage</strong> permission — view lets someone look, manage lets them change.
+        Open a role to allow or block each page and each action in it. Only your school&apos;s Super Admin can do this, and it
+        applies to everyone with that role. Most areas have a <strong>view</strong> and a <strong>manage</strong> permission — view lets
+        someone look, manage lets them change.
       </p>
 
       <Callout kind="tip" title="Grant a whole area rather than ticking boxes">
@@ -104,6 +105,13 @@ export default function Page() {
           ends. <strong>Do not delete the user</strong> — that would obscure the history of what they did.
         </p>
       </Callout>
+
+      <h2>Someone forgot their password</h2>
+      <p>
+        On the sign-in page they press <strong>Forgot password?</strong> and enter their email. A 6-digit code comes by SMS to the phone number on
+        their account or staff record, and works for 10 minutes. So keep phone numbers up to date. Without a number, a Super Admin
+        can set a new password under Users.
+      </p>
 
       <h2>Modules — a separate control</h2>
 

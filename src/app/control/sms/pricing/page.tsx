@@ -67,7 +67,7 @@ export default function SmsPricingPage() {
     <div className="space-y-5 max-w-6xl">
       <div>
         <Link href="/control/sms" className="text-xs text-slate-400 hover:text-slate-200">← SMS</Link>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2 mt-1"><Wallet className="w-6 h-6 text-indigo-400" /> SMS pricing &amp; top-ups</h1>
+        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2 mt-1"><Wallet className="w-6 h-6 text-indigo-400" /> SMS pricing &amp; top-ups</h1>
         <p className="text-sm text-slate-400 mt-1 max-w-3xl">
           Set what each SMS costs. A school that pays UGX 300,000 at UGX 30 per SMS receives 10,000 SMS, automatically, as soon as MarzPay confirms the payment.
           Schools buy on their own <b>Buy SMS</b> page — no need to contact you first.
@@ -82,8 +82,8 @@ export default function SmsPricingPage() {
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-2">
-              <h2 className="text-sm font-semibold text-white">Default price per SMS</h2>
-              <div className="text-2xl font-bold text-white">UGX {fmt(data.defaultPriceUgx)}</div>
+              <h2 className="text-sm font-semibold text-slate-100">Default price per SMS</h2>
+              <div className="text-2xl font-bold text-slate-100">UGX {fmt(data.defaultPriceUgx)}</div>
               <div className="text-xs text-slate-400">Costs us about UGX {fmt(data.internalCostUgx)}. Used by every school without its own price.</div>
               <div className="flex gap-2">
                 <input className={`${input} w-28`} inputMode="numeric" placeholder="30" value={defaultPrice} onChange={(e) => setDefaultPrice(e.target.value)} disabled={!can} />
@@ -92,7 +92,7 @@ export default function SmsPricingPage() {
               </div>
             </section>
             <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-2">
-              <h2 className="text-sm font-semibold text-white">MarzPay connection</h2>
+              <h2 className="text-sm font-semibold text-slate-100">MarzPay connection</h2>
               <div className={`text-sm flex items-center gap-1 ${data.marzConfigured ? 'text-emerald-400' : 'text-red-300'}`}>
                 {data.marzConfigured ? <CheckCircle2 className="w-4 h-4" /> : <CircleAlert className="w-4 h-4" />}
                 {data.marzConfigured ? 'Credentials are set on the server' : 'Credentials are not set (MARZPAY_API_KEY / MARZPAY_API_SECRET)'}
@@ -102,14 +102,14 @@ export default function SmsPricingPage() {
               <div className="text-xs text-slate-500">Checking never moves money.</div>
             </section>
             <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-1">
-              <h2 className="text-sm font-semibold text-white">Received through the app</h2>
-              <div className="text-2xl font-bold text-white">UGX {fmt(data.totals.paidUgx)}</div>
+              <h2 className="text-sm font-semibold text-slate-100">Received through the app</h2>
+              <div className="text-2xl font-bold text-slate-100">UGX {fmt(data.totals.paidUgx)}</div>
               <div className="text-xs text-slate-400">{fmt(data.totals.sms)} SMS sold{data.totals.needsReview > 0 ? ` · ${data.totals.needsReview} payment(s) need your review` : ''}</div>
             </section>
           </div>
 
           <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-3">
-            <h2 className="text-sm font-semibold text-white">Price per school {can ? '' : '(view only)'}</h2>
+            <h2 className="text-sm font-semibold text-slate-100">Price per school {can ? '' : '(view only)'}</h2>
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-xs text-slate-400">Price per SMS (UGX)
                 <input className={`${input} block mt-1 w-32`} inputMode="numeric" placeholder="e.g. 25" value={schoolPrice} onChange={(e) => setSchoolPrice(e.target.value)} disabled={!can} />
@@ -164,7 +164,7 @@ export default function SmsPricingPage() {
           </section>
 
           <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-2">
-            <div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-white">Recent purchases</h2><button onClick={() => mutate()} className="text-xs text-slate-300 inline-flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button></div>
+            <div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-slate-100">Recent purchases</h2><button onClick={() => mutate()} className="text-xs text-slate-300 inline-flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button></div>
             {/* Cards on phone, table from md up */}
             <div className="md:hidden space-y-2">
               {data.recent.map((t) => {

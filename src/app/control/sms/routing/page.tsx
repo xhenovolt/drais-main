@@ -100,7 +100,7 @@ export default function SmsRoutingPage() {
     <div className="space-y-5 max-w-6xl">
       <div>
         <Link href="/control/sms" className="text-xs text-slate-400 hover:text-slate-200">← SMS</Link>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2 mt-1"><ShieldCheck className="w-6 h-6 text-indigo-400" /> School SMS routing</h1>
+        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2 mt-1"><ShieldCheck className="w-6 h-6 text-indigo-400" /> School SMS routing</h1>
         <p className="text-sm text-slate-400 mt-1 max-w-3xl">
           Choose a configured provider for one school, a selection, or all schools. You can also use{' '}
           <b>the same provider as another school</b> — no password is copied; it simply follows that school&apos;s account. Schools left on
@@ -114,7 +114,7 @@ export default function SmsRoutingPage() {
       {data && (
         <>
           <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-3">
-            <h2 className="text-sm font-semibold text-white">Change routing {canManage ? '' : '(view only)'}</h2>
+            <h2 className="text-sm font-semibold text-slate-100">Change routing {canManage ? '' : '(view only)'}</h2>
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-xs text-slate-400">Send messages through
                 <select disabled={!canManage} value={mode} onChange={(e) => setMode(e.target.value as Mode)} className={`${inputClass} block mt-1`}>

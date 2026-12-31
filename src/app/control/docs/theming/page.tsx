@@ -197,6 +197,17 @@ export default function Page() {
         ]}
       />
 
+      <h2>The Control Center</h2>
+
+      <p>
+        <code>/control</code> has the same look through one file, <code>src/app/control/control-theme.css</code>. Its pages use plain slate, indigo and status classes,
+        written as if for a dark page. Inside <code>.ctl</code> the file sets the variables behind those classes: indigo becomes DRAIS blue,
+        and in light mode the slate scale turns around. So a new Control Center page needs no <code>dark:</code> classes.
+      </p>
+      <p>
+        Use <code>text-slate-100</code> for headings. <code>text-white</code> is only for text on a coloured button, or it disappears in light mode.
+      </p>
+
       <h2>Common mistakes</h2>
 
       <Table

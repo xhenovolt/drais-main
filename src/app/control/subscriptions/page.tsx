@@ -38,7 +38,7 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <h1 className="text-2xl font-bold text-white flex items-center gap-2"><CalendarClock className="w-6 h-6 text-indigo-400" /> Subscriptions</h1>
+      <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><CalendarClock className="w-6 h-6 text-indigo-400" /> Subscriptions</h1>
       {isLoading && <p className="text-slate-400 text-sm flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</p>}
       {error && <p className="text-red-300 text-sm">{(error as Error).message}</p>}
       {data && (

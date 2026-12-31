@@ -1,0 +1,104 @@
+/* ─── The Control Center's look ─────────────────────────────────────────────
+   Every page in /control is written with Tailwind's slate, indigo, emerald, rose,
+   amber, sky, red and orange classes. Tailwind draws those from --color-* variables,
+   so this file gives the whole console the look of the main DRAIS app by setting
+   the variables inside `.ctl`. Pages need no light: or dark: classes of their own.
+
+   · Indigo is the brand colour, so it is DRAIS blue here (same as --primary).
+   · Light turns the slate scale around: 950 is the page, 900 a card, 800 a line,
+     100 the main text. The pale text steps of each colour become dark ones.
+   · Buttons keep the 500 to 700 steps, which carry white text in every theme.
+
+   Write headings as text-slate-100, never text-white: white is only for text on
+   a coloured button.
+   ─────────────────────────────────────────────────────────────────────────── */
+.ctl {
+  color-scheme: dark;
+  --color-indigo-50: #eff6ff;
+  --color-indigo-100: #dbeafe;
+  --color-indigo-200: #bfdbfe;
+  --color-indigo-300: #93c5fd;
+  --color-indigo-400: #60a5fa;
+  --color-indigo-500: #3b82f6;
+  --color-indigo-600: #2563eb;
+  --color-indigo-700: #1d4ed8;
+  --color-indigo-800: #1e40af;
+  --color-indigo-900: #1e3a8a;
+  --color-indigo-950: #172554;
+
+  --color-slate-500: #8593a8; --color-slate-600: #7b8aa1; /* small print, a little brighter than Tailwind's */
+
+  /* The main app's own tokens, for components shared with it (logo, inputs). */
+  --color-background: #020617; --color-foreground: #ededed;
+  --color-card: #0f172a;       --color-card-foreground: #e2e8f0;
+  --color-muted: #1e293b;      --color-muted-foreground: #94a3b8;
+  --color-border: #1e293b;     --color-primary: #3b82f6;
+  background: var(--color-slate-950);
+  color: var(--color-slate-100);
+}
+
+/* Documentation text takes the theme's colours too. */
+.ctl .prose {
+  --tw-prose-body: var(--color-slate-300);   --tw-prose-headings: var(--color-slate-100); --tw-prose-lead: var(--color-slate-300);
+  --tw-prose-links: var(--color-indigo-400); --tw-prose-bold: var(--color-slate-100);     --tw-prose-counters: var(--color-slate-400);
+  --tw-prose-bullets: var(--color-slate-500); --tw-prose-hr: var(--color-slate-800);      --tw-prose-quotes: var(--color-slate-200);
+  --tw-prose-quote-borders: var(--color-slate-700); --tw-prose-captions: var(--color-slate-400); --tw-prose-code: var(--color-indigo-300);
+  --tw-prose-pre-code: var(--color-slate-200); --tw-prose-pre-bg: var(--color-slate-950);
+  --tw-prose-th-borders: var(--color-slate-700); --tw-prose-td-borders: var(--color-slate-800);
+}
+
+/* ── Light: the default, as in DRAIS ─────────────────────────────────────── */
+.ctl[data-theme='light'] {
+  color-scheme: light;
+  --color-slate-50: #020617;  --color-slate-100: #0f172a; --color-slate-200: #1e293b;
+  --color-slate-300: #334155; --color-slate-400: #475569; --color-slate-500: #64748b;
+  --color-slate-600: #64748b; --color-slate-700: #cbd5e1; --color-slate-800: #e2e8f0;
+  --color-slate-900: #ffffff; --color-slate-950: #f9fafb;
+  --color-gray-400: #6b7280;
+  --color-indigo-100: #1e40af; --color-indigo-200: #1e40af; --color-indigo-300: #1d4ed8; --color-indigo-400: #2563eb;
+  --color-indigo-800: #bfdbfe; --color-indigo-900: #dbeafe; --color-indigo-950: #eff6ff;
+  --color-emerald-100: #065f46; --color-emerald-200: #065f46; --color-emerald-300: #047857; --color-emerald-400: #047857;
+  --color-emerald-800: #a7f3d0; --color-emerald-900: #d1fae5; --color-emerald-950: #ecfdf5;
+  --color-rose-100: #9f1239; --color-rose-200: #9f1239; --color-rose-300: #be123c; --color-rose-400: #be123c;
+  --color-rose-800: #fecdd3; --color-rose-900: #ffe4e6; --color-rose-950: #fff1f2;
+  --color-red-100: #991b1b; --color-red-200: #991b1b; --color-red-300: #b91c1c; --color-red-400: #b91c1c;
+  --color-red-800: #fecaca; --color-red-900: #fee2e2; --color-red-950: #fef2f2;
+  --color-amber-100: #92400e; --color-amber-200: #92400e; --color-amber-300: #b45309; --color-amber-400: #b45309;
+  --color-amber-800: #fde68a; --color-amber-900: #fef3c7; --color-amber-950: #fffbeb;
+  --color-orange-100: #9a3412; --color-orange-200: #9a3412; --color-orange-300: #c2410c; --color-orange-400: #c2410c;
+  --color-orange-800: #fed7aa; --color-orange-900: #ffedd5; --color-orange-950: #fff7ed;
+  --color-sky-100: #075985; --color-sky-200: #075985; --color-sky-300: #0369a1; --color-sky-400: #0369a1;
+  --color-sky-800: #bae6fd; --color-sky-900: #e0f2fe; --color-sky-950: #f0f9ff;
+
+  --color-background: #ffffff; --color-foreground: #171717;
+  --color-card: #ffffff;       --color-card-foreground: #171717;
+  --color-muted: #f1f5f9;      --color-muted-foreground: #64748b;
+  --color-border: #e2e8f0;     --color-primary: #2563eb;
+}
+
+/* Fields are white, and grey buttons and panels lighter than the lines around them. */
+.ctl[data-theme='light'] :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) { background-color: #fff; }
+.ctl[data-theme='light'] .bg-slate-800:not(:hover) { background-color: #f1f5f9; }
+
+/* ── High contrast ───────────────────────────────────────────────────────── */
+.ctl[data-theme='contrast'] {
+  --color-slate-50: #fff;  --color-slate-100: #fff; --color-slate-200: #fff; --color-slate-300: #fff;
+  --color-slate-400: #fff; --color-slate-500: #fff; --color-slate-600: #fff; --color-slate-700: #fff;
+  --color-slate-800: #fff; --color-slate-900: #000; --color-slate-950: #000;
+  --color-indigo-200: #dbeafe; --color-indigo-300: #bfdbfe; --color-indigo-400: #bfdbfe;
+  --color-foreground: #fff; --color-card: #000; --color-muted-foreground: #fff; --color-border: #fff; --color-primary: #93c5fd;
+}
+/* White lines and text need the 700 and 800 steps, so surfaces drawn with them go black. */
+.ctl[data-theme='contrast'] [role='switch'] { outline: 1px solid #fff; }
+.ctl[data-theme='contrast'] [class*='bg-slate-'] { background-color: #000 !important; }
+
+/* The page scrolls under the sticky header, so jumps stop below it. */
+:root:has(.ctl) { scroll-padding-top: calc(3.5rem + 1rem); }
+
+/* ── Print: a clean white sheet ──────────────────────────────────────────── */
+@media print {
+  .no-print { display: none !important; }
+  .control-print-area { background: #fff !important; }
+  .control-print-area, .control-print-area * { color: #111 !important; }
+  .control-print-area [class*='bg-slate'] { background: #fff !important; border-color: #d4d4d8 !important; box-shadow: none !important; }
+}

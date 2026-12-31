@@ -43,7 +43,7 @@ export default function PayPage() {
   return (
     <div className="space-y-5 max-w-5xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Banknote className="w-6 h-6 text-indigo-400" /> Pay</h1>
+        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><Banknote className="w-6 h-6 text-indigo-400" /> Pay</h1>
         <button onClick={() => mutate()} disabled={isValidating} className={`${plain} inline-flex items-center gap-1.5`}><RefreshCw className={`w-3.5 h-3.5 ${isValidating ? 'animate-spin' : ''}`} /> Refresh</button>
       </div>
       {error && <Banner>{(error as Error).message}</Banner>}
@@ -55,7 +55,7 @@ export default function PayPage() {
       {data && (!data.staff || data.mine.owedUgx > 0 || data.mine.added.length > 0 || data.mine.sent.length > 0) && (
         <section className={`${card} p-5 space-y-4`}>
           <h2 className="text-sm font-semibold text-slate-100">My pay</h2>
-          <div><div className="text-xs text-slate-400">Ready to withdraw</div><div className="text-3xl font-bold text-white tabular-nums">{ugx(data.mine.owedUgx)}</div></div>
+          <div><div className="text-xs text-slate-400">Ready to withdraw</div><div className="text-3xl font-bold text-slate-100 tabular-nums">{ugx(data.mine.owedUgx)}</div></div>
           {data.mine.owedUgx > 0 && (data.mine.accounts.some((a) => a.active) ? data.configured && !blocked && <MyWithdraw pay={data.mine} onAsk={open} />
             : <p className="text-sm text-amber-200">You have no account to withdraw to yet. Ask a super admin to add your mobile money number or bank account.</p>)}
           <History pay={data.mine} onRecheck={(reference) => run({ action: 'recheck', reference }, (r) => `MarzPay's answer: ${LABEL[r.withdrawal.status].toLowerCase()}.`)} />

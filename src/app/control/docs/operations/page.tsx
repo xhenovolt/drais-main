@@ -102,13 +102,22 @@ export default function Page() {
         </p>
       </Box>
 
+      <h2>Releasing the apps</h2>
+
+      <p>
+        The website deploys from <code>main</code>. The Windows, Linux and Android apps are published by the &ldquo;Release DRAIS&rdquo; workflow on GitHub, started
+        by hand with <b>publish</b> ticked, or by a <code>v*</code> tag. It starts each app once and refuses to publish one that contains a password, a private
+        settings file, a database dump or learners&apos; files. Schools download from <code>/download</code>, which reads the newest published release.
+      </p>
+      <Source path="docs/BUILD_PIPELINE.md">Every step, the signing key for Android, and how the masked download address works.</Source>
+
       <h2>Monitoring</h2>
 
       <ul>
         <li><Link href="/control/system-health">System Health</Link> — cross-school scan: expired licences, stalled attendance, all-offline devices, clock drift, failed SMS, sync failures. Each monitor is one <code>GROUP BY</code>, no N+1.</li>
         <li>Daily per-school health snapshots, plus an alert when a school newly turns critical.</li>
         <li><Link href="/control/audit">Audit log</Link> — every Control Center mutation.</li>
-        <li><Link href="/control/sms">SMS</Link> — one platform provider account; per-school quota and usage.</li>
+        <li><Link href="/control/sms">SMS</Link> — a main provider and an optional fallback; per-school quota and usage.</li>
       </ul>
 
       <Box kind="warning">
@@ -153,8 +162,10 @@ export default function Page() {
           [<code>npm run test:drce</code>, <>Formulas, visibility, mutations, comments, ranking, totals</>],
           [<code>npm run test:snapshots</code>, <>Integrity invariants, template resolution, print state</>],
           [<code>npm run verify:divisions</code>, <>Aggregate/division consistency against real snapshots</>],
-          [<code>npm run test:attendance</code> / <code>:ingestion</code> / <code>:biometric</code>, <>Attendance pipeline</>],
-          [<code>npm run test:passouts</code> / <code>:notifications</code> / <code>:allocations</code>, <>Those modules</>],
+          [<><code>npm run test:attendance</code> / <code>:ingestion</code> / <code>:biometric</code></>, <>Attendance pipeline</>],
+          [<><code>npm run test:passouts</code> / <code>:notifications</code> / <code>:allocations</code></>, <>Those modules</>],
+          [<><code>npx tsx --test src/lib/&#123;payments,wallet,subscriptions,machines&#125;/__tests__/*</code></>, <>Money, expiry and machine rules</>],
+          [<code>npm run test:desktop</code>, <>Desktop start-up, the release check, and no secrets or learners&apos; files in the repository</>],
           [<code>npm run lint:permissions</code>, <>Permission literals against the catalog</>],
           [<code>npm run trash:verify</code>, <>Trash descriptors against the real schema</>],
         ]}

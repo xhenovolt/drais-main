@@ -41,8 +41,8 @@ export default function KnowledgeBaseIndex() {
         <h1 className="text-3xl font-extrabold text-slate-100">DRAIS Knowledge Base</h1>
       </div>
       <p className="text-slate-400 max-w-3xl">
-        Architecture, decisions, data flow and playbooks — what an engineer needs to understand, extend and
-        debug DRAIS without asking someone who was there when it was written.
+        How to run DRAIS as a business comes first, in plain words. After that: architecture, decisions, data flow and playbooks,
+        for engineers who need to understand, extend and debug it.
       </p>
 
       {/* Search */}
@@ -67,7 +67,9 @@ export default function KnowledgeBaseIndex() {
         </div>
         {!q && (
           <p className="text-xs text-slate-600 mt-2">
-            Try <button onClick={() => setQ('cannot login')} className="text-indigo-400 hover:underline">cannot login</button>
+            Try <button onClick={() => setQ('withdrawal')} className="text-indigo-400 hover:underline">withdrawal</button>
+            {' · '}
+            <button onClick={() => setQ('cannot login')} className="text-indigo-400 hover:underline">cannot login</button>
             {' · '}
             <button onClick={() => setQ('snapshot')} className="text-indigo-400 hover:underline">snapshot</button>
             {' · '}

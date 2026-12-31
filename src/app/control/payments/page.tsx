@@ -49,7 +49,7 @@ export default function PaymentsPage() {
   return (
     <div className="space-y-5 max-w-6xl">
       <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Wallet className="w-6 h-6 text-indigo-400" /> Payments</h1>
+        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><Wallet className="w-6 h-6 text-indigo-400" /> Payments</h1>
         <p className="text-sm text-slate-400 mt-1">Every mobile money and card payment made in DRAIS. SMS bought before this page existed is under SMS Pricing &amp; Top-ups.</p>
       </div>
       {data?.superAdmin && (
@@ -127,7 +127,7 @@ function Details({ reference, canRecheck, onClose, onChanged }: { reference: str
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Payment details" onClick={(e) => e.stopPropagation()} className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-xl sm:rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-4 text-sm">
-        <div className="flex justify-between"><h2 className="text-white font-semibold">Payment {p?.receiptNo}</h2><button aria-label="Close" onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button></div>
+        <div className="flex justify-between"><h2 className="text-slate-100 font-semibold">Payment {p?.receiptNo}</h2><button aria-label="Close" onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button></div>
         {error && <p className="text-red-300">{(error as Error).message}</p>}
         {p && (
           <>

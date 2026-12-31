@@ -153,6 +153,15 @@ export default function Page() {
       <h3>Nobody can sign in as an administrator</h3>
       <p>Contact DRAIS support. This is why keeping two Super Admins is worth doing.</p>
 
+      <h2>Subscription</h2>
+
+      <h3>Nothing can be saved, or DRAIS opens the subscription page</h3>
+      <p>
+        The subscription ended more than 7 days ago. Your records are safe and can be looked at and downloaded. Renew under{' '}
+        <Link href="/subscription">Subscription</Link> and everything opens again. See{' '}
+        <Link href="/help/guides/subscription">Renewing your subscription</Link>.
+      </p>
+
       <h2>Records</h2>
 
       <h3>Something has disappeared</h3>

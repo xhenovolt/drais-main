@@ -42,9 +42,9 @@ Three patterns repeat across nearly every file here, and they are deliberate:
 | File | Purpose |
 |---|---|
 | `auth.ts` | The isolated auth domain: sessions, scrypt hashing, `controlAudit`. |
-| `permissions.ts` | `SUPER_ADMIN` / `OPERATOR` / `VIEWER`. Replaced a binary super-admin-only gate so support work can be delegated. Reads are open to any authenticated session; only mutations are gated. |
+| `permissions.ts` | The catalog of areas and actions (`area.action`). Super admins hold everything; everyone else holds the list ticked for them under Operators, optionally limited to some schools. Reads are gated like writes, through `requireControl` in `guard.ts`. |
 | `login-guard.ts` | Exponential backoff + lockout on failed logins. This is the one credential that governs every tenant. |
-| `totp.ts` | RFC 6238 TOTP on `node:crypto` (HMAC-SHA1), no dependency. Opt-in per operator. |
+| `totp.ts` | RFC 6238 TOTP on `node:crypto` (HMAC-SHA1), no dependency. Opt-in per operator. A platform setting can also ask for a code when money leaves. |
 | `impersonation.ts` | Enter a school and use its whole app without its password. Mints a real but short-lived (2h) school session flagged `impersonated_by_control_user`, fully audited, with a visible banner. School login and existing sessions are untouched. |
 
 **Money**
@@ -53,11 +53,12 @@ Three patterns repeat across nearly every file here, and they are deliberate:
 |---|---|
 | `subscriptions.ts` | The plan catalog — named tiers with learner/staff/device/SMS/storage limits. Schools reference a plan by code through the existing `schools.subscription_plan` column, so no tenant schema change was needed. |
 | `billing.ts` | Invoices, payments, reconciliation. **Access is driven by payment**: recording a payment extends `subscription_end_date`, and the session gate auto-suspends a school past its paid-through date. No manually-picked dates. |
+| `src/lib/payments`, `wallet`, `subscriptions`, `machines` | Schools paying online through MarzPay, money going out, expiry and machine licences. Explained in Control Center → Docs → Payments, subscriptions and machines. |
 | `billing-webhook.ts` | Provider-agnostic gateway receiver. HMAC-verified, normalized, deduped on gateway transaction id → payment → reconciliation → auto-reactivation, with no human in the loop. |
 | `dunning.ts` | Warns schools before expiry and tells them at expiry, in-app, to each school's admins. Previously suspension was silent. One notice per stage per school per day. |
 | `plan-enforcement.ts` | Create-time limit gating. Off unless `ENFORCE_PLAN_LIMITS=true`, overridable per school via `school_settings.billing.enforce_limits`, and **allows on any error**. |
 | `platform-bi.ts` | MRR/ARR, revenue collected, receivables, status and plan mix, simple churn. |
-| `sms-economics.ts` | One platform Africa's Talking account means one provider balance. This adds per-school quota and usage (derived from `SMS_SENT` audit events — `logSMSActivity` is a console no-op) so one school can't quietly burn another's credits. |
+| `sms-economics.ts` | Schools share the platform's SMS provider and its balance. This adds per-school quota and usage (derived from `SMS_SENT` audit events — `logSMSActivity` is a console no-op) so one school can't quietly burn another's credits. |
 
 **Tenants**
 

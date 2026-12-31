@@ -36,12 +36,15 @@ export const GUIDES: GuideMeta[] = [
   { slug: 'learners',          section: 'Learners',   title: 'Learners day to day',        blurb: 'Admitting, transferring, promoting, leavers and duplicates.',           minutes: 9 },
   { slug: 'id-cards',          section: 'Learners',   title: 'Student ID cards',           blurb: 'Make two-sided ID cards from a ready-made design, print front left and back right, and how templates fill in your school details.', minutes: 6 },
   { slug: 'enrol-fingerprints',section: 'Attendance', title: 'Enrolling fingerprints',     blurb: 'Getting fingerprints onto a device and fixing wrong identity links.',   minutes: 8 },
+  { slug: 'machines',          section: 'Attendance', title: 'Adding an attendance machine', blurb: 'Link a machine to your school with its serial number and one scan.',     minutes: 3 },
   { slug: 'attendance-daily',  section: 'Attendance', title: 'Attendance day to day',      blurb: 'The register, absences, corrections and the reports staff ask for.',    minutes: 8 },
   { slug: 'boarding-and-sms',  section: 'Attendance', title: 'Boarding, SMS and the Outbox', blurb: 'Day vs boarding rules, why a parent got an SMS, and checking what was sent.', minutes: 9 },
   { slug: 'buying-sms',        section: 'Comms',      title: 'Buying SMS',                 blurb: 'Top up your SMS yourself with Mobile Money — how it works and what to do if a payment does not show.', minutes: 4 },
   { slug: 'marks-and-reports', section: 'Academics',  title: 'Marks and report cards',     blurb: 'Entering marks, generating report cards and printing them.',            minutes: 9 },
   { slug: 'fees',              section: 'Finance',    title: 'Fees and payments',          blurb: 'Billing a term, recording payments, receipts and balances.',            minutes: 8 },
   { slug: 'messages',          section: 'Comms',      title: 'Messaging guardians',        blurb: 'Arrival alerts, absence notices and bulk SMS — without wasting credits.', minutes: 7 },
+  { slug: 'subscription',      section: 'Admin',      title: 'Renewing your subscription', blurb: 'See when it ends, pay with Mobile Money, and what happens if it runs out.', minutes: 3 },
+  { slug: 'get-apps',          section: 'Admin',      title: 'Getting the DRAIS apps',     blurb: 'Install DRAIS on Windows, Android or Linux.',                            minutes: 2 },
   { slug: 'users-and-access',  section: 'Admin',      title: 'Staff accounts and access',  blurb: 'Adding staff, choosing roles, and who should see what.',                minutes: 6 },
   { slug: 'recover-data',      section: 'Admin',      title: 'Recovering data',            blurb: 'Trash, backups and the audit log — when something goes missing.',       minutes: 6 },
   { slug: 'fix-problems',      section: 'Help',       title: 'Fixing common problems',     blurb: 'What the usual symptoms actually turn out to be.',                      minutes: 9 },
@@ -221,7 +224,7 @@ export default function HelpDoc({
           {/* Content */}
           <main className="flex-1 min-w-0">
             <article
-              className="prose prose-gray dark:prose-invert max-w-none
+              className="prose prose-gray dark:prose-invert max-w-none prose-code:before:content-none prose-code:after:content-none
                 prose-headings:font-extrabold
                 prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4 prose-h2:text-gray-900 dark:prose-h2:text-white
                 prose-h3:text-lg prose-h3:mt-6 prose-h3:mb-3

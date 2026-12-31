@@ -22,6 +22,8 @@ The engineering knowledge base for DRAIS. If you are new here, read in this orde
 | Understand the report card engine | [`../src/lib/drce/RENDER_LAYERS.md`](../src/lib/drce/RENDER_LAYERS.md) → [ADR-0005](adr/0005-report-snapshot-immutability.md) |
 | Understand attendance | [`../src/lib/attendance/README.md`](../src/lib/attendance/README.md) → [ADR-0001](adr/0001-attendance-raw-events.md) |
 | Integrate with the external API | [`PLATFORM_API.md`](PLATFORM_API.md), [`PLATFORM_CONTRACT_FREEZE.md`](PLATFORM_CONTRACT_FREEZE.md) |
+| Run DRAIS as a business: plans, payments, withdrawals, machines, SMS providers | Control Center → Docs → Running DRAIS (`src/app/control/docs/operate-*`) |
+| Understand payments, subscriptions and machine licences | `src/app/control/docs/payments/page.tsx`, and the comment at the top of each `service.ts` in `src/lib/{payments,wallet,subscriptions,machines}` |
 | Understand permissions | [`RBAC_ARCHITECTURE.md`](RBAC_ARCHITECTURE.md) |
 
 ## Subsystem READMEs — `src/lib/<subsystem>/README.md`

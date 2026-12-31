@@ -24,7 +24,7 @@ export default function SettingsPage() {
   };
   return (
     <div className="space-y-5 max-w-3xl">
-      <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Settings className="w-6 h-6 text-indigo-400" /> Settings</h1>
+      <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><Settings className="w-6 h-6 text-indigo-400" /> Settings</h1>
       {error && <Banner>{(error as Error).message}</Banner>}
       {!data && !error && <Loader2 className="w-5 h-5 animate-spin text-slate-400" />}
       {note && <p role="status" className="text-sm rounded-lg p-3 bg-emerald-900/20 text-emerald-300">{note}</p>}

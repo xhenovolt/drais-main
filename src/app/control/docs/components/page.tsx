@@ -42,7 +42,7 @@ export default function Page() {
           [<code>Pagination</code>, '10', <><strong>Yes.</strong> The most-adopted primitive. Do not hand-roll pager controls.</>],
           [<code>Toast</code>, '9', <><strong>Yes</strong> — though most feedback should come through <code>apiFetch</code>, which toasts automatically.</>],
           [<code>NewBadge</code>, '9', <>Yes. Marks newly added features.</>],
-          [<code>Modal</code> / <code>EnhancedModal</code>, '6', <>Yes. Two exist; check which the surrounding screen uses.</>],
+          [<><code>Modal</code> / <code>EnhancedModal</code></>, '6', <>Yes. Two exist; check which the surrounding screen uses.</>],
           [<code>Button</code>, '4', <>Optional. Inline Tailwind is the de facto norm, and matching neighbours matters more than the abstraction.</>],
           [<code>Select</code>, '3', <>Optional.</>],
           [<code>Card</code>, '2', <>Optional.</>],

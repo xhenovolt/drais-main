@@ -231,15 +231,15 @@ function ControlDevices() {
                   </button>
                   {d.school_id != null && d.status !== 'released' && (
                     <button onClick={() => confirm(`Release ${d.sn} from ${d.school_name}?`) && act(d.sn, 'release')} disabled={!!busy}
-                      className="text-[11px] px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-medium disabled:opacity-50">
+                      className="text-[11px] px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-600 text-white font-medium disabled:opacity-50">
                       {b('release') ? '…' : 'Release'}
                     </button>
                   )}
                   {d.status === 'suspended'
                     ? <button onClick={() => act(d.sn, 'activate')} disabled={!!busy}
-                        className="text-[11px] px-2.5 py-1 rounded bg-emerald-600/80 hover:bg-emerald-500 text-white font-medium disabled:opacity-50">{b('activate') ? '…' : 'Activate'}</button>
+                        className="text-[11px] px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-medium disabled:opacity-50">{b('activate') ? '…' : 'Activate'}</button>
                     : d.status !== 'retired' && <button onClick={() => { const reason = prompt(`Block ${d.sn}? The school will see this reason:`); if (reason != null) act(d.sn, 'suspend', { reason }); }} disabled={!!busy}
-                        className="text-[11px] px-2.5 py-1 rounded bg-orange-600/80 hover:bg-orange-500 text-white font-medium disabled:opacity-50">{b('suspend') ? '…' : 'Suspend'}</button>}
+                        className="text-[11px] px-2.5 py-1 rounded bg-orange-700 hover:bg-orange-600 text-white font-medium disabled:opacity-50">{b('suspend') ? '…' : 'Suspend'}</button>}
                   {d.status !== 'retired' && (
                     <button onClick={() => confirm(`Retire ${d.sn} permanently?`) && act(d.sn, 'retire')} disabled={!!busy}
                       className="text-[11px] px-2.5 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-white font-medium disabled:opacity-50">{b('retire') ? '…' : 'Retire'}</button>

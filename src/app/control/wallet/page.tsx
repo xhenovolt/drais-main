@@ -26,7 +26,7 @@ interface Data {
 
 const URL = '/api/control-center/wallet';
 type Owner = { accountName: string };
-const OwnerLine = ({ owner, retry }: { owner: Lookup<Owner>; retry: () => void }) => <LookupLine look={owner} retry={retry} asking="Asking the bank who owns this account…" found={(o) => <>Account holder: <b className="text-white">{o.accountName}</b></>} />;
+const OwnerLine = ({ owner, retry }: { owner: Lookup<Owner>; retry: () => void }) => <LookupLine look={owner} retry={retry} asking="Asking the bank who owns this account…" found={(o) => <>Account holder: <b className="text-slate-100">{o.accountName}</b></>} />;
 const where = (p: { phone: string | null; bankName: string | null; accountNumber: string | null }) => (p.accountNumber ? `${p.bankName} ${p.accountNumber}` : p.phone ?? '');
 const LABEL: Record<string, string> = { rejected: 'Refused', initiated: 'Starting', pending: 'Being sent', completed: 'Sent', failed: 'Not sent', review: 'Needs review' };
 
@@ -49,7 +49,7 @@ export default function WalletPage() {
     <div className="space-y-5 max-w-6xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Wallet className="w-6 h-6 text-indigo-400" /> Balance &amp; Withdrawals</h1>
+          <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><Wallet className="w-6 h-6 text-indigo-400" /> Balance &amp; Withdrawals</h1>
           <p className="text-sm text-slate-400 mt-1">The MarzPay account that receives school payments.</p>
         </div>
         <button onClick={() => mutate()} disabled={isValidating} className={`${plain} inline-flex items-center gap-1.5`}><RefreshCw className={`w-3.5 h-3.5 ${isValidating ? 'animate-spin' : ''}`} /> Refresh</button>
@@ -64,7 +64,7 @@ export default function WalletPage() {
           {b && (
             <section className={`${card} p-5`}>
               <div className="text-xs text-slate-400">Available to withdraw</div>
-              <div className="text-3xl font-bold text-white tabular-nums">{ugx(b.availableUgx)}</div>
+              <div className="text-3xl font-bold text-slate-100 tabular-nums">{ugx(b.availableUgx)}</div>
               <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-xs text-slate-400">
                 {b.totalUgx != null && b.totalUgx !== b.availableUgx && <span>Total reported by MarzPay: {ugx(b.totalUgx)}</span>}
                 {!!b.cardUgx && <span>Card wallet: {ugx(b.cardUgx)}{b.cardHeldUgx ? ` (${ugx(b.cardHeldUgx)} still held)` : ''}</span>}
@@ -169,7 +169,7 @@ function WithdrawForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) 
     <section className={`${card} p-5 space-y-4`}>
       <h2 className="text-sm font-semibold text-slate-100">Withdraw</h2>
       <p className="text-sm text-slate-300">
-        {m.effective.by === 'none_set' ? m.reason : <>You can withdraw up to <b className="text-white">{ugx(max)}</b> now, decided by {m.reason}.</>}
+        {m.effective.by === 'none_set' ? m.reason : <>You can withdraw up to <b className="text-slate-100">{ugx(max)}</b> now, decided by {m.reason}.</>}
       </p>
       {m.limits ? (
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">

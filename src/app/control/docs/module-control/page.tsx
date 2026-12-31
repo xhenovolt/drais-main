@@ -1,21 +1,22 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import ControlDoc, { Box, Source, Table, Diagram, SeeAlso, FiveQuestions } from '../ControlDoc';
 
 export default function Page() {
   return (
     <ControlDoc slug="module-control">
       <p>
-        28 API routes and 20 pages. Not a school feature — this is how Xhenvolt runs DRAIS as a business, and
+        69 API routes and 32 pages, not counting this documentation. Not a school feature — this is how Xhenvolt runs DRAIS as a business, and
         the reason a school can be supported without its founder.
       </p>
 
       <FiveQuestions
-        what={<>The operator console: tenant provisioning, subscriptions and billing, plan limits, cross-school health, device ownership, SMS economics, impersonation and operator accounts.</>}
+        what={<>The operator console: tenant provisioning, subscriptions and billing, MarzPay payments and withdrawals, plan limits, cross-school health, device ownership, SMS economics, impersonation and operator accounts.</>}
         why={<>Everything true <em>across</em> schools rather than inside one. Before it existed, onboarding, suspension and diagnosis were founder-run scripts — the definition of founder dependence (ADR-0012).</>}
         how={<>A completely separate auth domain, a pure-core/audited-shell pattern per module, and periodic work expressed as job rows because no second cron is available.</>}
-        where={<><code>src/lib/control/*</code> (23 modules) · <code>/control</code> (UI) · <code>/api/control-center/*</code></>}
+        where={<><code>src/lib/control/*</code> (35 modules), with money in <code>src/lib/{'{payments,wallet,subscriptions,machines}'}</code> · <code>/control</code> (UI) · <code>/api/control-center/*</code></>}
         extend={<>Pure function + audited wrapper + a test file. Register a job; never add a cron. Default to allow when gating live tenants.</>}
       />
 
@@ -111,8 +112,9 @@ export default function Page() {
       </Diagram>
 
       <p>
-        Dunning warns schools <em>before</em> expiry and tells them at expiry, in-app, to each school&apos;s
-        admins — previously suspension was silent. One notice per stage per school per day.
+        Schools can also pay for themselves by mobile money or card. That path, the grace period and withdrawals are in{' '}
+        <Link href="/control/docs/payments">Payments, subscriptions and machines</Link>. An expired school is no longer locked out: after 7 days of grace it can
+        still look, download and pay, but not change anything. Reminders go out before, at and after the end date.
       </p>
 
       <h2>Impersonation</h2>
@@ -166,14 +168,15 @@ export default function Page() {
       <Table
         head={['Role', 'Can']}
         rows={[
-          [<code>SUPER_ADMIN</code>, <>Everything, including the catalog, operators and destructive deletes.</>],
-          [<code>OPERATOR</code>, <>Day-to-day ops: schools, devices, plan assignment, impersonation. <strong>Not</strong> the catalog, operators, or permanent deletes.</>],
-          [<code>VIEWER</code>, <>Read-only.</>],
+          [<code>SUPER_ADMIN</code>, <>Everything, always. Cannot be restricted, so the owner cannot lock themselves out.</>],
+          [<>Everyone else</>, <>Exactly the permissions ticked for them (<code>control_users.permissions</code>), as <code>area.action</code> from <code>CONTROL_AREAS</code>. A few are in <code>SUPER_ADMIN_ONLY</code>.</>],
+          [<>Operators from before this existed</>, <>Keep the old <code>OPERATOR</code> or <code>VIEWER</code> preset until a list is saved for them. Payments, wallet, bills, storage and backups are never in it.</>],
         ]}
       />
 
       <p>
-        Reads are open to any authenticated control session; only mutations are permission-gated. Login is
+        Reads are gated like writes: a route calls <code>requireControl(req, &apos;area.view&apos;)</code>, and an operator limited to some
+        schools also passes <code>schoolInScope</code>. Login is
         throttled with exponential backoff — this is the one credential governing every tenant — and TOTP is
         available per operator, opt-in.
       </p>
@@ -205,7 +208,7 @@ export default function Page() {
       <Source path="src/lib/control/README.md" />
       <Source path="docs/adr/0012-founder-independence.md">Why this console exists at all.</Source>
 
-      <SeeAlso slugs={['security', 'operations', 'playbook-api', 'architecture']} />
+      <SeeAlso slugs={['operate-start', 'payments', 'security', 'operations', 'playbook-api', 'architecture']} />
     </ControlDoc>
   );
 }

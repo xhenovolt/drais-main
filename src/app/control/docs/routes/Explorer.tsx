@@ -529,7 +529,7 @@ function Guide({ target }: { target: string }) {
     <section id="guide" className="mt-8 rounded-xl border border-indigo-900/60 bg-indigo-950/20 p-5">
       <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 mb-1">Hand-written guide · checked at {meta.verifiedAt}</p>
       <h2 className="text-lg font-extrabold text-slate-100 mb-3">{meta.title}</h2>
-      <article className="prose prose-invert prose-sm max-w-none prose-p:text-slate-300 prose-li:text-slate-300 prose-code:text-indigo-300 prose-code:bg-slate-800 prose-code:px-1 prose-code:rounded prose-a:text-indigo-300 prose-pre:bg-slate-950 prose-pre:border prose-pre:border-slate-800">
+      <article className="prose prose-invert prose-sm max-w-none prose-code:before:content-none prose-code:after:content-none prose-p:text-slate-300 prose-li:text-slate-300 prose-code:text-indigo-300 prose-code:bg-slate-800 prose-code:px-1 prose-code:rounded prose-a:text-indigo-300 prose-pre:bg-slate-950 prose-pre:border prose-pre:border-slate-800">
         <Body />
       </article>
     </section>

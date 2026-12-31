@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Headings, lists and spacing for the help guides and the Control Center documentation (`prose`). */
+@plugin "@tailwindcss/typography";
 
 /* ─── Dark mode binding (Tailwind v4) ───────────────────────────────────────
    Tailwind v4's `dark:` variant defaults to `prefers-color-scheme` (the OS

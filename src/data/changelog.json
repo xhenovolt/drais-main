@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T19:29:03.979Z",
-  "last_commit": "2e73a838fb554370b736013f77a100e99d8e61fb",
+  "generated_at": "2026-12-31T16:38:01.496Z",
+  "last_commit": "a4acf8a50d9e44482c1eff47a5dc2eed8545a6e6",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11308,7 +11308,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.13",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "The Control Center now has the look of DRAIS, light or dark, and a plain guide to subscriptions, withdrawals, machines, SMS providers and access; schools get guides for renewing, adding a machine and getting the apps; all guides are easier to read",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "The Control Center now has the look of DRAIS, light or dark, and a plain guide to subscriptions, withdrawals, machines, SMS providers and access; schools get guides for renewing, adding a machine and getting the apps; all guides are easier to read"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.12"
+  "app_version": "2.54.13"
 }

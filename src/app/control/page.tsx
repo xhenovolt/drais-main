@@ -7,7 +7,8 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { BrandBadge } from '@/components/brand/Logo';
 
 export default function ControlEntry() {
   const router = useRouter();
@@ -49,9 +50,9 @@ export default function ControlEntry() {
   const input = 'w-full px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none';
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-sm p-6 space-y-4">
         <div className="text-center space-y-1">
-          <Shield className="w-9 h-9 text-indigo-400 mx-auto" />
+          <BrandBadge size={48} className="mx-auto" />
           <h1 className="text-lg font-bold text-slate-100">
             {mode === 'setup' ? 'Welcome to DRAIS Control Center' : 'DRAIS Control Center'}
           </h1>

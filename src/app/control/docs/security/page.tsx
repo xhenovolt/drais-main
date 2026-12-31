@@ -116,13 +116,22 @@ export default function Page() {
         boundary meaningless. This is deliberate and has been reconsidered and kept.
       </p>
 
+      <h2>School roles and password recovery</h2>
+
+      <ul>
+        <li><strong>Roles are the school&apos;s own.</strong> A school&apos;s super admin allows or blocks each page and action per role on screen. <code>src/middleware.ts</code> and <code>src/lib/auth/enforcement.ts</code> apply it on the server. New routes need the catalogs regenerated: <code>node scripts/generate-route-catalog.mjs</code>, then <code>generate-role-catalog.mjs</code>.</li>
+        <li><strong>Forgotten passwords</strong> use a 6-digit SMS code: 10 minutes, 5 tries, at most 3 an hour and 6 a day for one account. The answer is always the same, so it never reveals whether an account exists (<code>src/lib/auth/password-recovery.ts</code>).</li>
+        <li><strong>Expired schools</strong> are held to reading by <code>blockedWhileExpired</code>, not logged out.</li>
+      </ul>
+
       <h2>Control Center specifics</h2>
 
       <ul>
         <li><strong>Session tokens</strong> are 48 random bytes; only the SHA-256 is stored, so a database leak yields no usable sessions.</li>
         <li><strong>Login throttling</strong> with exponential backoff — this is the one credential governing every tenant.</li>
         <li><strong>TOTP</strong> is available per operator, opt-in.</li>
-        <li><strong>Roles</strong>: <code>SUPER_ADMIN</code> / <code>OPERATOR</code> / <code>VIEWER</code>. Reads are open to any authenticated session; only mutations are gated.</li>
+        <li><strong>Permissions</strong>: super admins hold everything; everyone else holds the list ticked for them. Reads are gated like writes, through <code>requireControl</code>.</li>
+        <li><strong>Money</strong>: withdrawals, bills and pay ask for the password every time (<code>reauthenticate</code>), and for a TOTP code when that setting is on.</li>
         <li><strong>Impersonation</strong> mints a real but short-lived (2h) school session flagged with the operator, fully audited, with a visible banner. For those two hours it is genuine access — the audit trail is the control.</li>
       </ul>
 
@@ -139,11 +148,19 @@ export default function Page() {
         head={['Variable', 'Consequence if unset']}
         rows={[
           [<code>SESSION_COOKIE_SECRET</code>, <>Also signs report verify tokens — printed QR verification breaks.</>],
+          [<code>SMS_PROVIDER_ENCRYPTION_KEY</code>, <>SMS provider keys cannot be saved or read. Changing it makes the saved ones unreadable.</>],
+          [<code>MARZPAY_WEBHOOK_SECRET</code>, <>MarzPay&apos;s callbacks are not trusted. Payments still settle, but only when DRAIS asks.</>],
           [<code>DEVICE_CLAIM_SECRET</code>, <>Gate is <strong>closed</strong>: all device transfers refused. Fails safe by design.</>],
           [<code>RECEIPT_VERIFY_SECRET</code>, <>Falls back to a default committed in the repo — receipt tokens become forgeable.</>],
           [<code>DEVICE_ENCRYPTION_KEY</code>, <>Dahua credential storage fails. No rotation path exists; changing it orphans stored credentials.</>],
         ]}
       />
+
+      <Box kind="invariant" title="Nothing secret in the repository">
+        <p>
+          It is public. Passwords, keys, database dumps and learners&apos; files never go in; <code>npm run test:desktop</code> fails if one does.
+        </p>
+      </Box>
 
       <h2>Before you ship anything touching this</h2>
 

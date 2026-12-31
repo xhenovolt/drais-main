@@ -50,7 +50,7 @@ export default function BillsPage() {
     <div className="space-y-5 max-w-6xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Receipt className="w-6 h-6 text-indigo-400" /> Bills &amp; Airtime</h1>
+          <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><Receipt className="w-6 h-6 text-indigo-400" /> Bills &amp; Airtime</h1>
           <p className="text-sm text-slate-400 mt-1">Paid from the MarzPay balance.</p>
         </div>
         <button onClick={() => mutate()} disabled={isValidating} className={`${plain} inline-flex items-center gap-1.5`}><RefreshCw className={`w-3.5 h-3.5 ${isValidating ? 'animate-spin' : ''}`} /> Refresh</button>
@@ -100,7 +100,7 @@ function MeterCode({ token }: { token: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="mt-2 inline-flex flex-wrap items-center gap-3 rounded-lg border border-emerald-800/60 bg-emerald-950/30 px-3 py-2">
-      <div><div className="text-xs text-slate-400">Type this code into the meter</div><div className="font-mono text-base text-white select-all">{inFours(token)}</div></div>
+      <div><div className="text-xs text-slate-400">Type this code into the meter</div><div className="font-mono text-base text-slate-100 select-all">{inFours(token)}</div></div>
       <button className={`${plain} inline-flex items-center gap-1.5`} onClick={() => navigator.clipboard?.writeText(token).then(() => setCopied(true), () => undefined)}><Copy className="w-3.5 h-3.5" /> {copied ? 'Copied' : 'Copy'}</button>
     </div>
   );
@@ -111,14 +111,14 @@ function PayForm({ data, onAsk }: { data: Data; onAsk: (a: Ask) => void }) {
   return (
     <section className={`${card} p-5 space-y-4`}>
       <h2 className="text-sm font-semibold text-slate-100">New payment</h2>
-      <p className="text-sm text-slate-300">{m.by === 'none_set' ? m.reason : <>You can spend up to <b className="text-white">{ugx(m.maxUgx)}</b> now, decided by {m.reason}. Withdrawals count too.</>}</p>
+      <p className="text-sm text-slate-300">{m.by === 'none_set' ? m.reason : <>You can spend up to <b className="text-slate-100">{ugx(m.maxUgx)}</b> now, decided by {m.reason}. Withdrawals count too.</>}</p>
       {data.askCode && !data.twoFactorOn ? (
         <p className="text-sm text-amber-200">Paying needs an authenticator code. <Link href="/control/sessions" className="underline">Turn on two-factor authentication</Link> first.</p>
       ) : m.maxUgx > 0 && (
         <>
           <fieldset className="grid grid-cols-3 lg:grid-cols-6 gap-2"><legend className="text-xs text-slate-400 mb-1">What to pay</legend>
             {SERVICES.map((s) => (
-              <label key={s.key} className={`rounded-lg border px-2 py-3 text-sm text-center cursor-pointer focus-within:ring-2 focus-within:ring-indigo-500 ${service === s.key ? 'border-indigo-500 bg-indigo-950/40 text-white' : 'border-slate-700 text-slate-300'}`}>
+              <label key={s.key} className={`rounded-lg border px-2 py-3 text-sm text-center cursor-pointer focus-within:ring-2 focus-within:ring-indigo-500 ${service === s.key ? 'border-indigo-500 bg-indigo-950/40 text-slate-100' : 'border-slate-700 text-slate-300'}`}>
                 <input type="radio" name="service" className="sr-only" checked={service === s.key} onChange={() => setService(s.key)} />
                 <s.icon className="w-5 h-5 mx-auto mb-1" />{s.label}
               </label>
@@ -178,7 +178,7 @@ function OrderForm({ service, data, onAsk }: { service: Service; data: Data; onA
         <label className="text-xs text-slate-400">Area<select className={`${input} block mt-1 w-56`} value={area} onChange={(e) => setArea(e.target.value)}><option value="">{areas.data ? 'Choose an area' : areas.error ? 'Not available' : 'Loading…'}</option>{areas.data?.areas.map((a) => <option key={a}>{a}</option>)}</select></label>
       )}
       {bill && <label className="text-xs text-slate-400">{SERVICES.find((s) => s.key === service)!.number}<input className={`${input} block mt-1 w-52`} inputMode="numeric" value={meter} onChange={(e) => { setMeter(e.target.value); setCode(''); }} /></label>}
-      {bill && <LookupLine look={who} retry={askAgain} asking="Asking MarzPay whose account this is…" found={(a) => <>Customer: <b className="text-white">{a.customerName ?? 'no name was given'}</b>{a.packageName && `, now on ${a.packageName}`}</>} />}
+      {bill && <LookupLine look={who} retry={askAgain} asking="Asking MarzPay whose account this is…" found={(a) => <>Customer: <b className="text-slate-100">{a.customerName ?? 'no name was given'}</b>{a.packageName && `, now on ${a.packageName}`}</>} />}
       <label className="text-xs text-slate-400">{bill ? 'Contact phone number' : 'Phone number to top up'}<input className={`${input} block mt-1 w-44`} type="tel" value={phone} onChange={(e) => { setPhone(e.target.value); if (!bill) setCode(''); }} /></label>
       {priced ? (
         <label className="text-xs text-slate-400">{tv ? 'Package' : `Bundle${list.data?.network ? ` (${list.data.network === 'mtn' ? 'MTN' : 'Airtel'})` : ''}`}<select className={`${input} block mt-1 w-80 max-w-full`} value={item?.code ?? ''} disabled={!list.data} onChange={(e) => setCode(e.target.value)}>

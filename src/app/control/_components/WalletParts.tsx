@@ -69,7 +69,7 @@ export function Confirm({ url, ask, askCode, onClose, onDone, onRefused }: { url
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center sm:p-4">
       <form onSubmit={go} role="dialog" aria-modal="true" aria-label={ask.title} className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-xl sm:rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-4 text-sm">
-        <div className="flex justify-between"><h2 className="text-white font-semibold">{ask.title}</h2><button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button></div>
+        <div className="flex justify-between"><h2 className="text-slate-100 font-semibold">{ask.title}</h2><button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button></div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">{ask.lines.map(([k, v]) => <React.Fragment key={k}><dt className="text-slate-500">{k}</dt><dd className="text-slate-100">{v}</dd></React.Fragment>)}</dl>
         <label className="block text-xs text-slate-400">Your Control Center password<input type="password" autoComplete="current-password" className={`${input} block w-full mt-1`} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></label>
         {askCode && <label className="block text-xs text-slate-400">Code from your authenticator app<input inputMode="numeric" autoComplete="one-time-code" maxLength={7} className={`${input} block w-full mt-1 tracking-widest`} value={code} onChange={(e) => setCode(e.target.value)} /></label>}
@@ -92,7 +92,7 @@ export function usePhoneOwner(phone: string) {
   return { name, checked: !!found?.accountName, look, again, typed, setTyped };
 }
 export function PhoneOwnerLine({ o }: { o: ReturnType<typeof usePhoneOwner> }) {
-  if (o.look.state !== 'found' || o.look.data.accountName) return <LookupLine look={o.look} retry={o.again} asking="Asking whose number this is…" found={(d) => <>Registered to <b className="text-white">{d.accountName}</b></>} />;
+  if (o.look.state !== 'found' || o.look.data.accountName) return <LookupLine look={o.look} retry={o.again} asking="Asking whose number this is…" found={(d) => <>Registered to <b className="text-slate-100">{d.accountName}</b></>} />;
   return (
     <div className="w-full text-sm space-y-2">
       <p className="text-amber-200">The name was not checked. {o.look.data.unchecked} <button type="button" onClick={o.again} className="underline text-slate-200">Try again</button></p>

@@ -258,7 +258,7 @@ function BillingPanel({ schoolId, currency }: { schoolId: number; currency: stri
               </span>
               <span className="flex items-center gap-1.5">
                 <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-semibold ${STATUS[i.status] || ''}`}>{i.status}</span>
-                {i.status !== 'paid' && i.status !== 'void' && <button onClick={() => setPayTarget(i)} disabled={busy} className="text-[11px] px-2 py-1 rounded bg-emerald-600/80 hover:bg-emerald-500 text-white disabled:opacity-50">Pay</button>}
+                {i.status !== 'paid' && i.status !== 'void' && <button onClick={() => setPayTarget(i)} disabled={busy} className="text-[11px] px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white disabled:opacity-50">Pay</button>}
                 {i.status !== 'paid' && i.status !== 'void' && <button onClick={() => confirm(`Void invoice #${i.id}?`) && act({ action: 'void_invoice', invoice_id: i.id })} disabled={busy} className="text-[11px] px-1.5 py-1 rounded bg-slate-800 hover:bg-rose-600/40 text-rose-300 disabled:opacity-50">Void</button>}
               </span>
             </div>
@@ -412,8 +412,8 @@ function LifecycleControl({ school, act }: { school: any; act: (b: any) => Promi
       ) : (
         <div className="flex items-center gap-2 flex-wrap">
           {archived
-            ? <button onClick={ask('Un-archive (reactivate) this school?', 'restore')} className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white font-medium">Un-archive</button>
-            : <button onClick={ask('Archive this school? It stays recoverable and its data is untouched, but it is marked inactive.', 'archive', true)} className="text-xs px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white font-medium">Archive</button>}
+            ? <button onClick={ask('Un-archive (reactivate) this school?', 'restore')} className="text-xs px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-medium">Un-archive</button>
+            : <button onClick={ask('Archive this school? It stays recoverable and its data is untouched, but it is marked inactive.', 'archive', true)} className="text-xs px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-white font-medium">Archive</button>}
           <button onClick={ask('Soft-delete this school? It disappears from the platform but ALL data is preserved and can be restored later.', 'soft_delete', true)} className="text-xs px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white font-medium">Delete</button>
           <span className="text-[10px] text-slate-500">Archive = pause · Delete = hide (recoverable). Nothing is ever hard-deleted; every action is audited.</span>
         </div>
@@ -438,7 +438,7 @@ function PlanUsagePanel({ plan, usage, ent, act }: { plan: any; usage: any[] | n
         </span>
         <div className="flex items-center gap-1.5">
           {plan && <button onClick={() => confirm(`Renew ${plan.name} for another ${plan.billing_cycle}?`) && act({ action: 'renew' })}
-            className="text-[11px] px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white font-medium">Renew</button>}
+            className="text-[11px] px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-medium">Renew</button>}
           <select defaultValue="" onChange={(e) => { if (e.target.value) act({ action: 'assign_plan', plan_code: e.target.value }); }}
             className="text-xs px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">
             <option value="">Assign plan…</option>

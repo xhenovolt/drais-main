@@ -25,22 +25,22 @@ export default function Page() {
       <Table
         head={['Measure', 'Count', 'What it means for you']}
         rows={[
-          [<>TypeScript / TSX lines</>, <strong>~307,000</strong>, <>Too large to read. You will always be working in a slice — find the slice, read its README, ignore the rest.</>],
-          [<>Pages (<code>page.tsx</code>)</>, <strong>248</strong>, <>The user-facing surface. Roughly one per screen.</>],
-          [<>API routes (<code>route.ts</code>)</>, <strong>691</strong>, <>The real backend. Almost all business logic is reachable from here.</>],
-          [<>React components</>, <strong>300</strong>, <>Organised by domain folder, not by type.</>],
-          [<>Library modules (<code>src/lib</code>)</>, <strong>347</strong>, <>Where the logic actually lives. 23 folders carry a README.</>],
-          [<>Custom hooks</>, <strong>14</strong>, <>Deliberately few. Most data fetching is SWR at the call site.</>],
+          [<>TypeScript / TSX lines</>, <strong>~402,000</strong>, <>Too large to read. You will always be working in a slice — find the slice, read its README, ignore the rest.</>],
+          [<>Pages (<code>page.tsx</code>)</>, <strong>337</strong>, <>The user-facing surface. Roughly one per screen.</>],
+          [<>API routes (<code>route.ts</code>)</>, <strong>823</strong>, <>The real backend. Almost all business logic is reachable from here.</>],
+          [<>React components</>, <strong>338</strong>, <>Organised by domain folder, not by type.</>],
+          [<>Library modules (<code>src/lib</code>)</>, <strong>626</strong>, <>Where the logic actually lives. 34 folders carry a README.</>],
+          [<>Custom hooks</>, <strong>17</strong>, <>Deliberately few. Most data fetching is SWR at the call site.</>],
           [<>React contexts</>, <strong>4</strong>, <>Also deliberately few. See Frontend architecture.</>],
           [<>Layouts</>, <strong>13</strong>, <>One root, plus per-area shells (control, portal, parent, academics…).</>],
-          [<>SQL migrations</>, <strong>39</strong>, <>Numbered, forward-only.</>],
+          [<>SQL migrations</>, <strong>72</strong>, <>Numbered, forward-only.</>],
           [<>Database tables</>, <strong>~330</strong>, <>Documented in the table dictionary. You will care about perhaps fifteen.</>],
         ]}
       />
 
       <Box kind="tip" title="The ratio that tells you the most">
         <p>
-          691 API routes against 248 pages. DRAIS is <strong>backend-heavy</strong>: most screens are thin, and
+          823 API routes against 337 pages. DRAIS is <strong>backend-heavy</strong>: most screens are thin, and
           most complexity is behind a route handler. When something behaves oddly, the answer is far more often
           in <code>src/app/api/…</code> or <code>src/lib/…</code> than in a component.
         </p>
@@ -56,15 +56,15 @@ export default function Page() {
       <Table
         head={['Area', 'API routes', 'Pages', 'Notes']}
         rows={[
-          [<strong>attendance</strong>, '90', '22', <>The largest module by a wide margin. Devices, identity, health, logs, recovery.</>],
-          [<strong>students</strong>, '64', '19', <>Admission through to leaving, plus import, ID cards, trash.</>],
-          [<strong>admin</strong>, '62', '20', <>Users, roles, staff, trash, audit, devices, templates, parents.</>],
-          [<strong>finance</strong>, '56', '24', <>Most pages of any area. Fees, payments, budgets, clearance.</>],
+          [<strong>attendance</strong>, '111', '29', <>The largest module by a wide margin. Devices, identity, health, logs, recovery.</>],
+          [<strong>students</strong>, '73', '22', <>Admission through to leaving, plus import, ID cards, trash.</>],
+          [<strong>admin</strong>, '67', '23', <>Users, roles, staff, trash, audit, devices, templates, parents.</>],
+          [<strong>finance</strong>, '59', '26', <>Most pages of any area. Fees, payments, budgets, clearance.</>],
           [<strong>tahfiz</strong>, '29', '13', <>Qur&apos;an memorisation — a full vertical, module-gated.</>],
-          [<strong>control-center</strong>, '28', '20', <>The Xhenvolt operator console. Separate auth domain.</>],
+          [<strong>control-center</strong>, '69', '32', <>The Xhenvolt operator console. Separate auth domain.</>],
           [<strong>platform</strong>, '19', '—', <>External API v1. No UI: it is a machine interface.</>],
           [<strong>portal / parent</strong>, '30', '10', <>Two parent-facing surfaces, both isolation-gated.</>],
-          [<strong>academics</strong>, '11', '22', <>Page-heavy, route-light — most academic logic sits in <code>src/lib</code>.</>],
+          [<strong>academics</strong>, '19', '23', <>Page-heavy, route-light — most academic logic sits in <code>src/lib</code>.</>],
         ]}
       />
 

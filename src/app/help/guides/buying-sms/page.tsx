@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <HelpDoc slug="buying-sms">
       <p>
-        Your school sends attendance alerts and messages to parents by SMS. You can top up your SMS yourself, any time, with MTN or Airtel Mobile Money —
+        Your school sends attendance alerts and messages to parents by SMS. You can top up your SMS yourself, any time, with MTN or Airtel Mobile Money, or by card if your school has that choice —
         there is no need to contact anyone first.
       </p>
 

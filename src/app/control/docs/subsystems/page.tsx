@@ -75,6 +75,11 @@ export default function Page() {
         head={['Folder', 'Owns', 'Governing invariant']}
         rows={[
           [<code>control</code>, <>Control Center — tenants, billing, health, impersonation, jobs.</>, <>Isolated auth domain. Pure core, audited shell. One cron, many jobs.</>],
+          [<code>payments</code>, <>Mobile money and card payments through MarzPay.</>, <>A payment counts only after asking MarzPay. Delivery shares its transaction.</>],
+          [<code>wallet</code>, <>Withdrawals, bills, airtime, staff pay.</>, <>Written down before sending; never sent twice; the lowest limit decides.</>],
+          [<code>subscriptions</code>, <>Active, grace, expired; renewals; reminders.</>, <>Expired means read-only, never deleted.</>],
+          [<code>machines</code>, <>Which attendance machines count.</>, <>In doubt, let the scan through.</>],
+          [<code>sms</code>, <>SMS providers, routing, fallback, top-ups.</>, <>When it is not known whether a message went out, it is not sent again.</>],
           [<code>platform</code>, <>External Platform API v1.</>, <>The contract is frozen. Add fields; never remove or narrow.</>],
         ]}
       />
@@ -98,17 +103,14 @@ export default function Page() {
       <h2>Coverage</h2>
 
       <p>
-        <strong>33 of 42 folders have a README.</strong> The nine without are each 24&ndash;153 lines with a
-        header comment that already says everything a README would: <code>actions</code>,{' '}
-        <code>admissions</code>, <code>brand</code>, <code>calendar</code>, <code>config</code>,{' '}
-        <code>internal</code>, <code>pdf</code>, <code>routes</code>, <code>version</code>.
+        <strong>34 of 62 folders have a README.</strong> The others explain themselves in the comment at the top of their main file.
       </p>
 
       <Box kind="tip" title="That is a decision, not a backlog">
         <p>
           Documentation should exist because it teaches something, not because every folder must contain a
           file. A README for a 24-line config folder is the shallow documentation this knowledge base exists to
-          replace. If you substantially grow one of the nine, write it then.
+          replace. If a folder grows until its header comment is not enough, write one then.
         </p>
       </Box>
 
