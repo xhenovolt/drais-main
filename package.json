@@ -6,7 +6,7 @@
     "name": "DRAIS",
     "email": "info@drais.pro"
   },
-  "version": "2.54.20",
+  "version": "2.54.21",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {

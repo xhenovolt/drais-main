@@ -57,6 +57,15 @@ export default function SettingsPage() {
           <button role="switch" aria-checked={badge} disabled={busy} aria-label="Show the Demo data badge" onClick={() => void flipBadge()} className={`shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors ${badge ? 'bg-emerald-600' : 'bg-slate-700'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${badge ? 'translate-x-5' : ''}`} /></button>
         </section>
       )}
+      {data && (
+        <section className={`${card} p-5 flex flex-wrap items-center justify-between gap-4`}>
+          <div className="flex-1 basis-64">
+            <h2 className="text-sm font-semibold text-slate-100">Login pages and welcome greetings</h2>
+            <p className="text-sm text-slate-400 mt-1">What people read when they sign in to DRAIS: the welcome words, the look, and greetings such as Happy New Year.</p>
+          </div>
+          <Link href="/control/login-design" className="shrink-0 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm">Open</Link>
+        </section>
+      )}
       {ask && data && <Confirm url={URL} ask={ask} askCode={on && data.twoFactorOn} onClose={() => setAsk(null)} onDone={(t) => { setAsk(null); setNote(t); void mutate(); }} onRefused={() => mutate()} />}
     </div>
   );

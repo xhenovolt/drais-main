@@ -109,7 +109,7 @@ export default function LoginDesignPage() {
 
   return (
     <div className="space-y-4 pb-16">
-      <div><h1 className="text-xl font-bold text-slate-100">Login Pages</h1><p className="text-sm text-slate-400">How the DRAIS login and sign-up pages look for everyone. Signing in works the same whatever you choose, and no school&apos;s theme changes.</p></div>
+      <div><h1 className="text-xl font-bold text-slate-100">Login Pages &amp; Greetings</h1><p className="text-sm text-slate-400">How the DRAIS login and sign-up pages look for everyone. Signing in works the same whatever you choose, and no school&apos;s theme changes.</p></div>
       <p className="text-sm text-slate-300">{data.live?.design ? <>Your design has been live since {when(data.live.at)}{data.live.by && `, published by ${data.live.by}`}.</> : 'The original pages are live.'}{data.draft && !(data.live?.design && same(data.draft, data.live.design)) ? ' A draft is waiting.' : ''}</p>
       {message && <p role="status" className={`text-sm ${message.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{message.text}</p>}
 

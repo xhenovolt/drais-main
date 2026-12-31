@@ -155,7 +155,7 @@ describe('the flow is safe by construction', () => {
   });
   it('the Control Center price/recheck API is permission-gated, audited and never returns credentials', () => {
     const api = read('app/api/control-center/sms/pricing/route.ts');
-    assert.match(api, /controlCan\(user\.role, 'billing\.manage'\)/);
+    assert.match(api, /controlCan\(user, 'sms_pricing\.edit'\)/);
     assert.match(api, /controlAudit\(user\.id, 'set_sms_school_price'/);
     assert.match(api, /controlAudit\(user\.id, 'recheck_sms_topup'/);
     assert.doesNotMatch(api, /MARZPAY_API_SECRET|process\.env\.MARZPAY/);

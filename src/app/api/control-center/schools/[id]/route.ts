@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/control/db';
 import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { denied, schoolInScope, outOfScope } from '@/lib/control/guard';
+import { fromJeton } from '@/lib/control/jeton';
 import { controlCan } from '@/lib/control/permissions';
 import { MODULE_CATALOG, isModuleCode, getSchoolModuleStatus, setSchoolModule } from '@/lib/school-modules';
 import { dayOf } from '@/lib/subscriptions/rules';
@@ -75,7 +76,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     clock_health_today: clock,
     sms_48h: smsRecent,
     sync_events_7d: syncEvents,
-    recent_punches: recentPunches,
+    // Names of learners stay in DRAIS.
+    recent_punches: fromJeton(req) ? [] : recentPunches,
     modules: {
       catalog: MODULE_CATALOG.map(m => ({ code: m.code, label: m.label, description: m.description })),
       enabled: moduleRows,

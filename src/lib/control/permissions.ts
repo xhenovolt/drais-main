@@ -75,7 +75,7 @@ export const CONTROL_AREAS: ControlArea[] = [
       view: 'See what was paid and the electricity codes',
       pay: 'Pay bills and buy airtime and data, within the withdrawal limits a super admin sets',
     } },
-  { key: 'settings', label: 'Settings', group: 'Access & security', pages: ['/control/settings'],
+  { key: 'settings', label: 'Settings', group: 'Access & security', pages: ['/control/settings', '/control/jeton'],
     description: 'Rules for the whole Control Center.',
     actions: { view: 'See the settings', edit: 'Change the settings' } },
   { key: 'id_cards', label: 'ID Card Watermark', group: 'Schools', pages: ['/control/id-cards'],

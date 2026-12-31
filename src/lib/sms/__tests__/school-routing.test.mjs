@@ -103,7 +103,7 @@ describe('every send path honours the route, and secrets never leave the server'
   it('the API never returns credentials and is permission-gated and audited', () => {
     const api = read('app/api/control-center/sms/routing/route.ts');
     assert.doesNotMatch(api, /provider_api_key|encrypted_config|apiKey/);
-    assert.match(api, /controlCan\(user\.role, 'sms\.route\.manage'\)/);
+    assert.match(api, /controlCan\(user, 'sms\.route\.manage'\)/);
     assert.match(api, /controlAudit\(user\.id, 'set_sms_route'/);
     const ver = read('app/api/control-center/sms/routing/verify/route.ts');
     assert.match(ver, /never returns a secret|Never returns a secret/i);

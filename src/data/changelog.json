@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T21:32:31.603Z",
-  "last_commit": "e6e291eaf0730f4557787c8ea5db588818d5c523",
+  "generated_at": "2026-12-31T22:06:30.396Z",
+  "last_commit": "85f9af3be0b38803d6e6aa5b62f32836183ef98a",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11412,7 +11412,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.21",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "Xhenvolt staff can run DRAIS from Jeton with their own Control Center permissions; easier way to the login page greetings",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Xhenvolt staff can run DRAIS from Jeton with their own Control Center permissions; easier way to the login page greetings"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.20"
+  "app_version": "2.54.21"
 }

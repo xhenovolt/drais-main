@@ -324,6 +324,8 @@ export async function logoutControl(token: string): Promise<void> {
 }
 
 export async function getControlSession(req: NextRequest): Promise<ControlUser | null> {
+  // A request signed by Jeton stands or falls on its signature; a cookie sent with it is ignored.
+  if (req.headers.has('x-jeton-request')) return (await import('@/lib/control/jeton')).jetonOperator(req);
   const token = req.cookies.get(CONTROL_COOKIE)?.value;
   if (!token) return null;
   await ensureControlSchema();

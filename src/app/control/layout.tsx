@@ -17,7 +17,7 @@ import Link from 'next/link';
 import { canOpenPath, controlCan } from '@/lib/control/permissions';
 import { BrandLockup } from '@/components/brand/Logo';
 import { ControlAccessProvider } from '@/components/control/ControlAccess';
-import { ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database, Wallet, CalendarClock, Receipt, Settings, Banknote, Palette, LogIn, ChevronDown } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Cable, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database, Wallet, CalendarClock, Receipt, Settings, Banknote, Palette, LogIn, ChevronDown } from 'lucide-react';
 import { useConsoleLook } from '@/components/control/useConsoleLook';
 import './control-theme.css';
 
@@ -80,8 +80,9 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: '/control/migrations', label: 'Migrations', icon: Database },
       { href: '/control/storage', label: 'Cloud Storage', icon: Cloud },
       { href: '/control/theme', label: 'Theme', icon: Palette },
-      { href: '/control/login-design', label: 'Login Pages', icon: LogIn },
+      { href: '/control/login-design', label: 'Login Pages & Greetings', icon: LogIn },
       { href: '/control/audit', label: 'Audit Log', icon: ScrollText },
+      { href: '/control/jeton', label: 'Jeton', icon: Cable },
       { href: '/control/settings', label: 'Settings', icon: Settings },
     ],
   },

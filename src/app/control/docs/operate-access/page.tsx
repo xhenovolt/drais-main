@@ -52,6 +52,15 @@ export default function Page() {
         what you change is changed. It is written in the audit log.
       </p>
 
+      <h2>Working from Jeton</h2>
+      <p>
+        Xhenvolt staff can run DRAIS from inside Jeton. A super admin connects the two once, under <Link href="/control/jeton">Jeton</Link>: paste
+        the key Jeton shows, then choose view only, or view and change. Each person links from Jeton with their own Control Center
+        password, and a super admin approves the link. They can do in Jeton only what they can do here. Money leaving the account,
+        permanent delete, operators and migrations stay here. Every change made from Jeton is marked &ldquo;via jeton&rdquo; in the audit log.
+        If anything looks wrong, choose Off: it works at once.
+      </p>
+
       <h2>Demo totals</h2>
       <p>
         A super admin can put a sample learner total and a sample school total on the dashboard for demonstrations. Super admins also
