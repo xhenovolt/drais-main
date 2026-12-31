@@ -2,8 +2,8 @@
  * Phase 3 — shared device authorization for the reconciliation APIs.
  *
  * A device belongs to a school. A session may operate on a device only
- * when the device's school matches the session's school, OR the session
- * is a super-admin. The device's school_id is the trusted scope for
+ * when the device's school matches the session's school, OR a
+ * Control Center super admin is signed in (isPlatformAdmin). The device's school_id is the trusted scope for
  * every downstream write (never the session's school for a foreign
  * device) — this prevents the cross-school contamination the live K40
  * test exposed.
@@ -48,10 +48,10 @@ export async function resolveDeviceForSession(
   const d = rows[0];
 
   const isOwner = d.school_id != null && Number(d.school_id) === Number(session.schoolId);
-  if (!isOwner && !session.isSuperAdmin) {
+  if (!isOwner && !session.isPlatformAdmin) {
     return { ok: false, status: 403, error: 'Device belongs to another school' };
   }
-  // Scope writes to the DEVICE's school. For a super-admin operating a
+  // Scope writes to the DEVICE's school. For Xhenvolt operating a
   // foreign device, that's the device's school; for an owner, identical.
   const schoolId = d.school_id ?? session.schoolId;
   return {

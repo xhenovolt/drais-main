@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { schoolLocalToday } from '@/lib/datetime/local-date';
 import { getConnection } from '@/lib/db';
@@ -48,6 +49,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const queryStartDate = startDate || defaultStartDate.toISOString().split('T')[0];
     const queryEndDate = endDate || today;
 
+    const missing = await notInSchool(schoolId, ['student', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     // Get student details

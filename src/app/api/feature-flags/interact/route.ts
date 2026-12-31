@@ -1,3 +1,4 @@
+import { getSessionSchoolId } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
@@ -5,8 +6,10 @@ export async function POST(req: NextRequest) {
   let connection;
   
   try {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     const body = await req.json();
-    const { user_id = 1, feature_flag_id, interaction_type } = body;
+    const { feature_flag_id, interaction_type } = body;
 
     if (!feature_flag_id || !interaction_type) {
       return NextResponse.json({
@@ -21,7 +24,7 @@ export async function POST(req: NextRequest) {
     await connection.execute(`
       INSERT INTO user_feature_interactions (user_id, feature_flag_id, interaction_type)
       VALUES (?, ?, ?)
-    `, [user_id, feature_flag_id, interaction_type]);
+    `, [session.userId, feature_flag_id, interaction_type]);
 
     // If user clicked the feature, mark it as seen for them
     if (interaction_type === 'clicked') {

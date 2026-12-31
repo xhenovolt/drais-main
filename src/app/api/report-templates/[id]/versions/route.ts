@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getConnection } from '@/lib/db';
+import { getConnection, query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { checkModule } from '@/lib/auth/requireModule';
 
@@ -7,6 +7,12 @@ import { checkModule } from '@/lib/auth/requireModule';
 // GET  /api/report-templates/[id]/versions — list versions (newest first)
 // POST /api/report-templates/[id]/versions — create a version snapshot
 // ============================================================================
+
+/** This school's own template, or a built-in one (no school) — the same rule as the template itself. */
+async function visibleTemplate(id: string, schoolId: number): Promise<boolean> {
+  const rows = (await query(`SELECT id FROM report_templates WHERE id = ? AND (school_id IS NULL OR school_id = ?) LIMIT 1`, [id, schoolId])) as unknown[];
+  return rows.length > 0;
+}
 
 export async function GET(
   request: NextRequest,
@@ -19,6 +25,7 @@ export async function GET(
     if (modDenied) return modDenied;
 
     const { id } = await params;
+    if (!(await visibleTemplate(id, session.schoolId))) return NextResponse.json({ error: 'Template not found' }, { status: 404 });
     const conn = await getConnection();
     try {
       const [rows] = await conn.execute(
@@ -61,6 +68,8 @@ export async function POST(
     if (!layout_json) {
       return NextResponse.json({ error: 'layout_json required' }, { status: 400 });
     }
+
+    if (!(await visibleTemplate(id, session.schoolId))) return NextResponse.json({ error: 'Template not found' }, { status: 404 });
 
     const conn = await getConnection();
     try {

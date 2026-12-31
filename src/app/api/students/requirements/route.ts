@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
@@ -185,6 +186,8 @@ export async function POST(req: NextRequest) {
   let connection;
   
   try {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     const body = await req.json();
 
     if (getDbMode() === 'local-sqlite') {
@@ -199,6 +202,9 @@ export async function POST(req: NextRequest) {
         error: 'Student ID, term ID, and requirement ID are required'
       }, { status: 400 });
     }
+
+    const missing = await notInSchool(session.schoolId, ['student', student_id], ['term', term_id]);
+    if (missing) return missing;
 
     connection = await getConnection();
 

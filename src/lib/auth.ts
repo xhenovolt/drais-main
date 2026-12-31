@@ -31,7 +31,10 @@ export interface SessionInfo {
   email:               string;
   firstName:           string;
   lastName:            string;
+  /** Super admin of THEIR OWN school. Anyone who registers a school is one: never use it to reach another school. */
   isSuperAdmin:        boolean;
+  /** Xhenvolt: a Control Center super admin is signed in on this browser. The only thing that may cross schools. */
+  isPlatformAdmin?:    boolean;
   /** FK → staff.id — null if this user is not linked to a staff record */
   staffId:             number | null;
   /** If true the user must change their password before doing anything else */
@@ -155,6 +158,7 @@ export async function getSessionSchoolId(request: NextRequest): Promise<SessionI
       // super-admin, so it carries full access regardless of the operated-as
       // user's own roles — that's the point of "operate the school fully".
       isSuperAdmin:       Boolean(s.is_super_admin) || s.impersonated_by_control_user != null,
+      isPlatformAdmin:    await isPlatformAdmin(request),
       staffId:            s.staff_id ? Number(s.staff_id) : null,
       mustChangePassword: Boolean(s.must_change_password),
     };
@@ -162,6 +166,21 @@ export async function getSessionSchoolId(request: NextRequest): Promise<SessionI
     console.error('[Auth] Session validation error:', error);
     return null;
   }
+}
+
+/** Asks the Control Center session, only when its cookie is present. Any doubt means no. */
+async function isPlatformAdmin(request: NextRequest): Promise<boolean> {
+  if (!request.cookies.get('drais_control')?.value) return false;
+  try {
+    const { getControlSession } = await import('@/lib/control/auth');
+    return (await getControlSession(request))?.role === 'XHENVOLT_SUPER_ADMIN';
+  } catch { return false; }
+}
+
+/** May this session touch a record of this school? Ids can arrive as strings, so numbers are compared. */
+export function ownsSchool(session: Pick<SessionInfo, 'schoolId' | 'isPlatformAdmin'>, schoolId: unknown): boolean {
+  if (session.isPlatformAdmin) return true;
+  return schoolId != null && Number(schoolId) > 0 && Number(schoolId) === Number(session.schoolId);
 }
 
 /**

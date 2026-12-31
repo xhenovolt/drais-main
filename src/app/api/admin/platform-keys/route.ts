@@ -5,7 +5,8 @@ import { PLATFORM_SCOPES, type PlatformScope } from '@/lib/platform/scopes';
 
 function gate(session: any) {
   if (!session)             return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  if (!session.isSuperAdmin) return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+  // These keys reach every school, so a school's own super admin must never make one.
+  if (!session.isPlatformAdmin) return NextResponse.json({ error: 'Sign in to the Control Center as a super admin first' }, { status: 403 });
   return null;
 }
 

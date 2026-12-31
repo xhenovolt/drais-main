@@ -6,7 +6,7 @@
  * part 1 — the UI links to this route and explains the multi-part case.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { getBackup, getBackupParts } from '@/lib/backup/orchestrator';
 import { logAudit, AuditAction } from '@/lib/audit';
 
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const backupId = Number(id);
   const rec = await getBackup(backupId);
   if (!rec) return NextResponse.json({ error: 'Backup not found' }, { status: 404 });
-  if (Number(rec.school_id) !== session.schoolId && !session.isSuperAdmin) {
+  if (!ownsSchool(session, rec.school_id)) {
     return NextResponse.json({ error: 'Not authorized for this backup' }, { status: 403 });
   }
   if (rec.status !== 'completed') {

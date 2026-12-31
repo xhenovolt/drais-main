@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
@@ -142,8 +143,12 @@ export async function PATCH(req: NextRequest) {
   let connection;
   
   try {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const modDenied = await checkModule(session.schoolId, 'work_plans');
+    if (modDenied) return modDenied;
     const body = await req.json();
-    const { 
+    const {
       id, 
       title, 
       description, 
@@ -162,6 +167,9 @@ export async function PATCH(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const missing = await notInSchool(session.schoolId, ['work_plan', id]);
+    if (missing) return missing;
+
     connection = await getConnection();
 
     await connection.execute(`
@@ -169,10 +177,10 @@ export async function PATCH(req: NextRequest) {
       SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
           status = ?, priority = ?, progress = ?, assigned_to = ?,
           updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
+      WHERE id = ? AND school_id = ?
     `, [
       title, description || null, start_datetime || null, end_datetime || null,
-      status, priority, progress || 0, assigned_to || null, id
+      status, priority, progress || 0, assigned_to || null, id, session.schoolId
     ]);
 
     return NextResponse.json({
@@ -195,6 +203,10 @@ export async function DELETE(req: NextRequest) {
   let connection;
   
   try {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const modDenied = await checkModule(session.schoolId, 'work_plans');
+    if (modDenied) return modDenied;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 
@@ -205,12 +217,15 @@ export async function DELETE(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const missing = await notInSchool(session.schoolId, ['work_plan', id]);
+    if (missing) return missing;
+
     connection = await getConnection();
 
     // Soft delete
     await connection.execute(
-      'UPDATE workplans SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?', 
-      [id]
+      'UPDATE workplans SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND school_id = ?', 
+      [id, session.schoolId]
     );
 
     return NextResponse.json({

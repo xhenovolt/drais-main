@@ -1,8 +1,8 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { 
   parseDahuaRawData, 
-  generateMockDahuaData,
   formatToMySQLDateTime,
   determineAttendanceStatus
 } from '@/lib/dahua';
@@ -28,7 +28,6 @@ interface RouteParams {
  * Trigger a sync operation for a specific Dahua device
  * 
  * Body params:
- * - mock: boolean - use mock data for testing
  * - records: array - manually provided records (optional)
  */
 export async function POST(req: NextRequest, { params }: RouteParams) {
@@ -40,8 +39,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const body = await req.json();
-    const { mock = false, records: manualRecords } = body;
+    const { records: manualRecords } = body;
 
+    const missing = await notInSchool(schoolId, ['dahua_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     // Get device configuration
@@ -80,10 +81,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           `records[${i}].RecNo=${i + 1}\nrecords[${i}].CardNo=${r.cardNo || ''}\nrecords[${i}].CreateTime=${r.createTime}\nrecords[${i}].Method=${r.method || '1'}\nrecords[${i}].Type=${r.type || 'Entry'}\nrecords[${i}].AttendanceState=0`
         ).join('\n');
       source = 'manual';
-    } else if (mock) {
-      // Use mock data for testing
-      rawData = generateMockDahuaData(20);
-      source = 'mock';
     } else {
       // Try to fetch from actual device
       try {
@@ -167,9 +164,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           // Check students table
           const [students] = await connection.execute(
             `SELECT s.id FROM students s 
-             WHERE s.card_no = ? OR s.admission_number = ? 
+             WHERE (s.card_no = ? OR s.admission_number = ?) AND s.school_id = ?
              LIMIT 1`,
-            [record.cardNo, record.cardNo]
+            [record.cardNo, record.cardNo, schoolId]
           );
 
           if (Array.isArray(students) && students.length > 0) {
@@ -178,9 +175,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             // Check fingerprints table
             const [fingerprints] = await connection.execute(
               `SELECT sf.student_id FROM student_fingerprints sf 
+               JOIN students s ON s.id = sf.student_id AND s.school_id = ?
                WHERE sf.biometric_uuid = ? AND sf.status = 'active' 
                LIMIT 1`,
-              [record.cardNo]
+              [schoolId, record.cardNo]
             );
 
             if (Array.isArray(fingerprints) && fingerprints.length > 0) {
@@ -338,6 +336,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const { searchParams } = new URL(req.url);
     const limit = parseInt(searchParams.get('limit') || '20', 10);
 
+    const missing = await notInSchool(schoolId, ['dahua_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     const [rows] = await connection.execute(

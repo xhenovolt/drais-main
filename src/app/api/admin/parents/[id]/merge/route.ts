@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   try { await requirePermission(session.userId, session.schoolId, 'students.manage', session.isSuperAdmin); }
   catch (e: any) { return NextResponse.json({ error: e.message }, { status: 403 }); }
-  if (!session.isSuperAdmin) return NextResponse.json({ error: 'Merge requires a super-admin.' }, { status: 403 });
+  if (!session.isPlatformAdmin) return NextResponse.json({ error: 'Only Xhenvolt can merge parent accounts, signed in to the Control Center.' }, { status: 403 });
 
   const source = Number((await params).id);
   const body = await req.json().catch(() => null);

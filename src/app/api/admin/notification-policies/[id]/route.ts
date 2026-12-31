@@ -15,7 +15,7 @@
  * detach an existing outbox from its source.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { ensureNotificationSchema } from '@/lib/notifications/migrations/notification-tables-schema';
 
@@ -41,7 +41,7 @@ export async function PATCH(
   if (!owner) {
     return NextResponse.json({ error: 'Policy not found' }, { status: 404 });
   }
-  if (owner !== session.schoolId && !session.isSuperAdmin) {
+  if (!ownsSchool(session, owner)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
@@ -127,7 +127,7 @@ export async function DELETE(
   if (!owner) {
     return NextResponse.json({ error: 'Policy not found' }, { status: 404 });
   }
-  if (owner !== session.schoolId && !session.isSuperAdmin) {
+  if (!ownsSchool(session, owner)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

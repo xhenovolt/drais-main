@@ -11,7 +11,7 @@
  * This is intentional: attendance_records is the historical truth.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { query } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -40,13 +40,13 @@ export async function DELETE(
   }
 
   const owner = rows[0].school_id;
-  if (owner === null && !session.isSuperAdmin) {
+  if (owner === null && !session.isPlatformAdmin) {
     return NextResponse.json(
       { error: 'National holidays can only be deleted by super-admin' },
       { status: 403 },
     );
   }
-  if (owner !== null && owner !== session.schoolId && !session.isSuperAdmin) {
+  if (owner !== null && !ownsSchool(session, owner)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '../../../../../lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     const id = extractIdFromPath(url.pathname);
     if (!id) return NextResponse.json({ error: 'Plan id required' }, { status: 400 });
 
-    const rows: any = await query('SELECT p.*, b.title AS book_title, g.name AS group_name FROM tahfiz_plans p LEFT JOIN tahfiz_books b ON p.book_id = b.id LEFT JOIN tahfiz_groups g ON p.group_id = g.id WHERE p.id = ?', [id]);
+    const rows: any = await query('SELECT p.*, b.title AS book_title, g.name AS group_name FROM tahfiz_plans p LEFT JOIN tahfiz_books b ON p.book_id = b.id LEFT JOIN tahfiz_groups g ON p.group_id = g.id WHERE p.id = ? AND p.school_id = ?', [id, schoolId]);
     if (!rows || (Array.isArray(rows) && rows.length === 0)) {
       return NextResponse.json({ error: 'Plan not found' }, { status: 404 });
     }
@@ -44,15 +45,17 @@ export async function PATCH(req: NextRequest) {
     if (!id) return NextResponse.json({ error: 'Plan id required' }, { status: 400 });
 
     const body = await req.json();
-    const allowed = ['school_id','teacher_id','class_id','stream_id','assigned_date','portion_text','portion_unit','expected_length','type','notes','book_id','group_id'];
+    const allowed = ['teacher_id','class_id','stream_id','assigned_date','portion_text','portion_unit','expected_length','type','notes','book_id','group_id'];
     const entries = Object.entries(body).filter(([k]) => allowed.includes(k));
     if (entries.length === 0) return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
 
     const fields = entries.map(([k]) => `${k} = ?`).join(', ');
     const params = entries.map(([, v]) => v);
-    params.push(id);
+    const missing = await notInSchool(schoolId, ['tahfiz_plan', id]);
+    if (missing) return missing;
+    params.push(id, schoolId);
 
-    await query(`UPDATE tahfiz_plans SET ${fields} WHERE id = ?`, params);
+    await query(`UPDATE tahfiz_plans SET ${fields} WHERE id = ? AND school_id = ?`, params);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Update plan error:', error);
@@ -71,7 +74,9 @@ export async function DELETE(req: NextRequest) {
     const id = extractIdFromPath(url.pathname);
     if (!id) return NextResponse.json({ error: 'Plan id required' }, { status: 400 });
 
-    await query('DELETE FROM tahfiz_plans WHERE id = ?', [id]);
+    const missing = await notInSchool(schoolId, ['tahfiz_plan', id]);
+    if (missing) return missing;
+    await query('DELETE FROM tahfiz_plans WHERE id = ? AND school_id = ?', [id, schoolId]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Delete plan error:', error);

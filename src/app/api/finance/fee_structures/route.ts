@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest){
   const { searchParams } = new URL(req.url);
   const class_id = searchParams.get('class_id');
   const term_id = searchParams.get('term_id');
-  const where: string[] = []; const params:any[]=[];
+  const where: string[] = ['class_id IN (SELECT id FROM classes WHERE school_id = ?)']; const params:any[]=[session.schoolId];
   if(class_id){ where.push('class_id=?'); params.push(class_id); }
   if(term_id){ where.push('term_id=?'); params.push(term_id); }
   const whereSql = where.length? 'WHERE '+where.join(' AND '): '';
@@ -34,9 +35,11 @@ export async function POST(req: NextRequest){
   const body = await req.json();
   const { class_id, term_id, item, amount } = body||{};
   if(!class_id||!term_id||!item||!amount) return NextResponse.json({ error:'Missing fields' },{ status:400 });
+  const missing = await notInSchool(session.schoolId, ['class', class_id], ['term', term_id]);
+  if (missing) return missing;
   const conn = await getConnection();
-  await conn.execute(`INSERT INTO fee_structures (class_id,term_id,item,amount) VALUES (?,?,?,?)`,[class_id,term_id,item,amount]);
-  const [rows]:any = await conn.execute(`SELECT id,class_id,term_id,item,amount FROM fee_structures ORDER BY id DESC LIMIT 1`);
+  const [added]:any = await conn.execute(`INSERT INTO fee_structures (school_id,class_id,term_id,item,amount) VALUES (?,?,?,?,?)`,[session.schoolId,class_id,term_id,item,amount]);
+  const [rows]:any = await conn.execute(`SELECT id,class_id,term_id,item,amount FROM fee_structures WHERE id = ?`,[added.insertId]);
   await conn.end();
   return NextResponse.json({ message:'Fee item added', data: rows[0] });
 }

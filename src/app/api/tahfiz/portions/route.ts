@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -295,10 +296,15 @@ export async function POST(req: NextRequest) {
     if (group_id && !student_ids) {
       // Fetch students from group
       const [groupMembers] = await connection.execute(
-        `SELECT student_id FROM tahfiz_group_members WHERE group_id = ?`,
-        [group_id]
+        `SELECT gm.student_id FROM tahfiz_group_members gm JOIN tahfiz_groups g ON g.id = gm.group_id WHERE gm.group_id = ? AND g.school_id = ?`,
+        [group_id, schoolId]
       );
       targetStudentIds = (groupMembers as any[]).map(member => member.student_id);
+    }
+
+    if (student_ids) {
+      const missing = await notInSchool(schoolId, ...targetStudentIds.map((id: unknown): ['student', unknown] => ['student', id]));
+      if (missing) return missing;
     }
 
     if (targetStudentIds.length === 0) {
@@ -407,6 +413,9 @@ export async function PUT(req: NextRequest) {
         message: 'Portion ID is required'
       }, { status: 400 });
     }
+
+    const missing = await notInSchool(schoolId, ['tahfiz_portion', id]);
+    if (missing) return missing;
 
     connection = await getConnection();
     await connection.beginTransaction();

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (!device || device.length === 0) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
     }
-    if (device[0].school_id != null && device[0].school_id !== session.schoolId && !session.isSuperAdmin) {
+    if (device[0].school_id != null && !ownsSchool(session, device[0].school_id)) {
       return NextResponse.json({ error: 'Device belongs to another school' }, { status: 403 });
     }
 
@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
     if (!deviceRow || deviceRow.length === 0) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
     }
-    if (deviceRow[0].school_id != null && deviceRow[0].school_id !== session.schoolId && !session.isSuperAdmin) {
+    if (deviceRow[0].school_id != null && !ownsSchool(session, deviceRow[0].school_id)) {
       return NextResponse.json({ error: 'Device belongs to another school' }, { status: 403 });
     }
 

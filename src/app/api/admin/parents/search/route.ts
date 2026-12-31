@@ -42,13 +42,13 @@ export async function GET(req: NextRequest) {
          JOIN students s ON s.id = psl.student_id AND s.deleted_at IS NULL
          LEFT JOIN people p ON p.id = s.person_id
         WHERE psl.parent_account_id = ?
-          ${session.isSuperAdmin ? '' : 'AND psl.school_id = ?'}
+          ${session.isPlatformAdmin ? '' : 'AND psl.school_id = ?'}
         ORDER BY psl.requested_at DESC`,
-      session.isSuperAdmin ? [a.id] : [a.id, session.schoolId],
+      session.isPlatformAdmin ? [a.id] : [a.id, session.schoolId],
     )) as any[];
 
     // School admins can't see parents with no learner in their school.
-    if (!session.isSuperAdmin && linkRows.length === 0) continue;
+    if (!session.isPlatformAdmin && linkRows.length === 0) continue;
 
     out.push({
       id: a.id,
@@ -67,5 +67,5 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  return NextResponse.json({ success: true, can_manage_accounts: session.isSuperAdmin, parents: out });
+  return NextResponse.json({ success: true, can_manage_accounts: !!session.isPlatformAdmin, parents: out });
 }

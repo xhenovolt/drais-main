@@ -5,7 +5,7 @@
  * a serverless timeout regardless of how large the school's data is.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { stepBackup, getBackup } from '@/lib/backup/orchestrator';
 
 export const runtime = 'nodejs';
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
   const rec = await getBackup(backupId);
   if (!rec) return NextResponse.json({ error: 'Backup not found' }, { status: 404 });
-  if (Number(rec.school_id) !== session.schoolId && !session.isSuperAdmin) {
+  if (!ownsSchool(session, rec.school_id)) {
     return NextResponse.json({ error: 'Not authorized for this backup' }, { status: 403 });
   }
 

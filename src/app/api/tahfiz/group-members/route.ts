@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -12,7 +13,8 @@ export async function GET(request: NextRequest) {
     const schoolId = session.schoolId;
 
     const { searchParams } = new URL(request.url);
-    const groupId = searchParams.get('group_id');    // schoolId now from session auth (above)
+    const groupId = searchParams.get('group_id');
+    // schoolId now from session auth (above)
     if (!groupId && !schoolId) {
       return NextResponse.json({
         success: false,
@@ -127,6 +129,9 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
+    const missing = await notInSchool(schoolId, ['tahfiz_group', group_id], ['student', student_id]);
+    if (missing) return missing;
+
     connection = await getConnection();
 
     // Check if student is already in this group
@@ -228,9 +233,9 @@ export async function DELETE(request: NextRequest) {
     connection = await getConnection();
 
     if (memberId) {
-      await connection.execute('DELETE FROM tahfiz_group_members WHERE id = ?', [memberId]);
+      await connection.execute('DELETE FROM tahfiz_group_members WHERE id = ? AND group_id IN (SELECT id FROM tahfiz_groups WHERE school_id = ?)', [memberId, schoolId]);
     } else {
-      await connection.execute('DELETE FROM tahfiz_group_members WHERE group_id = ? AND student_id = ?', [groupId, studentId]);
+      await connection.execute('DELETE FROM tahfiz_group_members WHERE group_id = ? AND student_id = ? AND group_id IN (SELECT id FROM tahfiz_groups WHERE school_id = ?)', [groupId, studentId, schoolId]);
     }
 
     return NextResponse.json({
@@ -269,6 +274,9 @@ export async function PUT(request: NextRequest) {
         message: 'Student ID, from group ID, and to group ID are required'
       }, { status: 400 });
     }
+
+    const missing = await notInSchool(schoolId, ['student', student_id], ['tahfiz_group', from_group_id], ['tahfiz_group', to_group_id]);
+    if (missing) return missing;
 
     connection = await getConnection();
     await connection.beginTransaction();

@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -26,6 +27,9 @@ export async function PUT(
     if (score !== undefined && (isNaN(parseFloat(score)) || score < 0 || score > 100)) {
       return NextResponse.json({ error: 'Score must be between 0 and 100' }, { status: 400 });
     }
+
+    const missing = await notInSchool(session.schoolId, ['class_result', resultId]);
+    if (missing) return missing;
 
     const connection = await getConnection();
 

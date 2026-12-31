@@ -13,10 +13,10 @@
  *   401 / 403 on auth failure.
  *
  * Auth: requires an authenticated session. Cross-school backfill
- * requires session.isSuperAdmin === true.
+ * requires a Control Center super admin.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { backfillSchool } from '@/lib/biometric/migrations/backfill-enrollments';
 
 export const runtime = 'nodejs';
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
 
   const targetSchoolId = body.schoolId ?? session.schoolId;
 
-  if (targetSchoolId !== session.schoolId && !(session as any).isSuperAdmin) {
+  if (!ownsSchool(session, targetSchoolId)) {
     return NextResponse.json(
       { error: 'Cross-school backfill requires super-admin' },
       { status: 403 },

@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission } from '@/lib/rbac';
@@ -31,6 +32,9 @@ export async function POST(req: NextRequest) {
   if (body.method && !validMethods.includes(body.method)) {
     return NextResponse.json({ error: 'Invalid payment method' }, { status: 400 });
   }
+
+  const missing = await notInSchool(session.schoolId, ['student', student_id]);
+  if (missing) return missing;
 
   try {
     const result = await recordPayment({

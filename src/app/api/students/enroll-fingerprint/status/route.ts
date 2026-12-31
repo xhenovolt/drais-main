@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     }
 
     const cmd = rows[0];
-    if (cmd.school_id != null && cmd.school_id !== session.schoolId && !session.isSuperAdmin) {
+    if (cmd.school_id != null && !ownsSchool(session, cmd.school_id)) {
       return NextResponse.json({ error: 'Command belongs to another school' }, { status: 403 });
     }
 

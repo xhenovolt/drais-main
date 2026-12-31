@@ -78,8 +78,8 @@ describe('routes: permission + tenant isolation', () => {
     assert.match(list, /canAny\(gate, \['comm\.dispatch\.view'/);
     assert.match(detail, /canAny\(gate, \['comm\.dispatch\.view'/);
   });
-  it('only a super-admin may query another school; everyone else is pinned to their session school', () => {
-    assert.match(list, /session\.isSuperAdmin && Number\.isFinite\(schoolIdRaw\)/);
+  it('only a Control Center super admin may query another school; everyone else is pinned to their session school', () => {
+    assert.match(list, /session\.isPlatformAdmin && Number\.isFinite\(schoolIdRaw\)/);
     assert.match(list, /: session\.schoolId/);
   });
   it('the detail view is school-scoped and cannot be used to probe other schools\' ids', () => {

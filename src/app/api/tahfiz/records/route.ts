@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import mysql from 'mysql2/promise';
@@ -15,6 +16,9 @@ async function query(sql: string, params: any[] = []) {
   }
 }
 
+/** The only fields a request may set. school_id is never one: it comes from the session. */
+const RECORD_COLUMNS = ['plan_id','student_id','presented','presented_length','retention_score','mark','status','notes','recorded_by','group_id'];
+
 export async function GET(req: NextRequest) {
   let connection;
   try {
@@ -23,7 +27,8 @@ export async function GET(req: NextRequest) {
   const moduleGuard = await checkModule(session.schoolId, 'tahfiz'); if (moduleGuard) return moduleGuard;
     const schoolId = session.schoolId;
 
-    const { searchParams } = new URL(req.url);    // schoolId now from session auth (above)
+    const { searchParams } = new URL(req.url);
+    // schoolId now from session auth (above)
     if (!schoolId) {
       return NextResponse.json({ success: false, message: 'schoolId is required' }, { status: 400 });
     }
@@ -75,8 +80,10 @@ export async function POST(req: NextRequest) {
     const schoolId = session.schoolId;
 
     const body = await req.json();
-    const cols = ['school_id','plan_id','student_id','presented','presented_length','retention_score','mark','status','notes','recorded_by','group_id'];
-    const vals = cols.map(c => (body[c] !== undefined ? body[c] : null));
+    const missing = await notInSchool(schoolId, ['student', body.student_id]);
+    if (missing) return missing;
+    const cols = ['school_id', ...RECORD_COLUMNS];
+    const vals = cols.map(c => (c === 'school_id' ? schoolId : body[c] !== undefined ? body[c] : null));
     const res: any = await query(
       `INSERT INTO tahfiz_records (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
       vals
@@ -96,13 +103,19 @@ export async function PATCH(req: NextRequest) {
     const schoolId = session.schoolId;
 
     const body = await req.json();
-    const { id, ...rest } = body;
+    const { id } = body;
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
-    const keys = Object.keys(rest);
+    const keys = RECORD_COLUMNS.filter(k => body[k] !== undefined);
     if (keys.length === 0) return NextResponse.json({ error: 'no fields to update' }, { status: 400 });
     const fields = keys.map(k => `${k} = ?`).join(', ');
-    const params = [...keys.map(k => (rest as any)[k]), id];
-    await query(`UPDATE tahfiz_records SET ${fields} WHERE id = ?`, params);
+    const params = [...keys.map(k => body[k]), id, schoolId];
+    const missing = await notInSchool(schoolId, ['tahfiz_record', id]);
+    if (missing) return missing;
+    if (body.student_id !== undefined) {
+      const noStudent = await notInSchool(schoolId, ['student', body.student_id]);
+      if (noStudent) return noStudent;
+    }
+    await query(`UPDATE tahfiz_records SET ${fields} WHERE id = ? AND school_id = ?`, params);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Update record error:', error);
@@ -125,8 +138,10 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'id is required' }, { status: 400 });
     }
 
+    const missing = await notInSchool(schoolId, ['tahfiz_record', id]);
+    if (missing) return missing;
     connection = await getConnection();
-    await connection.execute('DELETE FROM tahfiz_records WHERE id = ?', [id]);
+    await connection.execute('DELETE FROM tahfiz_records WHERE id = ? AND school_id = ?', [id, schoolId]);
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

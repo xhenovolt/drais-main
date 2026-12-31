@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ success: false, message: 'Student ID is required' }, { status: 400 });
     }
 
+    const missing = await notInSchool(schoolId, ['student', studentId]);
+    if (missing) return missing;
     connection = await getConnection();
     const [students] = await connection.execute(
       `
@@ -102,6 +105,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }, { status: 400 });
     }
 
+    const missing = await notInSchool(schoolId, ['student', studentId]);
+    if (missing) return missing;
+    if (group_id) {
+      const noGroup = await notInSchool(schoolId, ['tahfiz_group', group_id]);
+      if (noGroup) return noGroup;
+    }
     connection = await getConnection();
     await connection.beginTransaction();
 
@@ -189,6 +198,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return NextResponse.json({ success: false, message: 'Student ID is required' }, { status: 400 });
     }
 
+    const missing = await notInSchool(schoolId, ['student', studentId]);
+    if (missing) return missing;
     connection = await getConnection();
     await connection.beginTransaction();
 
@@ -205,7 +216,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       );
 
       // Log audit trail
-      await logAudit(session.userId, 'STUDENT_DELETED', { studentId, schoolId });
+      await logAudit({ schoolId, userId: session.userId, action: 'STUDENT_DELETED', entityType: 'student', entityId: Number(studentId) });
 
       await connection.commit();
 

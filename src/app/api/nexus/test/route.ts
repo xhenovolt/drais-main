@@ -22,8 +22,8 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   const session = await getSessionSchoolId(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  if (!session.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super administrators only.' }, { status: 403 });
+  if (!session.isPlatformAdmin) {
+    return NextResponse.json({ error: 'Sign in to the Control Center as a super admin first.' }, { status: 403 });
   }
 
   const cfg = await getNexusConfig();

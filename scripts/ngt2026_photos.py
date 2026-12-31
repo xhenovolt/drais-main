@@ -19,9 +19,9 @@ CLOUDINARY_FOLDER = 'northgate/students'
 
 # ── Cloudinary config ─────────────────────────────────────────────────────────
 cloudinary.config(
-    cloud_name='drg4idqod',
-    api_key='827852269286954',
-    api_secret='Nd-3GCBEStLoOUZQTWFi2V4xNGo',
+    cloud_name=os.environ['CLOUDINARY_CLOUD_NAME'],
+    api_key=os.environ['CLOUDINARY_API_KEY'],
+    api_secret=os.environ['CLOUDINARY_API_SECRET'],
 )
 
 # ── TiDB connection ───────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@
  * PATCH  ?id=  { allocation_role?, custom_initials?, display_on_report? }
  * DELETE ?id=  — remove (supersede) one allocation
  */
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission } from '@/lib/rbac';
@@ -48,6 +49,8 @@ export async function GET(req: NextRequest) {
   if (!classId || !subjectId) return NextResponse.json({ error: 'class_id and subject_id required' }, { status: 400 });
 
   if (getDbMode() === 'local-sqlite') return offline.getTeachers(classId, subjectId);
+  const missing = await notInSchool(g.session.schoolId, ['class', classId]);
+  if (missing) return missing;
 
   const rows = await query(
     `SELECT cs.id, cs.teacher_id, cs.allocation_role, cs.custom_initials, cs.display_on_report, cs.stream_id,
@@ -85,6 +88,8 @@ export async function POST(req: NextRequest) {
   const role = ROLES.includes(b.allocation_role) ? b.allocation_role : 'assistant_teacher';
 
   if (getDbMode() === 'local-sqlite') return offline.addTeacher(g.session.schoolId, g.session.userId, role, b);
+  const missing = await notInSchool(g.session.schoolId, ['class', b.class_id], ['subject', b.subject_id], ['staff', b.teacher_id]);
+  if (missing) return missing;
 
   const res: any = await query(
     `INSERT INTO class_subjects (class_id, subject_id, teacher_id, custom_initials, allocation_role, display_on_report, stream_id, term_id, valid_from, status, created_by)
@@ -102,6 +107,8 @@ export async function PATCH(req: NextRequest) {
   const b = await req.json().catch(() => ({}));
 
   if (getDbMode() === 'local-sqlite') return offline.patchTeacher(id, b);
+  const missing = await notInSchool(g.session.schoolId, ['allocation', id]);
+  if (missing) return missing;
 
   const sets: string[] = []; const params: any[] = [];
   if (b.allocation_role && ROLES.includes(b.allocation_role)) { sets.push('allocation_role=?'); params.push(b.allocation_role); }
@@ -123,6 +130,8 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
   if (getDbMode() === 'local-sqlite') return offline.removeTeacher(id);
+  const missing = await notInSchool(g.session.schoolId, ['allocation', id]);
+  if (missing) return missing;
 
   await query(`UPDATE class_subjects SET valid_to=CURDATE() WHERE id=? AND valid_to IS NULL`, [id]);
   return NextResponse.json({ success: true });

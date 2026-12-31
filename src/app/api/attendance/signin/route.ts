@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { schoolLocalToday } from '@/lib/datetime/local-date';
 import { getConnection } from '@/lib/db';
@@ -62,6 +63,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const missing = await notInSchool(schoolId, ['student', student_id], ['class', class_id]);
+    if (missing) return missing;
 
     // Use provided date or default to today
     const today = date || schoolLocalToday();
@@ -224,6 +228,8 @@ export async function GET(req: NextRequest) {
   let connection = null;
   
   try {
+    const missing = await notInSchool(schoolId, ['student', student_id]);
+    if (missing) return missing;
     connection = await getConnection();
     
     const [rows] = await connection.execute(

@@ -37,7 +37,7 @@ export async function POST(
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
   // Device ownership is a PLATFORM operation, not a tenant one — see release/.
-  if (!session.isSuperAdmin) {
+  if (!session.isPlatformAdmin) {
     return NextResponse.json({ error: 'Device ownership is managed centrally by Xhenvolt Control, not at the school level.' }, { status: 403 });
   }
   const { sn } = await ctx.params;
@@ -51,7 +51,7 @@ export async function POST(
   // Ownership-ceremony secret gate (DEVICE_CLAIM_SECRET). Super-admins are
   // founder-independent: they may acquire any released device without the
   // secret (accountability via device_transfers + audit_logs).
-  if (!session.isSuperAdmin) {
+  if (!session.isPlatformAdmin) {
     try {
       assertClaimSecret(body.secret);
     } catch (err) {
@@ -64,7 +64,7 @@ export async function POST(
 
   // Cross-school acquire requires super-admin.
   const toSchoolId = body.schoolId ?? session.schoolId;
-  if (toSchoolId !== session.schoolId && !session.isSuperAdmin) {
+  if (toSchoolId !== session.schoolId && !session.isPlatformAdmin) {
     return NextResponse.json(
       { error: 'Cross-school acquire requires super-admin' },
       { status: 403 },
@@ -77,7 +77,7 @@ export async function POST(
       schoolId: toSchoolId,
       ip: req.headers.get('x-forwarded-for') ?? null,
       userAgent: req.headers.get('user-agent') ?? null,
-      fromSuperAdmin: session.isSuperAdmin,
+      fromSuperAdmin: !!session.isPlatformAdmin,
     }, body.reason ?? null);
     return NextResponse.json({ success: true, impact });
   } catch (err: unknown) {

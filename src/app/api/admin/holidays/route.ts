@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
   const year = Number.isFinite(yearRaw) && yearRaw > 1900 ? yearRaw : new Date().getFullYear();
 
   const targetSchoolId =
-    session.isSuperAdmin && Number(url.searchParams.get('school_id'))
+    session.isPlatformAdmin && Number(url.searchParams.get('school_id'))
       ? Number(url.searchParams.get('school_id'))
       : session.schoolId;
 
@@ -102,10 +102,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Invalid scope: ${scope}` }, { status: 400 });
   }
 
-  // Super-admin can create national rows (school_id NULL) or target
+  // Xhenvolt (Control Center) can create national rows (school_id NULL) or target
   // another school. Everyone else is pinned to their own.
   let targetSchoolId: number | null;
-  if (session.isSuperAdmin) {
+  if (session.isPlatformAdmin) {
     if (body.school_id === null) targetSchoolId = null;
     else if (body.school_id !== undefined) targetSchoolId = body.school_id;
     else targetSchoolId = session.schoolId;

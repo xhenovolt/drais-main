@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -124,7 +125,10 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    await query('UPDATE curriculums SET code = ?, name = ? WHERE id = ?', [code, name, id]);
+    await ensureCurriculumSchoolColumn();
+    const missing = await notInSchool(session.schoolId, ['curriculum', id]);
+    if (missing) return missing;
+    await query('UPDATE curriculums SET code = ?, name = ? WHERE id = ? AND school_id = ?', [code, name, id, session.schoolId]);
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('Curriculum PUT error:', error);

@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
@@ -100,8 +101,17 @@ export async function POST(req: NextRequest) {
   let connection;
   
   try {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     const body = await req.json();
-    const { staff_id, date, status, notes, time_in, time_out, marked_by = 1, bulk_data } = body;
+    const { staff_id, date, status, notes, time_in, time_out, bulk_data } = body;
+    const marked_by = session.userId;
+
+    const staffIds = new Set<unknown>(Array.isArray(bulk_data) ? bulk_data.map((i: any) => i?.staff_id) : [staff_id]);
+    for (const id of staffIds) {
+      const missing = await notInSchool(session.schoolId, ['staff', id]);
+      if (missing) return missing;
+    }
 
     connection = await getConnection();
     await connection.beginTransaction();
@@ -168,6 +178,8 @@ export async function PATCH(req: NextRequest) {
   let connection;
   
   try {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     const body = await req.json();
     const { id, status, notes, time_in, time_out } = body;
 
@@ -177,6 +189,9 @@ export async function PATCH(req: NextRequest) {
         error: 'Attendance ID is required'
       }, { status: 400 });
     }
+
+    const missing = await notInSchool(session.schoolId, ['staff_attendance', id]);
+    if (missing) return missing;
 
     connection = await getConnection();
 
@@ -206,6 +221,8 @@ export async function DELETE(req: NextRequest) {
   let connection;
   
   try {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 
@@ -215,6 +232,9 @@ export async function DELETE(req: NextRequest) {
         error: 'Attendance ID is required'
       }, { status: 400 });
     }
+
+    const missing = await notInSchool(session.schoolId, ['staff_attendance', id]);
+    if (missing) return missing;
 
     connection = await getConnection();
 

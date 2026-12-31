@@ -33,12 +33,12 @@ export async function GET(req: NextRequest) {
       FROM students s
       JOIN enrollments e ON s.id = e.student_id
       LEFT JOIN student_attendance sa ON s.id = sa.student_id AND sa.date = ?
-      WHERE e.status = 'active'
+      WHERE s.school_id = ? AND e.status = 'active'
         AND s.status IN ('active', 'suspended', 'on_leave')
         AND s.deleted_at IS NULL
     `;
 
-    const params = [date];
+    const params: any[] = [date, schoolId];
 
     if (classId) {
       sql += ` AND e.class_id = ?`;

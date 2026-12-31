@@ -45,8 +45,8 @@ export async function POST(
 
     // Get the portion details
     const [portionRows] = await connection.execute(
-      'SELECT student_id FROM tahfiz_portions WHERE id = ?',
-      [portionId]
+      'SELECT student_id FROM tahfiz_portions WHERE id = ? AND school_id = ?',
+      [portionId, schoolId]
     );
 
     if ((portionRows as any[]).length === 0) {

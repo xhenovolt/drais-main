@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery } from '@/utils/database';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -29,6 +30,9 @@ export async function POST(request: NextRequest) {
     if (!class_id || !date || !action) {
       return NextResponse.json({ success: false, message: 'Missing required fields' }, { status: 400 });
     }
+
+    const missing = await notInSchool(schoolId, ['class', class_id]);
+    if (missing) return missing;
 
     // Get all active students in the class with their enrollment details
     const studentsQuery = `

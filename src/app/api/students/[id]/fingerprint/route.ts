@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -111,6 +112,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   try {
     const resolvedParams = await params;
     const studentId = resolvedParams.id;
+    const missing = await notInSchool(schoolId, ['student', studentId]);
+    if (missing) return missing;
     connection = await getConnection();
 
     await connection.execute(

@@ -5,7 +5,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
-import { requireSuperAdmin } from '@/lib/rbac/role-guard';
 import { requirePermission, withErrorHandling } from '@/lib/rbac';
 
 export const GET = withErrorHandling(async function GET(req: NextRequest) {
@@ -53,8 +52,8 @@ export const GET = withErrorHandling(async function GET(req: NextRequest) {
 export const POST = withErrorHandling(async function POST(req: NextRequest) {
   const session = await getSessionSchoolId(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  const denied = requireSuperAdmin(session);
-  if (denied) return denied;
+  // The permission list is shared by every school.
+  if (!session.isPlatformAdmin) return NextResponse.json({ error: 'Sign in to the Control Center as a super admin first' }, { status: 403 });
 
   const { code, name, description = null, category = 'general' } = await req.json();
   if (!code?.trim() || !name?.trim()) {

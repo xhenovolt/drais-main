@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
     // devices their own school owns. Logs from an unregistered/foreign
     // device_sn (no matching devices row) are excluded for non-super-
     // admins rather than shown — the conservative default for isolation.
-    if (!session.isSuperAdmin) {
+    if (!session.isPlatformAdmin) {
       conditions.push('d.school_id = ?');
       params.push(session.schoolId);
     }
@@ -84,9 +84,9 @@ export async function GET(req: NextRequest) {
               TIMESTAMPDIFF(SECOND, last_seen, NOW()) AS seconds_ago
        FROM devices
        WHERE TIMESTAMPDIFF(SECOND, last_seen, NOW()) > 120
-         ${session.isSuperAdmin ? '' : 'AND school_id = ?'}
+         ${session.isPlatformAdmin ? '' : 'AND school_id = ?'}
        ORDER BY last_seen DESC`,
-      session.isSuperAdmin ? [] : [session.schoolId],
+      session.isPlatformAdmin ? [] : [session.schoolId],
     );
 
     return NextResponse.json({
@@ -117,7 +117,7 @@ export async function DELETE(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
-  if (!session.isSuperAdmin) {
+  if (!session.isPlatformAdmin) {
     return NextResponse.json({ error: 'Forbidden — platform-wide log cleanup requires super-admin' }, { status: 403 });
   }
 

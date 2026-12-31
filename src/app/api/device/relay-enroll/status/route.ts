@@ -11,7 +11,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   }
 
   const cmd = rows[0];
-  if (cmd.device_school_id != null && cmd.device_school_id !== session.schoolId && !session.isSuperAdmin) {
+  if (cmd.device_school_id != null && !ownsSchool(session, cmd.device_school_id)) {
     return NextResponse.json({ error: 'Command belongs to a device in another school' }, { status: 403 });
   }
 

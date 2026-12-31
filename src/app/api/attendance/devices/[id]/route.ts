@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -21,6 +22,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const { searchParams } = new URL(req.url);
     const source = searchParams.get('source') || 'dahua';
 
+    const missing = await notInSchool(schoolId, [source === 'dahua' ? 'dahua_device' : 'biometric_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     let rows;
@@ -54,9 +57,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       }, { status: 404 });
     }
 
+    // Machine passwords and keys stay on the server.
+    const { password, api_key, api_secret, ...device } = rows[0] as Record<string, unknown>;
     return NextResponse.json({
       success: true,
-      data: rows[0]
+      data: { ...device, has_password: Boolean(password) }
     });
 
   } catch (error: any) {
@@ -113,6 +118,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     updateValues.push(id);
+    const missing = await notInSchool(schoolId, [source === 'dahua' ? 'dahua_device' : 'biometric_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     let table = source === 'dahua' ? 'dahua_devices' : 'biometric_devices';
@@ -126,7 +133,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     // Log the configuration update
     await connection.execute(
       `INSERT INTO device_connection_logs (device_id, action, status, request_data) VALUES (?, 'config_update', 'success', ?)`,
-      [id, JSON.stringify(body)]
+      [id, JSON.stringify(body.password === undefined ? body : { ...body, password: '(changed)' })]
     );
 
     return NextResponse.json({
@@ -160,6 +167,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     const { searchParams } = new URL(req.url);
     const source = searchParams.get('source') || 'dahua';
 
+    const missing = await notInSchool(schoolId, [source === 'dahua' ? 'dahua_device' : 'biometric_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     let table = source === 'dahua' ? 'dahua_devices' : 'biometric_devices';

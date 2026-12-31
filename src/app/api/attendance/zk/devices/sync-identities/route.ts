@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { captureDeviceUserDirectory } from '@/lib/biometric/device-directory';
 import { upsertEnrollment } from '@/lib/biometric/enrollment-service';
 
@@ -49,10 +49,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'device_sn is required' }, { status: 400 });
     }
 
-    // Verify device exists (devices are school-agnostic)
+    // The machine must be this school's, or not claimed by any school yet: names are written onto it.
     const device = await query('SELECT id, sn, school_id FROM devices WHERE sn = ? AND deleted_at IS NULL', [device_sn]);
     if (!device || device.length === 0) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
+    }
+    if (device[0].school_id != null && !ownsSchool(session, device[0].school_id)) {
+      return NextResponse.json({ error: 'Device belongs to another school' }, { status: 403 });
     }
     const deviceSchoolId = session.schoolId;
 
@@ -289,9 +292,9 @@ export async function GET(req: NextRequest) {
          status,
          COUNT(*) AS cnt
        FROM zk_device_commands
-       WHERE device_sn = ? AND command LIKE 'DATA UPDATE USERINFO PIN=%'
+       WHERE device_sn = ? AND school_id = ? AND command LIKE 'DATA UPDATE USERINFO PIN=%'
        GROUP BY status`,
-      [deviceSn],
+      [deviceSn, session.schoolId],
     );
 
     const statusMap: Record<string, number> = {};
@@ -322,8 +325,8 @@ export async function GET(req: NextRequest) {
 
     // Get total mapped users for this device
     const mappedRow = await query(
-      `SELECT COUNT(*) AS cnt FROM zk_user_mapping WHERE device_sn = ? OR device_sn IS NULL`,
-      [deviceSn],
+      `SELECT COUNT(*) AS cnt FROM zk_user_mapping WHERE school_id = ? AND (device_sn = ? OR device_sn IS NULL)`,
+      [session.schoolId, deviceSn],
     );
     const totalMapped = Number(mappedRow?.[0]?.cnt || 0);
 

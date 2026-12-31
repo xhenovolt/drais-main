@@ -9,6 +9,7 @@
  *  3. Every fee charge = debit entry, every payment = credit entry
  *  4. Fee assignment is idempotent (fee_assignment_log prevents duplicates)
  */
+import { belongsToSchool } from '@/lib/auth/school-scope';
 import { query, withTransaction } from '@/lib/db';
 import { emit } from '@/lib/comm';
 
@@ -316,6 +317,10 @@ export async function recordPayment(params: {
   discountApplied?: number;
   taxAmount?: number;
 }): Promise<{ paymentId: number; ledgerId: number; receiptNo: string; receiptUrl: string }> {
+  // The learner must be this school's: an id typed for another school's learner must never take money.
+  if (!(await belongsToSchool(params.schoolId, 'student', params.studentId))) {
+    throw new Error('That learner was not found in your school.');
+  }
   const receiptNo = params.receiptNo ?? generateReceiptNo();
 
   let paymentId = 0;

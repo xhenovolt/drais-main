@@ -26,11 +26,11 @@ export async function PUT(req: NextRequest) {
   const session = await getSessionSchoolId(req);
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
-  // Super admin only. The key is billable and shared platform-wide, so this is
-  // deliberately stricter than reading school figures.
-  if (!session.isSuperAdmin) {
+  // Xhenvolt only, never a school's own super admin: the key is billable, shared by every school, and is sent to
+  // whatever address is saved here.
+  if (!session.isPlatformAdmin) {
     return NextResponse.json(
-      { error: `Only a super administrator can change ${NEXUS_NAME} settings.`, code: 'FORBIDDEN' },
+      { error: `${NEXUS_NAME} settings are shared by all schools. Sign in to the Control Center as a super admin first.`, code: 'FORBIDDEN' },
       { status: 403 },
     );
   }

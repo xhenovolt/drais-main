@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T18:08:42.069Z",
-  "last_commit": "ddbcc52c8290ed89e3a5f7612003c6087f809cfd",
+  "generated_at": "2026-12-31T18:29:27.040Z",
+  "last_commit": "09eb44cbf1a1eaf9aed1f0acb9df3f7b7ba1d1b1",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11386,7 +11386,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.19",
+      "date": "2026-12-31",
+      "release_type": "patch",
+      "title": "Stricter checks on who may open and change each school's records",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Stricter checks on who may open and change each school's records"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.18"
+  "app_version": "2.54.19"
 }

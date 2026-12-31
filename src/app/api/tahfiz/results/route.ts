@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -108,8 +109,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   let connection;
   try {
+    const session = await getSessionSchoolId(request);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const modDenied = await checkModule(session.schoolId, 'tahfiz');
+    if (modDenied) return modDenied;
     const body = await request.json();
-    const { entries, mode = 'single' } = body;
+    const { entries } = body;
 
     // Validate input
     if (!entries || (Array.isArray(entries) && entries.length === 0)) {
@@ -144,6 +149,12 @@ export async function POST(request: NextRequest) {
           student_id,
           error: 'Missing required fields: student_id, class_id, subject_id, result_type_id'
         });
+        continue;
+      }
+
+      // The learner, class and subject must all be this school's.
+      if (await notInSchool(session.schoolId, ['student', student_id], ['class', class_id], ['subject', subject_id])) {
+        errors.push({ student_id, error: 'Student, class or subject not found in your school' });
         continue;
       }
 
@@ -293,6 +304,10 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   let connection;
   try {
+    const session = await getSessionSchoolId(request);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const modDenied = await checkModule(session.schoolId, 'tahfiz');
+    if (modDenied) return modDenied;
     const body = await request.json();
     const { id, score, grade, remarks } = body;
 
@@ -302,6 +317,9 @@ export async function PUT(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const missing = await notInSchool(session.schoolId, ['class_result', id]);
+    if (missing) return missing;
 
     connection = await getConnection();
 
@@ -383,6 +401,11 @@ export async function DELETE(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
 
+  const session = await getSessionSchoolId(request);
+  if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  const modDenied = await checkModule(session.schoolId, 'tahfiz');
+  if (modDenied) return modDenied;
+
   if (!id) {
     return NextResponse.json(
       { success: false, error: 'Result ID is required' },
@@ -392,6 +415,9 @@ export async function DELETE(request: NextRequest) {
 
   let connection;
   try {
+    const missing = await notInSchool(session.schoolId, ['class_result', id]);
+    if (missing) return missing;
+
     connection = await getConnection();
 
     // Verify the result exists and is for a Tahfiz subject

@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -20,6 +21,10 @@ export async function GET(
   let connection;
   try {
     const { id } = await params;
+    const auth = await getSessionSchoolId(req);
+    if (!auth) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const missing = await notInSchool(auth.schoolId, ['attendance_session', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     const [rows] = await connection.execute(
@@ -83,6 +88,10 @@ export async function PATCH(
   let connection;
   try {
     const { id } = await params;
+    const auth = await getSessionSchoolId(req);
+    if (!auth) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const missing = await notInSchool(auth.schoolId, ['attendance_session', id]);
+    if (missing) return missing;
     const body = await req.json();
     const {
       session_start_time,
@@ -186,8 +195,10 @@ async function submitSession(
   let connection;
   try {
     const { id } = await params;
-    const body = await req.json();
-    const { submitted_by } = body;
+    const auth = await getSessionSchoolId(req);
+    if (!auth) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const missing = await notInSchool(auth.schoolId, ['attendance_session', id]);
+    if (missing) return missing;
 
     connection = await getConnection();
 
@@ -202,7 +213,7 @@ async function submitSession(
       `UPDATE attendance_sessions 
        SET status = 'submitted', submitted_at = NOW(), submitted_by = ?
        WHERE id = ?`,
-      [submitted_by, id]
+      [auth.userId, id]
     );
 
     return NextResponse.json({
@@ -229,8 +240,10 @@ async function lockSession(
   let connection;
   try {
     const { id } = await params;
-    const body = await req.json();
-    const { locked_by } = body;
+    const auth = await getSessionSchoolId(req);
+    if (!auth) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const missing = await notInSchool(auth.schoolId, ['attendance_session', id]);
+    if (missing) return missing;
 
     connection = await getConnection();
 
@@ -272,8 +285,10 @@ async function finalizeSession(
   let connection;
   try {
     const { id } = await params;
-    const body = await req.json();
-    const { finalized_by } = body;
+    const auth = await getSessionSchoolId(req);
+    if (!auth) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const missing = await notInSchool(auth.schoolId, ['attendance_session', id]);
+    if (missing) return missing;
 
     connection = await getConnection();
 
@@ -281,7 +296,7 @@ async function finalizeSession(
       `UPDATE attendance_sessions 
        SET status = 'finalized', finalized_at = NOW(), finalized_by = ?
        WHERE id = ?`,
-      [finalized_by, id]
+      [auth.userId, id]
     );
 
     return NextResponse.json({

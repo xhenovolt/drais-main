@@ -50,7 +50,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // query further down. Any authenticated user of any school could see
     // every school's device logs, punches, and resolved student/staff
     // names. Fixed here for the summary, count, and data queries alike.
-    if (!session.isSuperAdmin) {
+    if (!session.isPlatformAdmin) {
       conditions.push('zdl.school_id = ?');
       params.push(schoolId);
     }
@@ -97,8 +97,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
            COUNT(DISTINCT device_sn)                                                         AS active_devices_24h
          FROM zk_device_logs
          WHERE created_at >= NOW() - INTERVAL 24 HOUR
-           ${session.isSuperAdmin ? '' : 'AND school_id = ?'}`,
-        session.isSuperAdmin ? [] : [schoolId],
+           ${session.isPlatformAdmin ? '' : 'AND school_id = ?'}`,
+        session.isPlatformAdmin ? [] : [schoolId],
       ),
       query(
         `SELECT COUNT(*) AS total FROM zk_device_logs zdl WHERE ${where}`,

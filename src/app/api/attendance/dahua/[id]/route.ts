@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   let connection;
   try {
     const { id } = await params;
+    const missing = await notInSchool(schoolId, ['dahua_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     const [rows] = await connection.execute(
@@ -37,9 +40,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       }, { status: 404 });
     }
 
+    // The machine's password stays on the server.
+    const { password, ...device } = rows[0] as Record<string, unknown>;
     return NextResponse.json({
       success: true,
-      data: rows[0]
+      data: { ...device, has_password: Boolean(password) }
     });
 
   } catch (error: any) {
@@ -81,6 +86,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       late_threshold_minutes
     } = body;
 
+    const missing = await notInSchool(schoolId, ['dahua_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     // Check if device exists
@@ -155,6 +162,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   let connection;
   try {
     const { id } = await params;
+    const missing = await notInSchool(schoolId, ['dahua_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     // Check if device exists

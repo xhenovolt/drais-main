@@ -23,7 +23,7 @@
  *   200 { success: true, enrollmentId, templates: [{templateId, queued}] }
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { queueDistributionsForSchool } from '@/lib/biometric/template-service';
 
@@ -56,7 +56,7 @@ export async function POST(
     return NextResponse.json({ error: 'Enrollment not found' }, { status: 404 });
   }
   const enrollment = enrollmentRows[0];
-  if (enrollment.school_id !== session.schoolId && !session.isSuperAdmin) {
+  if (!ownsSchool(session, enrollment.school_id)) {
     return NextResponse.json(
       { error: 'Enrollment belongs to a different school' },
       { status: 403 },

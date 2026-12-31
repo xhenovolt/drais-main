@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 export const runtime = 'nodejs';
@@ -23,8 +23,8 @@ export async function GET(req: NextRequest) {
   const offset = (page - 1) * limit;
 
   try {
-    const conditions: string[] = ['1=1'];
-    const params: any[] = [];
+    const conditions: string[] = ['c.school_id = ?'];
+    const params: any[] = [session.schoolId];
 
     if (deviceSn) {
       conditions.push('c.device_sn = ?');
@@ -95,13 +95,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Command too long (max 2000 chars)' }, { status: 400 });
     }
 
-    // Verify device exists (devices are school-agnostic)
+    // The machine must be this school's, or not claimed by any school yet.
     const device = await query(
-      'SELECT id FROM devices WHERE sn = ? AND deleted_at IS NULL',
+      'SELECT id, school_id FROM devices WHERE sn = ? AND deleted_at IS NULL',
       [device_sn],
     );
     if (!device || device.length === 0) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
+    }
+    if (device[0].school_id != null && !ownsSchool(session, device[0].school_id)) {
+      return NextResponse.json({ error: 'Device belongs to another school' }, { status: 403 });
     }
 
     const expiresAt = expires_in_hours
@@ -154,8 +157,8 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const existing = await query(
-      'SELECT id, status FROM zk_device_commands WHERE id = ?',
-      [id],
+      'SELECT id, status FROM zk_device_commands WHERE id = ? AND school_id = ?',
+      [id, session.schoolId],
     );
     if (!existing || existing.length === 0) {
       return NextResponse.json({ error: 'Command not found' }, { status: 404 });

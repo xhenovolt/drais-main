@@ -3,7 +3,7 @@
  * PATCH /api/admin/parents/[id]          → { action: 'suspend'|'activate'|'correct_phone', phone? }
  *
  * Account-level actions (suspend/activate/correct_phone) affect the parent
- * ACROSS ALL SCHOOLS, so they are restricted to super-admins. Link-level
+ * ACROSS ALL SCHOOLS, so they need a Control Center super admin, never a school's own. Link-level
  * revoke stays school-scoped at /api/admin/parent-links/[id]. Read is allowed
  * for students.manage but scoped to the staff member's school unless super.
  */
@@ -40,11 +40,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
        JOIN schools sc ON sc.id = psl.school_id
        JOIN students s ON s.id = psl.student_id AND s.deleted_at IS NULL
        LEFT JOIN people p ON p.id = s.person_id
-      WHERE psl.parent_account_id = ? ${session.isSuperAdmin ? '' : 'AND psl.school_id = ?'}
+      WHERE psl.parent_account_id = ? ${session.isPlatformAdmin ? '' : 'AND psl.school_id = ?'}
       ORDER BY psl.requested_at DESC`,
-    session.isSuperAdmin ? [id] : [id, session.schoolId],
+    session.isPlatformAdmin ? [id] : [id, session.schoolId],
   )) as any[];
-  if (!session.isSuperAdmin && links.length === 0) return NextResponse.json({ error: 'Parent not found' }, { status: 404 });
+  if (!session.isPlatformAdmin && links.length === 0) return NextResponse.json({ error: 'Parent not found' }, { status: 404 });
 
   // Login history (recent sessions) — gives admins visibility into access.
   const sessions = (await query(
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const a = acc[0];
   return NextResponse.json({
     success: true,
-    can_manage_accounts: session.isSuperAdmin,
+    can_manage_accounts: !!session.isPlatformAdmin,
     parent: {
       id: a.id, phone: a.phone, full_name: a.full_name, status: a.status,
       phone_verified: !!a.phone_verified, failed_logins: a.failed_logins,
@@ -77,8 +77,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const cx = await ctx(req); if ('error' in cx) return cx.error;
   const { session } = cx;
-  if (!session.isSuperAdmin) {
-    return NextResponse.json({ error: 'Account-level actions require a super-admin (they affect all schools).' }, { status: 403 });
+  if (!session.isPlatformAdmin) {
+    return NextResponse.json({ error: 'This changes the parent account at every school, so only Xhenvolt can do it, signed in to the Control Center.' }, { status: 403 });
   }
   const id = Number((await params).id);
   const body = await req.json().catch(() => null);

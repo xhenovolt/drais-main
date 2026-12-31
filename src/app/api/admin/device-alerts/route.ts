@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
 
   const schoolIdRaw = Number(url.searchParams.get('school_id'));
   const targetSchoolId =
-    session.isSuperAdmin && Number.isFinite(schoolIdRaw) && schoolIdRaw > 0
+    session.isPlatformAdmin && Number.isFinite(schoolIdRaw) && schoolIdRaw > 0
       ? schoolIdRaw
       : session.schoolId;
 

@@ -9,7 +9,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     [device_sn],
   );
   if (!deviceRows?.length) return NextResponse.json({ error: 'Device not found' }, { status: 404 });
-  if (deviceRows[0].school_id != null && deviceRows[0].school_id !== session.schoolId && !session.isSuperAdmin) {
+  if (deviceRows[0].school_id != null && !ownsSchool(session, deviceRows[0].school_id)) {
     return NextResponse.json({ error: 'Device belongs to another school' }, { status: 403 });
   }
 

@@ -34,7 +34,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
        LEFT JOIN people sp ON sp.id = o.subject_person_id
       WHERE o.id = ? AND (o.school_id = ? OR ?)
       LIMIT 1`,
-    [id, session.schoolId, session.isSuperAdmin ? 1 : 0],
+    [id, session.schoolId, session.isPlatformAdmin ? 1 : 0],
   )) as any[])[0];
   // Same 404 for "doesn't exist" and "belongs to another school" — ids can't be probed.
   if (!row) return NextResponse.json({ error: 'Message not found' }, { status: 404 });

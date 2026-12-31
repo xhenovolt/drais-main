@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const requested = Number(url.searchParams.get('school_id'));
   const targetSchoolId =
-    session.isSuperAdmin && Number.isFinite(requested) && requested > 0
+    session.isPlatformAdmin && Number.isFinite(requested) && requested > 0
       ? requested
       : session.schoolId;
 
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
   }
 
   const targetSchoolId =
-    session.isSuperAdmin && body.school_id ? body.school_id : session.schoolId;
+    session.isPlatformAdmin && body.school_id ? body.school_id : session.schoolId;
 
   if (!body.name || !body.event_type) {
     return NextResponse.json(

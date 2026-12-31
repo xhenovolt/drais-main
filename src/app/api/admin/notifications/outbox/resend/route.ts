@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const schoolIdRaw = Number(body.school_id);
-  const schoolId = session.isSuperAdmin && Number.isFinite(schoolIdRaw) && schoolIdRaw > 0 ? schoolIdRaw : session.schoolId;
+  const schoolId = session.isPlatformAdmin && Number.isFinite(schoolIdRaw) && schoolIdRaw > 0 ? schoolIdRaw : session.schoolId;
 
   const filters = {
     schoolId,

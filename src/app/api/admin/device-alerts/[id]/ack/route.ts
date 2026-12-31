@@ -12,7 +12,7 @@
  * (cross-tenant alerts) require super-admin.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionSchoolId } from '@/lib/auth';
+import { getSessionSchoolId, ownsSchool } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { logAudit, AuditAction } from '@/lib/audit';
 
@@ -46,13 +46,13 @@ export async function PATCH(
   }
   const alert = rows[0];
 
-  if (alert.school_id === null && !session.isSuperAdmin) {
+  if (alert.school_id === null && !session.isPlatformAdmin) {
     return NextResponse.json(
       { error: 'Cross-tenant alerts require super-admin' },
       { status: 403 },
     );
   }
-  if (alert.school_id !== null && alert.school_id !== session.schoolId && !session.isSuperAdmin) {
+  if (alert.school_id !== null && !ownsSchool(session, alert.school_id)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

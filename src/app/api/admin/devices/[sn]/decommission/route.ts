@@ -34,7 +34,7 @@ export async function POST(
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
   // Device ownership is a PLATFORM operation, not a tenant one — see release/.
-  if (!session.isSuperAdmin) {
+  if (!session.isPlatformAdmin) {
     return NextResponse.json({ error: 'Device ownership is managed centrally by Xhenvolt Control, not at the school level.' }, { status: 403 });
   }
   const { sn } = await ctx.params;
@@ -42,7 +42,7 @@ export async function POST(
     return NextResponse.json({ error: 'Missing device sn' }, { status: 400 });
   }
 
-  if (!session.isSuperAdmin) {
+  if (!session.isPlatformAdmin) {
     const owner = (await query(
       `SELECT school_id FROM devices WHERE sn = ? LIMIT 1`,
       [sn],

@@ -1,3 +1,4 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -20,6 +21,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const feeItemId = parseInt(resolvedParams.id, 10);
     const body = await req.json();
     const { amount, discount, waived, due_date } = body;
+
+    const missing = await notInSchool(session.schoolId, ['fee_item', feeItemId]);
+    if (missing) return missing;
 
     connection = await getConnection();
 

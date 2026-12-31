@@ -1,8 +1,8 @@
+import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { 
   parseDahuaRawData, 
-  generateMockDahuaData,
   formatToMySQLDateTime,
   determineAttendanceStatus,
   NormalizedDahuaRecord
@@ -29,7 +29,6 @@ interface RouteParams {
  * Fetch and normalize logs from a specific Dahua device
  * 
  * Query params:
- * - mock: boolean - use mock data for testing
  * - limit: number - limit number of records returned
  * - date: string - filter by date (YYYY-MM-DD)
  */
@@ -42,10 +41,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const { searchParams } = new URL(req.url);
-    const useMock = searchParams.get('mock') === 'true';
     const limit = parseInt(searchParams.get('limit') || '100', 10);
     const dateFilter = searchParams.get('date');
 
+    const missing = await notInSchool(schoolId, ['dahua_device', id]);
+    if (missing) return missing;
     connection = await getConnection();
 
     // Get device configuration
@@ -63,13 +63,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     const device = devices[0] as any;
 
-    // Try to fetch data from actual device if not using mock
     let rawData: string;
-    
-    if (useMock) {
-      // Use mock data for testing
-      rawData = generateMockDahuaData(limit);
-    } else {
+    {
       // Try to fetch from actual device
       try {
         const response = await fetch(`${device.protocol}://${device.ip_address}:${device.port}${device.api_url}`, {
@@ -157,9 +152,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
           // First check students table directly
           const [students] = await connection.execute(
             `SELECT s.id FROM students s 
-             WHERE s.card_no = ? OR s.admission_number = ? 
+             WHERE (s.card_no = ? OR s.admission_number = ?) AND s.school_id = ?
              LIMIT 1`,
-            [record.cardNo, record.cardNo]
+            [record.cardNo, record.cardNo, schoolId]
           );
 
           if (Array.isArray(students) && students.length > 0) {
@@ -168,9 +163,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
             // Check student_fingerprints for biometric match
             const [fingerprints] = await connection.execute(
               `SELECT sf.student_id FROM student_fingerprints sf 
+               JOIN students s ON s.id = sf.student_id AND s.school_id = ?
                WHERE sf.biometric_uuid = ? AND sf.status = 'active' 
                LIMIT 1`,
-              [record.cardNo]
+              [schoolId, record.cardNo]
             );
 
             if (Array.isArray(fingerprints) && fingerprints.length > 0) {
@@ -288,7 +284,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({
       success: true,
       data: {
-        source: useMock ? 'mock' : 'device',
+        source: 'device',
         device_id: id,
         device_name: device.device_name,
         total_records: parseResult.found,
