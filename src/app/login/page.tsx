@@ -7,12 +7,15 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import SystemThemeWrapper from '@/components/auth/SystemThemeWrapper';
+import LoginShell, { LoginDecor, useLoginDesign, useLoginGreeting } from '@/components/auth/LoginShell';
 import DbModeBadge from '@/components/db/DbModeBadge';
 import { BrandBadge } from '@/components/brand/Logo';
 import { ExpiredSignIn } from '@/components/subscription/ExpiredSignIn';
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const design = useLoginDesign();
+  const hello = useLoginGreeting();
   const [isLoading, setIsLoading] = useState(false);
   const [connectionSelected, setConnectionSelected] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -91,21 +94,8 @@ export default function LoginPage() {
     );
   }
 
-  return (
-    <SystemThemeWrapper>
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8 transition-colors">
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center mb-4">
-            <BrandBadge size={56} className="!rounded-xl shadow-lg" />
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">DRAIS</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">School Attendance Management System</p>
-        </div>
-
-        {/* Form Card */}
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 border border-gray-200 dark:border-gray-700">
+  const card = (
+        <div data-login-card className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 border border-gray-200 dark:border-gray-700">
           {/* Error Alert */}
           {loginError && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -113,7 +103,10 @@ export default function LoginPage() {
             </div>
           )}
 
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Welcome Back</h3>
+          <div data-login-title className="mb-6">
+            <h3 className="text-balance text-2xl font-bold text-gray-900 dark:text-white">{hello?.title ?? 'Welcome Back'}</h3>
+            {hello?.text && <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{hello.text}</p>}
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Email */}
@@ -200,13 +193,33 @@ export default function LoginPage() {
             </Link>
           </div>
         </div>
-
-        {/* Demo Info */}
+  );
+  const demoNote = (
         <div className="mt-8 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
           <p className="text-blue-900 dark:text-blue-100 text-sm">
             <strong>Demo:</strong> Use any registered school admin account to login
           </p>
         </div>
+  );
+
+  if (design) return <LoginShell design={design} page="login" note={design.note && demoNote}>{card}</LoginShell>;
+
+  return (
+    <SystemThemeWrapper>
+    <div className="relative min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8 transition-colors">
+      <LoginDecor kind={hello?.decor ?? null} />
+      <div className="relative w-full max-w-md">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="flex items-center justify-center mb-4">
+            <BrandBadge size={56} className="!rounded-xl shadow-lg" />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">DRAIS</h1>
+          <p className="text-sm text-gray-600 dark:text-gray-400">School Attendance Management System</p>
+        </div>
+
+        {card}
+        {demoNote}
       </div>
     </div>
     </SystemThemeWrapper>

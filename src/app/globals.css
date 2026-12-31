@@ -468,3 +468,129 @@ html .swal2-popup:not(.swal2-toast) {
   box-shadow: var(--modal-shadow);
 }
 html .swal2-popup :is(.swal2-title, .swal2-html-container) { color: inherit; }
+
+/* ─── Looks (Settings → Theme, lib/theme/look.ts) ───────────────────────────
+   Colours, corners and fonts arrive as variables. What variables cannot say (how the
+   sidebar, cards, buttons and tables are drawn) is said by data-* attributes on <html>,
+   and drawn here. Everything is limited to `[data-app-shell]` on screen: printed papers,
+   the login page and the Control Center are never touched.
+
+   Cards are matched the same way glass matches them: a surface colour plus rounded corners,
+   leaving out form fields, buttons and anything that floats. */
+.app-content { display: contents; }
+
+@media screen {
+  html[data-look='on'][data-width='boxed'] .app-content { display: block; max-width: 80rem; margin-inline: auto; }
+  html[data-look='on'][data-header='static'] [data-app-shell] [data-surface='topbar'] { position: relative; }
+
+  /* A card colour other than white, light mode only: dark mode has its own card colour already. */
+  html[data-look='on'][data-tint='on']:not(.dark) [data-app-shell] .bg-white:not(:hover) { background-color: var(--card); }
+  /* A deep brand colour cannot be read as text on a dark card. */
+  html.dark[data-look='on'] [data-app-shell] .text-primary { color: var(--link); }
+
+  /* Cards */
+  html[data-look='on']:is([data-card='flat'], [data-card='border'], [data-card='shadow']) [data-app-shell] :is(.bg-white, .bg-card, .dark\:bg-gray-800, .dark\:bg-slate-800):is([class*='rounded-lg'], [class*='rounded-xl'], [class*='rounded-2xl'], [class*='rounded-3xl']):not(input, select, textarea, button, a, option, .absolute, .absolute *, .fixed, .fixed *, .modal-panel, .modal-panel *, [class*='ring-'], [role='dialog'] *, [role='menu'] *, [role='listbox'] *, [data-no-look], [data-no-look] *) {
+    box-shadow: var(--look-card-shadow);
+    border-color: var(--look-card-edge);
+  }
+  html[data-card='flat'] { --look-card-shadow: none; --look-card-edge: transparent; }
+  html[data-card='border'] { --look-card-shadow: none; --look-card-edge: var(--color-gray-300); }
+  html.dark[data-card='border'] { --look-card-edge: var(--color-gray-700); }
+  html[data-card='shadow'] { --look-card-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(15 23 42 / 0.18); --look-card-edge: color-mix(in oklch, var(--color-gray-200) 70%, transparent); }
+  html.dark[data-card='shadow'] { --look-card-shadow: 0 10px 28px -14px rgb(0 0 0 / 0.7); --look-card-edge: color-mix(in oklch, var(--color-gray-700) 60%, transparent); }
+
+  /* Main buttons */
+  html[data-btn='gradient'] [data-app-shell] :is(button, a):is(.bg-blue-600, .bg-indigo-600, .bg-primary).text-white:not([data-no-look] *) {
+    background-image: linear-gradient(100deg, var(--color-blue-600), var(--color-violet-600));
+  }
+  html:is([data-btn='outline'], [data-btn='soft']) [data-app-shell] :is(button, a):is(.bg-blue-600, .bg-indigo-600, .bg-primary).text-white:not([data-no-look] *) {
+    color: var(--link);
+    background-color: color-mix(in oklch, var(--link) 13%, var(--card));
+  }
+  html[data-btn='outline'] [data-app-shell] :is(button, a):is(.bg-blue-600, .bg-indigo-600, .bg-primary).text-white:not([data-no-look] *) {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--link);
+  }
+  html:is([data-btn='outline'], [data-btn='soft']) [data-app-shell] :is(button, a):is(.bg-blue-600, .bg-indigo-600, .bg-primary).text-white:not([data-no-look] *):hover:not(:disabled) {
+    background-color: color-mix(in oklch, var(--link) 22%, var(--card));
+  }
+
+  /* Tables. Only ones built with the app's own cell padding: report cards and other papers shown
+     on screen set their own sizes and are left alone. */
+  html[data-table='striped'] [data-app-shell] tbody > tr:nth-child(even) > td:is([class*='py-'], [class*='p-']):not([data-no-look] *) {
+    background-image: linear-gradient(color-mix(in oklch, var(--link) 6%, transparent), color-mix(in oklch, var(--link) 6%, transparent));
+  }
+  html[data-table='lined'] [data-app-shell] :is(td, th):is([class*='py-'], [class*='p-']):not([data-no-look] *) { border: 1px solid var(--color-gray-400); }
+  html.dark[data-table='lined'] [data-app-shell] :is(td, th):is([class*='py-'], [class*='p-']):not([data-no-look] *) { border-color: var(--color-gray-600); }
+  html[data-density='compact'] [data-app-shell] :is(td, th):is([class*='py-'], [class*='p-']):not([data-no-look] *) { padding-block: 0.3rem; }
+  html[data-density='compact'] [data-app-shell] [data-surface='sidebar'] nav :is(a, button) { padding-block: 0.3rem; }
+
+  /* Sidebar and top menu on a dark or coloured background: the utilities inside keep their names,
+     and the colours those names stand for are changed for this part of the page only. */
+  html:is([data-side='dark'], [data-side='colour'], [data-side='gradient']) [data-app-shell] [data-surface='sidebar'] {
+    --foreground: #ffffff; --color-foreground: #ffffff;
+    --muted-foreground: rgb(255 255 255 / 0.78); --color-muted-foreground: rgb(255 255 255 / 0.78);
+    --color-primary: #ffffff; --link: #ffffff;
+    --color-slate-50: rgb(255 255 255 / 0.1); --color-slate-100: rgb(255 255 255 / 0.12); --color-slate-200: rgb(255 255 255 / 0.16);
+    --color-slate-400: rgb(255 255 255 / 0.76); --color-slate-500: rgb(255 255 255 / 0.76); --color-slate-600: rgb(255 255 255 / 0.86);
+    --color-slate-800: #ffffff; --color-slate-900: #ffffff;
+    border-color: transparent;
+  }
+  html.dark:is([data-side='dark'], [data-side='colour'], [data-side='gradient']) [data-app-shell] [data-surface='sidebar'] {
+    --color-slate-100: #ffffff; --color-slate-200: #ffffff; --color-slate-300: rgb(255 255 255 / 0.86); --color-slate-400: rgb(255 255 255 / 0.8);
+    --color-slate-700: rgb(255 255 255 / 0.2); --color-slate-800: rgb(255 255 255 / 0.16);
+  }
+  html[data-side='dark'] [data-app-shell] [data-surface='sidebar'] { background: var(--side-dark); }
+  html[data-side='colour'] [data-app-shell] [data-surface='sidebar'] { background: var(--side-from); }
+  html[data-side='gradient'] [data-app-shell] [data-surface='sidebar'] { background: linear-gradient(170deg, var(--side-from) 35%, var(--side-to)); }
+  /* Menus that drop out of a coloured top menu sit on that same colour. */
+  html:is([data-side='dark'], [data-side='colour'], [data-side='gradient']) [data-app-shell] .top-menu-panel { background: var(--side-from); border-color: rgb(255 255 255 / 0.18); }
+  html[data-side='dark'] [data-app-shell] .top-menu-panel { background: var(--side-dark); }
+
+  html[data-side='glass'] [data-app-shell] aside[data-surface='sidebar'] { background-color: color-mix(in oklch, var(--card) 72%, transparent); }
+
+  /* The selected menu item. Links and the small menu's buttons mark themselves with bg-primary/10. */
+  html[data-active='filled'] [data-app-shell] [data-surface='sidebar'] .bg-primary\/10 { background-color: var(--color-blue-600); color: #ffffff; border-color: transparent; }
+  html[data-active='filled']:is([data-side='dark'], [data-side='colour'], [data-side='gradient']) [data-app-shell] [data-surface='sidebar'] .bg-primary\/10 { background-color: #ffffff; color: var(--side-from); }
+  html[data-active='pill'] [data-app-shell] [data-surface='sidebar'] .bg-primary\/10 { border-color: transparent; border-radius: 999px; background-color: color-mix(in oklch, var(--link) 18%, transparent); }
+  html[data-active='bar'] [data-app-shell] [data-surface='sidebar'] .bg-primary\/10 { background-color: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 currentColor; }
+  html[data-active='bar'] [data-app-shell] aside[data-surface='sidebar'] .bg-primary\/10 { box-shadow: none; border-inline-start: 3px solid currentColor; }
+
+  /* A side menu that stands free of the edges */
+  html[data-frame='floating'] [data-app-shell] aside[data-surface='sidebar'] { height: auto; margin: 0.75rem 0 0.75rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-2xl); overflow: hidden; box-shadow: 0 10px 30px -14px rgb(15 23 42 / 0.3); }
+  html[data-frame='floating'][dir='rtl'] [data-app-shell] aside[data-surface='sidebar'] { margin: 0.75rem 0.75rem 0.75rem 0; }
+
+  /* Top bar. The utilities inside keep their names; on a coloured bar only the bar's own row changes,
+     and its drop-down panels go back to the ordinary colours. */
+  html[data-bar='clear'] [data-app-shell] [data-surface='topbar'] { background: transparent; border-color: transparent; box-shadow: none; }
+  html[data-bar='glass'] [data-app-shell] [data-surface='topbar'] { background-color: color-mix(in oklch, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+  html[data-bar='colour'] [data-app-shell] [data-surface='topbar'] { background: var(--side-from); border-color: transparent; }
+  html[data-bar='colour'] [data-app-shell] [data-surface='topbar'] :is(button, a):is(.text-gray-700, .text-foreground, .font-bold, [aria-label]):not(.absolute *, [role='menu'] *) { color: #ffffff; }
+  html[data-bar='colour'] [data-app-shell] [data-surface='topbar'] button:not(.absolute *) > svg { color: #ffffff; }
+  html[data-bar='colour'] [data-app-shell] [data-surface='topbar'] button:not(.absolute *):hover { background-color: rgb(255 255 255 / 0.16); }
+}
+
+/* ── Login design (Control Center → Login Pages) ─────────────────────────────
+   Only inside LoginShell, i.e. only when a design is published. */
+[data-login-form] { color: var(--color-gray-900); }
+.dark [data-login-form] { color: #fff; }
+/* The design has its own heading, so the form does not repeat one. */
+[data-login-titled='yes'] [data-login-title] { display: none; }
+html [data-login]:is([data-login='minimal'], [data-login='split']) [data-login-card] { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-inline: 0.25rem; padding-block: 0; }
+[data-login='full'] [data-login-card] { background-color: color-mix(in oklch, #fff 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.dark [data-login='full'] [data-login-card] { background-color: color-mix(in oklch, var(--color-gray-800) 92%, transparent); }
+[data-login-btn='gradient'] [data-login-card] button[type='submit'] { background-image: linear-gradient(100deg, var(--color-indigo-600), var(--color-violet-600)); }
+[data-login-btn='outline'] [data-login-card] button[type='submit'] { background: transparent; color: var(--link); box-shadow: inset 0 0 0 2px currentColor; }
+[data-login-btn='outline'] [data-login-card] button[type='submit']:hover:not(:disabled) { background: color-mix(in oklch, currentColor 10%, transparent); }
+/* /auth/login draws its form for a dark page: turn its whites and greys to suit the design. */
+[data-login] [data-login-card='glass'] { --color-white: var(--color-gray-900); --color-gray-200: var(--color-gray-700); --color-gray-300: var(--color-gray-600); --color-gray-400: var(--color-gray-500); --color-blue-300: var(--color-blue-700); --color-blue-400: var(--color-blue-600); --color-red-300: #b91c1c; background-color: #fff; border-color: rgb(0 0 0 / 0.08); }
+.dark [data-login] [data-login-card='glass'] { --color-white: #fff; --color-gray-200: #e5e7eb; --color-gray-300: #d1d5db; --color-gray-400: #9ca3af; --color-red-300: #fca5a5; background-color: var(--color-gray-800); border-color: rgb(255 255 255 / 0.12); }
+[data-login]:not([data-login-btn='outline']) [data-login-card='glass'] button[type='submit'] { color: #fff; }
+[data-login-btn='solid'] [data-login-card='glass'] button[type='submit'] { background-image: none; background-color: var(--color-blue-600); }
+/* Greeting days: a few pieces drift down behind the login form. */
+.login-decor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.login-decor i { position: absolute; top: -1.5rem; width: 0.5rem; height: 0.8rem; border-radius: 2px; opacity: 0.75; animation: login-drift 13s linear infinite; }
+.login-decor[data-decor='snow'] i, .login-decor[data-decor='lights'] i { width: 0.55rem; height: 0.55rem; border-radius: 999px; }
+.login-decor[data-decor='lights'] i { box-shadow: 0 0 12px 3px currentColor; color: rgb(250 204 21 / 0.45); }
+@keyframes login-drift { from { transform: translate3d(0, 0, 0) rotate(0); } 50% { transform: translate3d(1.5rem, 55vh, 0) rotate(200deg); } to { transform: translate3d(-0.5rem, 112vh, 0) rotate(400deg); } }
+@media (prefers-reduced-motion: reduce) { .login-decor { display: none; } }

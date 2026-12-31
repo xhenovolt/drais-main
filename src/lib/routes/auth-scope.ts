@@ -96,6 +96,9 @@ export const SCHOOL_PUBLIC_ROUTES: readonly string[] = [
   '/forbidden',
   '/server-error',
 
+  // A sample screen with made-up data that shows a theme or the login design. Also framed by the Control Center.
+  '/theme-preview',
+
   // Get DRAIS apps: linked from the sign-in page.
   '/download',
 

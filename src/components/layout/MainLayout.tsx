@@ -9,6 +9,8 @@ import { SubscriptionBanner } from './SubscriptionBanner';
 import { CapacityBanner } from './CapacityBanner';
 import MaintenanceBanner from './MaintenanceBanner';
 import { SchoolThemeApplier } from '@/components/theme/SchoolThemeApplier';
+import { TopMenu } from './TopMenu';
+import { useThemeStore } from '@/hooks/useThemeStore';
 import { useRouteValidator } from '@/hooks/useRouteValidator';
 
 interface MainLayoutProps {
@@ -19,6 +21,8 @@ interface MainLayoutProps {
  * GLOBAL LAYOUT ARCHITECTURE
  *
  * Desktop (lg+): Topbar + Sidebar (left) + Content
+ *                The school's look can change this: a small sidebar, a menu across the top
+ *                instead of the sidebar, a header that scrolls away, or a centred page.
  * Mobile (<lg):  NO Topbar — Bottom Navigation (4 items + More drawer)
  *
  * RULES:
@@ -31,11 +35,15 @@ interface MainLayoutProps {
 export const MainLayout = ({ children }: MainLayoutProps) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
+  const look = useThemeStore((s) => s.school?.look);
+  const across = look?.layout === 'horizontal';
+  const scrolls = look?.header === 'static';
+
   // Monitor route validity on app startup
   useRouteValidator();
 
   return (
-    <div className="app-backdrop flex flex-col h-screen bg-gray-50 dark:bg-gray-900 overflow-x-hidden">
+    <div data-app-shell className="app-backdrop flex flex-col h-screen bg-gray-50 dark:bg-gray-900 overflow-x-hidden">
       {/* Platform maintenance notice (Phase 23) — spans the full width on top. */}
       <MaintenanceBanner />
       {/* Apply this school's brand theme (Phase 3) as the baseline for staff UI. */}
@@ -47,24 +55,35 @@ export const MainLayout = ({ children }: MainLayoutProps) => {
       />
 
       {/* TOPBAR — Desktop only (hidden on mobile) */}
-      <div className="hidden lg:block">
-        <Topbar onMenuClick={() => setMobileDrawerOpen(true)} />
-      </div>
+      {!scrolls && (
+        <div className="relative hidden lg:block has-[.top-menu-panel]:z-[60]">
+          <Topbar onMenuClick={() => setMobileDrawerOpen(true)} />
+          {across && <TopMenu />}
+        </div>
+      )}
 
       {/* MAIN CONTENT AREA */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative flex flex-1 overflow-hidden">
         {/* SIDEBAR — Desktop only */}
-        <div className="hidden lg:flex lg:w-64 lg:flex-shrink-0">
-          <Sidebar />
-        </div>
+        {!across && (
+          <div className={`hidden lg:flex lg:flex-shrink-0 ${look ? (look.frame === 'floating' ? (look.layout === 'mini' ? 'lg:w-[4.75rem] lg:pe-3' : 'lg:w-[15.75rem] lg:pe-3') : look.layout === 'mini' ? 'lg:w-16' : 'lg:w-60') : 'lg:w-64'}`}>
+            <Sidebar />
+          </div>
+        )}
 
         {/* CONTENT — Scrollable, padded bottom on mobile for BottomNav */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden pb-16 lg:pb-0 lg:pt-16">
+        <main className={`flex-1 overflow-y-auto overflow-x-hidden pb-16 lg:pb-0 ${look ? '' : 'lg:pt-16'}`}>
+          {scrolls && (
+            <div className="relative z-30 hidden lg:block has-[.top-menu-panel]:z-[60]">
+              <Topbar onMenuClick={() => setMobileDrawerOpen(true)} />
+              {across && <TopMenu />}
+            </div>
+          )}
           <SubscriptionBanner />
           {/* Running out of TIME vs running out of ROOM — both can be true at
               once and the remedies differ, so they are separate bars. */}
           <CapacityBanner />
-          {children}
+          <div className="app-content">{children}</div>
         </main>
       </div>
 

@@ -178,13 +178,16 @@ export default function RootLayout({
   var raw=localStorage.getItem('drais-theme-store');
   var pref='system';
   if(raw){var s=(JSON.parse(raw)||{}).state||{};pref=s.themePreference||(s.mode||'system');}
+  var path=location.pathname, own=!/^\\/(control|theme-preview|login|auth|signup|forgot-password|reset-password)(\\/|$)/.test(path);
+  var p=null;if(own)try{p=JSON.parse(localStorage.getItem('drais-theme-paint')||'null');}catch(e){}
+  if(p&&p.pref)pref=p.pref;
   var dark = (pref==='dark') || ((pref==='system'||!pref) && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   var el=document.documentElement;
   if(dark){el.classList.add('dark');el.dataset.themeMode='dark';}else{el.classList.remove('dark');el.dataset.themeMode='light';}
   var lng=raw?(((JSON.parse(raw)||{}).state||{}).language):null;
   if(lng==='ar'){el.lang='ar';el.dir='rtl';}else{el.lang='en';el.dir='ltr';}
-  var p=JSON.parse(localStorage.getItem('drais-theme-paint')||'null');
-  if(p&&p.vars){for(var k in p.vars){el.style.setProperty(k,p.vars[k]);}el.dataset.themeVars=Object.keys(p.vars).join(',');
+  if(p&&p.vars){var v=(dark&&p.dark)||p.vars;for(var k in v){el.style.setProperty(k,v[k]);}el.dataset.themeVars=Object.keys(v).join(',');
+    if(p.attrs)for(var a in p.attrs){el.dataset[a]=p.attrs[a];}
     el.dataset.glass=p.glass?'on':'off';if(p.fontScale&&p.fontScale!==1){el.style.fontSize=(p.fontScale*100)+'%';}}
 }catch(e){}})();`,
           }}

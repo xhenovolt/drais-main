@@ -106,3 +106,48 @@
 /* Pop-ups share the main app's look (globals.css), in the console's colours. */
 .ctl { --modal-dim: rgb(2 6 23 / 0.7); --modal-blur: 3px; --modal-surface: var(--color-slate-900); --modal-edge: var(--color-slate-700); --popover-foreground: var(--color-slate-100); }
 .ctl[data-theme='light'] { --modal-dim: rgb(15 23 42 / 0.5); }
+
+/* ── The console's own look (Control Center → Theme) ─────────────────────────
+   Same ideas as "Looks" in globals.css, for the console's own class names. The colours come as
+   variables on .ctl itself; these rules draw what variables cannot say. */
+@media screen {
+  .ctl[data-look] { font-family: var(--app-font); }
+  .ctl[data-look] :is(.bg-slate-900, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40):is([class*='rounded-lg'], [class*='rounded-xl'], [class*='rounded-2xl']):not(input, select, textarea, button, a, .absolute, .fixed, .sticky, .modal-panel, [data-no-look], [data-no-look] *) { box-shadow: var(--con-shadow); border-color: var(--con-edge); }
+  .ctl[data-card='flat'] { --con-shadow: none; --con-edge: transparent; }
+  .ctl[data-card='border'] { --con-shadow: none; --con-edge: var(--color-slate-700); }
+  .ctl[data-card='shadow'] { --con-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(15 23 42 / 0.2); --con-edge: var(--color-slate-800); }
+  .ctl[data-card='glass'] { --con-shadow: 0 10px 30px -16px rgb(15 23 42 / 0.3); --con-edge: color-mix(in oklch, var(--color-slate-900) 60%, transparent);
+    background: radial-gradient(55rem 38rem at 0% 0%, color-mix(in oklch, var(--color-indigo-600) 26%, transparent), transparent 62%), radial-gradient(48rem 34rem at 100% 8%, color-mix(in oklch, var(--color-violet-600) 22%, transparent), transparent 62%), var(--color-slate-950); background-attachment: fixed; }
+  .ctl[data-card='glass'] .bg-slate-900:is([class*='rounded-lg'], [class*='rounded-xl'], [class*='rounded-2xl']):not(input, select, textarea, button, a, .absolute, .fixed, .sticky, .modal-panel, [data-no-look], [data-no-look] *) { background-color: color-mix(in oklch, var(--color-slate-900) 64%, transparent); }
+
+  .ctl[data-btn='gradient'] :is(button, a).bg-indigo-600.text-white:not([data-no-look] *) { background-image: linear-gradient(100deg, var(--color-indigo-600), var(--color-violet-600)); }
+  .ctl:is([data-btn='outline'], [data-btn='soft']) :is(button, a).bg-indigo-600.text-white:not([data-no-look] *) { color: var(--color-indigo-400); background-color: color-mix(in oklch, var(--color-indigo-400) 13%, var(--color-slate-900)); }
+  .ctl[data-btn='outline'] :is(button, a).bg-indigo-600.text-white:not([data-no-look] *) { background-color: transparent; box-shadow: inset 0 0 0 1.5px var(--color-indigo-400); }
+  .ctl:is([data-btn='outline'], [data-btn='soft']) :is(button, a).bg-indigo-600.text-white:not([data-no-look] *):hover:not(:disabled) { background-color: color-mix(in oklch, var(--color-indigo-400) 22%, var(--color-slate-900)); }
+
+  .ctl[data-table='striped'] tbody > tr:nth-child(even) > td:is([class*='py-'], [class*='p-']) { background-image: linear-gradient(color-mix(in oklch, var(--color-indigo-400) 6%, transparent), color-mix(in oklch, var(--color-indigo-400) 6%, transparent)); }
+  .ctl[data-table='lined'] :is(td, th):is([class*='py-'], [class*='p-']) { border: 1px solid var(--color-slate-700); }
+  .ctl[data-density='compact'] :is(td, th):is([class*='py-'], [class*='p-']) { padding-block: 0.3rem; }
+  .ctl[data-density='compact'] aside[data-surface='sidebar'] a { padding-block: 0.3rem; }
+
+  .ctl:is([data-side='dark'], [data-side='colour'], [data-side='gradient']) [data-surface='sidebar'] {
+    --color-slate-100: #ffffff; --color-slate-400: rgb(255 255 255 / 0.86); --color-slate-500: rgb(255 255 255 / 0.76); --color-slate-800: rgb(255 255 255 / 0.2);
+    --color-indigo-400: #ffffff; --color-indigo-500: #ffffff; border-color: transparent;
+  }
+  .ctl[data-side='dark'] :is([data-surface='sidebar'], .top-menu-panel) { background: var(--side-dark); }
+  .ctl[data-side='colour'] :is([data-surface='sidebar'], .top-menu-panel) { background: var(--side-from); }
+  .ctl[data-side='gradient'] [data-surface='sidebar'] { background: linear-gradient(170deg, var(--side-from) 35%, var(--side-to)); }
+  .ctl[data-side='gradient'] .top-menu-panel { background: var(--side-from); }
+  .ctl[data-side='glass'] aside[data-surface='sidebar']:not(.absolute) { background-color: color-mix(in oklch, var(--color-slate-900) 70%, transparent); }
+
+  .ctl[data-active='filled'] [data-surface='sidebar'] .bg-indigo-500\/10 { background-color: var(--color-indigo-600); color: #ffffff; border-color: transparent; }
+  .ctl[data-active='filled']:is([data-side='dark'], [data-side='colour'], [data-side='gradient']) [data-surface='sidebar'] .bg-indigo-500\/10 { background-color: #ffffff; color: var(--side-from); }
+  .ctl[data-active='pill'] [data-surface='sidebar'] .bg-indigo-500\/10 { border-color: transparent; border-radius: 999px; background-color: color-mix(in oklch, var(--color-indigo-400) 18%, transparent); }
+  .ctl[data-active='bar'] [data-surface='sidebar'] .bg-indigo-500\/10 { background-color: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 currentColor; }
+  .ctl[data-active='bar'] aside[data-surface='sidebar'] .bg-indigo-500\/10 { box-shadow: none; border-inline-start: 3px solid currentColor; }
+  .ctl[data-frame='floating'] aside[data-surface='sidebar'] { height: calc(100% - 1.5rem); margin: 0.75rem 0 0.75rem 0.75rem; border: 1px solid var(--color-slate-800); border-radius: var(--radius-2xl); box-shadow: 0 10px 30px -14px rgb(15 23 42 / 0.3); }
+
+  .ctl[data-bar='clear'] [data-surface='topbar'] { background: color-mix(in oklch, var(--color-slate-950) 92%, transparent); border-color: transparent; box-shadow: none; }
+  .ctl[data-bar='glass'] [data-surface='topbar'] { background-color: color-mix(in oklch, var(--color-slate-900) 74%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+  .ctl[data-bar='colour'] [data-surface='topbar'] { background: var(--side-from); border-color: transparent; --color-slate-300: #ffffff; --color-slate-400: rgb(255 255 255 / 0.88); --color-slate-500: rgb(255 255 255 / 0.78); --color-slate-800: rgb(255 255 255 / 0.24); --color-indigo-400: #ffffff; --color-indigo-500: #ffffff; --color-foreground: #ffffff; --color-muted-foreground: rgb(255 255 255 / 0.82); }
+}

@@ -7,6 +7,7 @@ import { School, Palette, User, FileText, Activity, Settings, Radio } from 'luci
 const settingsNav = [
   { label: 'School',      href: '/settings/school',      icon: School },
   { label: 'Appearance',  href: '/settings/appearance',   icon: Palette },
+  { label: 'School Theme', href: '/settings/theme',        icon: Palette },
   { label: 'Profile',     href: '/settings/profile',      icon: User },
   { label: 'Templates',   href: '/settings/templates',    icon: FileText },
   { label: 'System Status', href: '/settings/system',     icon: Activity },

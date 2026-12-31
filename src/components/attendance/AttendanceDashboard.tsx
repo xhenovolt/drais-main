@@ -43,7 +43,7 @@ interface AnalyticsCard {
   subtitle?: string;
 }
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+const COLORS = ['var(--chart-1, #3b82f6)', '#10b981', '#f59e0b', '#ef4444', 'var(--chart-2, #8b5cf6)'];
 
 export default function AttendanceDashboard({
   schoolId = 1,

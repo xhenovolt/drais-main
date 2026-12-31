@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
 import { useI18n } from '@/components/i18n/I18nProvider';
-import { BrandLockup } from '@/components/brand/Logo';
-import { getNavigationItems, MenuItem, filterMenuByRole } from '@/lib/navigationConfig';
-import { useAuth } from '@/contexts/AuthContext';
+import { BrandBadge, BrandLockup } from '@/components/brand/Logo';
+import type { MenuItem } from '@/lib/navigationConfig';
 import { useSchoolConfig } from '@/hooks/useSchoolConfig';
-import { useEnabledModules } from '@/hooks/useEnabledModules';
+import { useNavItems } from '@/hooks/useNavItems';
+import { useThemeStore } from '@/hooks/useThemeStore';
 
 /**
  * Enterprise Sidebar — Desktop only (hidden on mobile).
@@ -18,30 +18,13 @@ import { useEnabledModules } from '@/hooks/useEnabledModules';
  */
 export const Sidebar = () => {
   const pathname = usePathname();
-  const { t, lang } = useI18n();
-  const { user } = useAuth() || {};
+  const { t } = useI18n();
   const { school } = useSchoolConfig();
-  const { enabled: enabledModules, canOpen, isShown } = useEnabledModules();
-
-  const navigationItems = useMemo(() => {
-    // Forward the fallback into t() — the new I18nProvider signature uses
-    // it on dictionary miss to prevent raw key paths leaking to the UI.
-    const tWrapper = (key: string, fallback?: string) => t(key, fallback);
-    const items    = getNavigationItems(tWrapper, lang);
-    // Deliberately the SAME nav regardless of DB mode (user's explicit call,
-    // Phase 7 sub-effort 27 — reverting sub-effort 26's local-sqlite-only
-    // filtering). A page that doesn't work offline now says so clearly
-    // instead (OfflineUnavailableGate in src/app/layout.tsx) rather than
-    // being hidden from the menu or left silently blank.
-    if (!user) return items;
-    const hasRole = (slug: string) => {
-      if (!user.roles) return false;
-      return typeof user.roles[0] === 'string'
-        ? (user.roles as string[]).some(r => r.toLowerCase() === slug.toLowerCase())
-        : (user.roles as any[]).some((r: any) => (r.slug || r.name || '').toLowerCase() === slug.toLowerCase());
-    };
-    return filterMenuByRole(items, hasRole, !!user.isSuperAdmin, enabledModules, canOpen, isShown);
-  }, [t, lang, user, enabledModules, canOpen, isShown]);
+  const navigationItems = useNavItems();
+  // The "mini" layout: icons only, opening over the page while pointed at or used by keyboard.
+  const mini = useThemeStore((st) => st.school?.look?.layout === 'mini');
+  const [peek, setPeek] = useState(false);
+  const slim = mini && !peek;
 
   // Determine which groups should start expanded (ones that contain the current path)
   const defaultExpanded = useMemo(() => {
@@ -95,15 +78,26 @@ export const Sidebar = () => {
         <Link
           key={item.key}
           href={item.href}
-          className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all ${
+          title={slim ? item.label : undefined}
+          aria-label={slim ? item.label : undefined}
+          className={`group flex items-center gap-2.5 px-3 py-2 ${slim ? 'justify-center' : ''} rounded-lg text-sm transition-all ${
             active
               ? 'bg-primary/10 text-primary font-semibold border-s-2 border-primary'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
           <span className="flex-shrink-0 w-4 h-4 flex items-center justify-center">{item.icon}</span>
-          <span className="flex-1 truncate">{item.label}</span>
+          {!slim && <span className="flex-1 truncate">{item.label}</span>}
         </Link>
+      );
+    }
+
+    if (slim) {
+      return (
+        <button key={item.key} onClick={() => { setPeek(true); setExpanded((p) => new Set(p).add(item.key)); }} title={item.label} aria-label={item.label}
+          className={`flex w-full items-center justify-center rounded-lg py-2.5 ${childActive ? 'bg-primary/10 text-primary' : 'text-slate-600 dark:text-slate-400'}`}>
+          {item.icon}
+        </button>
       );
     }
 
@@ -153,10 +147,20 @@ export const Sidebar = () => {
   };
 
   return (
-    <aside data-surface="sidebar" className="hidden md:flex w-60 flex-col h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex-shrink-0">
+    <aside
+      data-surface="sidebar"
+      {...(mini ? {
+        onMouseEnter: () => setPeek(true),
+        onMouseLeave: () => setPeek(false),
+        onFocus: () => setPeek(true),
+        onBlur: (e: React.FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false); },
+      } : {})}
+      className={`hidden md:flex flex-col h-full bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 flex-shrink-0 ${
+        mini ? `absolute inset-y-0 start-0 z-40 ${slim ? 'w-16' : 'w-60 shadow-xl'}` : 'w-60'}`}
+    >
       {/* Logo */}
-      <div className="px-4 py-4 border-b border-slate-200 dark:border-slate-800">
-        <BrandLockup size={34} subtitle={school?.name ?? t('shell.schoolOs', 'School OS')} />
+      <div className={`py-4 border-b border-slate-200 dark:border-slate-800 ${slim ? 'flex justify-center' : 'px-4'}`}>
+        {slim ? <BrandBadge size={34} /> : <BrandLockup size={34} subtitle={school?.name ?? t('shell.schoolOs', 'School OS')} />}
       </div>
 
       {/* Nav — scrollable */}
@@ -168,7 +172,7 @@ export const Sidebar = () => {
       </nav>
 
       {/* Footer */}
-      {school && (
+      {school && !slim && (
         <div className="border-t border-slate-200 dark:border-slate-800 px-4 py-3">
           <div className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">{school.name}</div>
           <div className="text-xs text-slate-400 dark:text-slate-500">{t('shell.multiTenant', 'Multi-tenant · DRAIS v4')}</div>

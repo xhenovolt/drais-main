@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { fontChoice, normalizeRadius, type RadiusSetting } from "@/lib/theme/palette";
+import type { Look } from "@/lib/theme/look";
 
 /** The school's branding (Settings → Branding), kept here so the first paint already has it. */
 export interface SchoolTheme {
@@ -10,7 +11,29 @@ export interface SchoolTheme {
   accent: string | null;
   glass: boolean;
   radius: RadiusSetting | null;
+  /** The whole look the school picked in Settings → Theme. Null = colours-only branding. */
+  look?: Look | null;
+  /** May people choose light or dark themselves? Yes unless the school turned it off. */
+  personalMode?: boolean;
+  /** Show the school's logo as the browser tab icon. */
+  tabIcon?: string | null;
 }
+
+/**
+ * Light, dark or follow-the-device: the person's own choice, else the school's, else the device.
+ * "system" is also the starting value, so it only counts as a choice once someone picked it.
+ */
+export function effectivePreference(s: { themePreference: string; modeExplicit?: boolean; school: SchoolTheme | null }): "light" | "dark" | "system" {
+  const m = s.school?.look?.mode;
+  const fromSchool = m === "light" || m === "dark" ? m : "system";
+  if (s.school?.look && s.school.personalMode === false) return fromSchool;
+  if (s.modeExplicit || s.themePreference !== "system") return s.themePreference === "dark" ? "dark" : s.themePreference === "light" ? "light" : "system";
+  return fromSchool;
+}
+const resolveMode = (s: { themePreference: string; modeExplicit?: boolean; school: SchoolTheme | null }): "light" | "dark" => {
+  const p = effectivePreference(s);
+  return p === "system" ? resolveSystemMode() : p;
+};
 
 /** The display settings the Appearance page edits as a draft and saves together. */
 export interface DisplaySettings {
@@ -42,6 +65,8 @@ interface ThemeState {
    * derived from this (identity for light/dark, OS-resolved for system).
    */
   themePreference: "light" | "dark" | "system";
+  /** Did the person pick light, dark or system themselves? If not, the school's setting applies. */
+  modeExplicit?: boolean;
   primary: string;
   /**
    * Has the user explicitly picked a personal brand colour? Only then does the
@@ -163,20 +188,18 @@ const useThemeStore = create<ThemeState>()(
       ...defaultState,
 
       setMode: (m) => {
-        if (m === "system") {
-          set({ themePreference: "system", mode: resolveSystemMode() });
-        } else {
-          const resolved: "light" | "dark" = m === "dark" ? "dark" : "light";
-          set({ themePreference: resolved, mode: resolved });
-        }
+        const themePreference = m === "system" || m === "dark" ? m : "light";
+        set((s) => ({ themePreference, modeExplicit: true, mode: resolveMode({ themePreference, modeExplicit: true, school: s.school }) }));
       },
       syncSystemMode: () => {
-        if (get().themePreference === "system") set({ mode: resolveSystemMode() });
+        if (effectivePreference(get()) === "system") set({ mode: resolveSystemMode() });
       },
       toggleMode: () =>
         set((s) => {
+          if (s.school?.look && s.school.personalMode === false) return {};
           const next = s.mode === "light" ? "dark" : "light";
           return {
+            modeExplicit: true,
             mode: next,
             themePreference: next,
             gradientFrom: next === "dark" ? "#0f172a" : "#f9fafb",
@@ -228,15 +251,21 @@ const useThemeStore = create<ThemeState>()(
       toggleCustomizer: () => set((s) => ({ customizerOpen: !s.customizerOpen })),
       setCustomizerPosition: (x, y) => set({ customizerPosX: x, customizerPosY: y }),
       setHydrated: (hydrated: boolean) => set({ hydrated }),
-      setSchoolTheme: (t) => set({ school: t }),
+      setSchoolTheme: (t) => set((s) => ({ school: t, mode: resolveMode({ themePreference: s.themePreference, modeExplicit: s.modeExplicit, school: t }) })),
       saveDisplaySettings: (d) => {
         const next: Partial<ThemeState> = { ...d };
-        if (d.themePreference) next.mode = d.themePreference === "system" ? resolveSystemMode() : d.themePreference;
+        if (d.themePreference) {
+          const s = get();
+          // Saving another setting must not turn the starting "system" into a choice against the school's.
+          next.modeExplicit = s.modeExplicit || d.themePreference !== s.themePreference;
+          next.mode = resolveMode({ themePreference: d.themePreference, modeExplicit: next.modeExplicit, school: s.school });
+        }
         if (d.glassMode) next.glass = d.glassMode === "on";
         set(next);
       },
       // Keep the school's branding and the hydration flag; reset only personal choices.
-      resetTheme: () => set((s) => ({ ...defaultState, school: s.school, hydrated: s.hydrated, mode: resolveSystemMode(),
+      resetTheme: () => set((s) => ({ ...defaultState, modeExplicit: false, school: s.school, hydrated: s.hydrated,
+        mode: resolveMode({ themePreference: "system", modeExplicit: false, school: s.school }),
         language: s.language, languageExplicit: s.languageExplicit, langBySchool: s.langBySchool, langBySchoolMigrated: s.langBySchoolMigrated })),
     }),
     {
@@ -262,7 +291,7 @@ const useThemeStore = create<ThemeState>()(
       },
       onRehydrateStorage: () => (state) => {
         // If following the OS, resolve the concrete mode immediately on load.
-        if (state?.themePreference === "system") state.mode = resolveSystemMode();
+        if (state) state.mode = resolveMode(state);
         state?.setHydrated(true);
       },
     }

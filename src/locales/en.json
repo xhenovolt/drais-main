@@ -8203,6 +8203,8 @@
     }
   },
   "shell": {
+    "mainMenu": "Main menu",
+    "more": "More",
     "schoolOs": "School OS",
     "noModules": "No modules available",
     "multiTenant": "Multi-tenant · DRAIS v4",

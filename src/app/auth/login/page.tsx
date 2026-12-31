@@ -4,11 +4,14 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
+import LoginShell, { LoginDecor, useLoginDesign, useLoginGreeting } from '@/components/auth/LoginShell';
 import { BrandBadge } from '@/components/brand/Logo';
 import { ExpiredSignIn } from '@/components/subscription/ExpiredSignIn';
 
 const LoginPage: React.FC = () => {
   const { login } = useAuth();
+  const design = useLoginDesign();
+  const hello = useLoginGreeting();
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -45,101 +48,17 @@ const LoginPage: React.FC = () => {
     return <div className="min-h-screen bg-gray-50 dark:bg-gray-900 px-4 py-8"><div className="max-w-xl mx-auto"><ExpiredSignIn /></div></div>;
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/20" />
-      
-      {/* Animated background elements */}
-      <div className="absolute inset-0 overflow-hidden">
+  const card = (
         <motion.div
-          className="absolute top-1/4 left-1/4 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl"
-          animate={{
-            scale: [1, 1.2, 1],
-            opacity: [0.3, 0.5, 0.3],
-          }}
-          transition={{
-            duration: 8,
-            repeat: Infinity,
-            ease: [0.42, 0, 0.58, 1] as [number, number, number, number]
-          }}
-        />
-        <motion.div
-          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"
-          animate={{
-            scale: [1.2, 1, 1.2],
-            opacity: [0.2, 0.4, 0.2],
-          }}
-          transition={{
-            duration: 10,
-            repeat: Infinity,
-            ease: [0.42, 0, 0.58, 1] as [number, number, number, number]
-          }}
-        />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="relative w-full max-w-md"
-      >
-        {/* Logo and Branding */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          className="text-center mb-8"
-        >
-          <div className="flex items-center justify-center gap-3 mb-4">
-            <motion.div
-              className="relative"
-              animate={{
-                boxShadow: [
-                  '0 0 20px rgba(59, 130, 246, 0.5)',
-                  '0 0 30px rgba(147, 51, 234, 0.5)',
-                  '0 0 20px rgba(59, 130, 246, 0.5)'
-                ]
-              }}
-              transition={{ duration: 3, repeat: Infinity }}
-            >
-              <BrandBadge size={52} className="!rounded-xl" />
-            </motion.div>
-            <div className="text-left">
-              <motion.h1
-                className="text-2xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-blue-400 bg-clip-text text-transparent"
-                animate={{
-                  backgroundPosition: ['0%', '100%', '0%']
-                }}
-                transition={{ duration: 8, repeat: Infinity }}
-                style={{ backgroundSize: '200%' }}
-              >
-                Xhenvolt DRAIS
-              </motion.h1>
-              <p className="text-sm text-gray-400">School Management System</p>
-            </div>
-          </div>
-          
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4 }}
-            className="flex items-center justify-center gap-2 text-emerald-400"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span className="text-sm">Secure Authentication</span>
-          </motion.div>
-        </motion.div>
-
-        {/* Login Form */}
-        <motion.div
+          data-login-card="glass"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.5 }}
           className="bg-white/10 backdrop-blur-xl rounded-2xl p-8 shadow-2xl border border-white/20"
         >
-          <div className="text-center mb-6">
-            <h2 className="text-2xl font-bold text-white mb-2">Welcome Back</h2>
-            <p className="text-gray-300">Sign in to your account</p>
+          <div data-login-title className="text-center mb-6">
+            <h2 className="text-balance text-2xl font-bold text-white mb-2">{hello?.title ?? 'Welcome Back'}</h2>
+            <p className="text-gray-300">{hello?.text || 'Sign in to your account'}</p>
           </div>
 
           {error && (
@@ -244,6 +163,97 @@ const LoginPage: React.FC = () => {
             </p>
           </div>
         </motion.div>
+  );
+
+  if (design) return <LoginShell design={design} page="login">{card}</LoginShell>;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/20" />
+      <LoginDecor kind={hello?.decor ?? null} />
+      
+      {/* Animated background elements */}
+      <div className="absolute inset-0 overflow-hidden">
+        <motion.div
+          className="absolute top-1/4 left-1/4 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl"
+          animate={{
+            scale: [1, 1.2, 1],
+            opacity: [0.3, 0.5, 0.3],
+          }}
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: [0.42, 0, 0.58, 1] as [number, number, number, number]
+          }}
+        />
+        <motion.div
+          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"
+          animate={{
+            scale: [1.2, 1, 1.2],
+            opacity: [0.2, 0.4, 0.2],
+          }}
+          transition={{
+            duration: 10,
+            repeat: Infinity,
+            ease: [0.42, 0, 0.58, 1] as [number, number, number, number]
+          }}
+        />
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+        className="relative w-full max-w-md"
+      >
+        {/* Logo and Branding */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.2, duration: 0.5 }}
+          className="text-center mb-8"
+        >
+          <div className="flex items-center justify-center gap-3 mb-4">
+            <motion.div
+              className="relative"
+              animate={{
+                boxShadow: [
+                  '0 0 20px rgba(59, 130, 246, 0.5)',
+                  '0 0 30px rgba(147, 51, 234, 0.5)',
+                  '0 0 20px rgba(59, 130, 246, 0.5)'
+                ]
+              }}
+              transition={{ duration: 3, repeat: Infinity }}
+            >
+              <BrandBadge size={52} className="!rounded-xl" />
+            </motion.div>
+            <div className="text-left">
+              <motion.h1
+                className="text-2xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-blue-400 bg-clip-text text-transparent"
+                animate={{
+                  backgroundPosition: ['0%', '100%', '0%']
+                }}
+                transition={{ duration: 8, repeat: Infinity }}
+                style={{ backgroundSize: '200%' }}
+              >
+                Xhenvolt DRAIS
+              </motion.h1>
+              <p className="text-sm text-gray-400">School Management System</p>
+            </div>
+          </div>
+          
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.4 }}
+            className="flex items-center justify-center gap-2 text-emerald-400"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span className="text-sm">Secure Authentication</span>
+          </motion.div>
+        </motion.div>
+
+        {card}
 
         {/* Footer */}
         <motion.div

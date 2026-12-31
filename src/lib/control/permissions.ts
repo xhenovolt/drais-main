@@ -135,6 +135,9 @@ export const CONTROL_AREAS: ControlArea[] = [
       edit: 'Change operators\' permissions, status and passwords',
       delete: 'Remove operators',
     } },
+  { key: 'themes', label: 'Theme & Login Pages', group: 'Access & security', pages: ['/control/theme', '/control/login-design'],
+    description: 'How the Control Center itself looks, and how the DRAIS login pages look. Never how a school looks.',
+    actions: { view: 'See the theme and login design pages', edit: 'Change how the Control Center looks', login: 'Change how the DRAIS login and sign-up pages look' } },
   { key: 'audit', label: 'Audit Log', group: 'Access & security', pages: ['/control/audit'],
     description: 'Who did what in the Control Center.',
     actions: { view: 'See the audit log' } },
@@ -258,7 +261,7 @@ export type ControlSubject = string | null | undefined | { role?: string | null;
  * other operators). An operator limited to some schools never holds these: the data
  * cannot be filtered to their schools, so they would see the whole platform.
  */
-export const PLATFORM_WIDE_AREAS = ['dashboard', 'bi', 'system_health', 'sentinel', 'comm', 'sms', 'sms_accounting', 'sms_providers', 'sms_routing', 'sms_pricing', 'payments', 'wallet', 'bills', 'settings', 'audit', 'backup', 'database', 'migrations', 'operators', 'plans', 'storage'];
+export const PLATFORM_WIDE_AREAS = ['dashboard', 'bi', 'system_health', 'sentinel', 'comm', 'sms', 'sms_accounting', 'sms_providers', 'sms_routing', 'sms_pricing', 'payments', 'wallet', 'bills', 'settings', 'audit', 'backup', 'database', 'migrations', 'operators', 'plans', 'themes', 'storage'];
 const dropPlatformWide = (list: string[]) => list.filter((p) => !PLATFORM_WIDE_AREAS.includes(p.split('.')[0]));
 
 /** Only known permission names, de-duplicated, never super-admin-only ones. */

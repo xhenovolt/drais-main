@@ -49,6 +49,10 @@ const PUBLIC_ROUTES = [
   // Get DRAIS apps: installers are for everyone, also before signing in.
   '/download',
   '/api/downloads',
+  // A sample screen with made-up data that shows a theme. Framed by Settings and by the Control Center.
+  '/theme-preview',
+  // Pictures of the login pages, which are open to everyone.
+  '/api/login-design',
   // Every surface owned by a DIFFERENT auth domain (Control Center, parent
   // portal) or authenticated per-request by key/token rather than a session
   // cookie. Single source of truth — see src/lib/routes/auth-scope.ts for why

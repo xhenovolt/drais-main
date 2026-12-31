@@ -711,6 +711,7 @@ export function getNavigationItems(
         { key: 'offline-export',    label: 'Offline Database', icon: <HardDrive className="w-4 h-4" />, href: '/settings/offline-export', roles: ['admin', 'super_admin'] },
         { key: 'media',             label: 'Photos & Media',   icon: <HardDrive className="w-4 h-4" />, href: '/settings/media',          roles: ['admin', 'super_admin'] },
         { key: 'school-hours',    label: 'School Hours',   icon: <Clock className="w-4 h-4" />,    href: '/settings/hours' },
+        { key: 'school-theme',    label: t('nav.settings.theme', 'School Theme'), icon: <Palette className="w-4 h-4" />, href: '/settings/theme' },
         { key: 'appearance',      label: 'Appearance',     icon: <Palette className="w-4 h-4" />,  href: '/settings/appearance' },
         { key: 'profile',         label: 'My Profile',     icon: <UserCog className="w-4 h-4" />,  href: '/settings/profile' },
         { key: 'templates',       label: 'Templates',      icon: <FileCog className="w-4 h-4" />,  href: '/settings/templates' },

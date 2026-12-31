@@ -103,7 +103,7 @@ const REPORT_TEMPLATES: ReportTemplate[] = [
   }
 ];
 
-const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4', '#F97316'];
+const COLORS = ['var(--chart-1, #3B82F6)', '#10B981', '#F59E0B', '#EF4444', 'var(--chart-2, #8B5CF6)', 'var(--chart-3, #06B6D4)', '#F97316'];
 
 const ReportsPage: React.FC = () => {
   const [selectedTemplate, setSelectedTemplate] = useState<string>('default');
@@ -418,7 +418,7 @@ const ReportsPage: React.FC = () => {
               <YAxis />
               <Tooltip />
               <Legend />
-              <Line type="monotone" dataKey="rate" stroke="#3B82F6" strokeWidth={3} />
+              <Line type="monotone" dataKey="rate" stroke="var(--chart-1, #3B82F6)" strokeWidth={3} />
             </LineChart>
           </ResponsiveContainer>
         </div>

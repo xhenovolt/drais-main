@@ -1,6 +1,6 @@
 'use client';
 
-/** Which ready-made themes schools on one plan may choose in Settings → Branding. */
+/** Which ready-made themes schools on one plan may choose in Settings → School Theme. */
 import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
@@ -42,7 +42,7 @@ export default function PlanThemesPage({ params }: { params: Promise<{ code: str
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error);
       await mutate();
-      setMessage({ ok: true, text: 'Saved. Schools on this plan see it the next time they open Branding.' });
+      setMessage({ ok: true, text: 'Saved. Schools on this plan see it the next time they open School Theme.' });
     } catch (e) { setMessage({ ok: false, text: (e instanceof Error && e.message) || 'Could not save' }); } finally { setBusy(false); }
   };
 
@@ -59,7 +59,7 @@ export default function PlanThemesPage({ params }: { params: Promise<{ code: str
       <div>
         <Link href="/control/plans" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200"><ArrowLeft className="h-3.5 w-3.5" /> Plans</Link>
         <h1 className="text-xl font-bold text-slate-100">{data.plan.name}: themes</h1>
-        <p className="text-sm text-slate-400">What schools on this plan can choose in Settings, Branding. Schools on it: {data.schools.length}.</p>
+        <p className="text-sm text-slate-400">What schools on this plan can choose in Settings, School Theme. Schools on it: {data.schools.length}.</p>
       </div>
 
       <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">

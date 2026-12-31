@@ -11,8 +11,8 @@ import type { EffectiveTheme } from '@/lib/theme/apply';
 
 const DESIGN_WIDTH = 1024;
 
-export default function ThemePreviewFrame({ theme, view = 'full', height = 420, className = '', title = 'Preview' }: {
-  theme: EffectiveTheme; view?: 'full' | 'compact'; height?: number; className?: string; title?: string;
+export default function ThemePreviewFrame({ theme, view = 'full', height = 420, className = '', title = 'Preview', sample = 'school' }: {
+  theme: EffectiveTheme; view?: 'full' | 'compact'; height?: number; className?: string; title?: string; sample?: 'school' | 'console';
 }) {
   const ref = useRef<HTMLIFrameElement | null>(null);
   const [ready, setReady] = useState(false);
@@ -45,7 +45,7 @@ export default function ThemePreviewFrame({ theme, view = 'full', height = 420, 
     <iframe
       ref={ref}
       title={title}
-      src={`/theme-preview${view === 'compact' ? '?view=compact' : ''}`}
+      src={`/theme-preview${view === 'compact' ? '?view=compact' : sample === 'console' ? '?view=console' : ''}`}
       onLoad={() => post()}
       className="border-0 bg-gray-100 dark:bg-gray-900"
       style={view === 'full'

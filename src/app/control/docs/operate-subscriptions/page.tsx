@@ -29,11 +29,20 @@ export default function Page() {
 
       <h2>Themes</h2>
       <p>
-        A school chooses its look in Settings, Branding: a ready-made theme or its own three colours. In{' '}
-        <Link href="/control/plans">Plans</Link>, press <b>Themes</b> on a plan to allow only some of them. Until you do, every
-        theme is allowed. DRAIS Blue is always included, and a school keeps the theme it already uses until it changes it.
+        Each school chooses its own look in Settings, School Theme, and only that school changes. In{' '}
+        <Link href="/control/plans">Plans</Link>, press <b>Themes</b> on a plan to allow only some of the colour sets. Until you do, every
+        one is allowed. DRAIS Blue is always included, and a school keeps the colours it already uses until it changes them.
         Each person can still change their own screen in Appearance.
       </p>
+
+      <h2>How the Control Center and the login pages look</h2>
+      <ul>
+        <li><Link href="/control/theme">Theme</Link> changes the Control Center for every operator. No school is touched. The light, dark and contrast button at the top is still each operator&apos;s own.</li>
+        <li><Link href="/control/login-design">Login Pages</Link> changes the login and sign-up pages for everyone. Check the computer and phone previews, then press <b>Publish</b>. <b>Save draft</b> keeps your work without showing it to anyone.</li>
+        <li>The last ten versions are kept. <b>Bring back</b> makes one live again, and <b>Use the original pages</b> removes the design.</li>
+        <li><b>Greetings</b> on the same page: the login page wishes people a happy New Year, Christmas, Easter, Eid and the national days by itself. Untick the ones you do not want, or add your own message with dates.</li>
+        <li>Signing in itself never changes. Operators other than super admins need the Theme &amp; Login Pages permission.</li>
+      </ul>
 
       <h2>When a school pays</h2>
       <ul>

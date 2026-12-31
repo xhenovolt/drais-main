@@ -14,6 +14,7 @@ import { requirePermission } from '@/lib/rbac';
 import { query } from '@/lib/db';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { allowedThemes, mayUseTheme } from '@/lib/theme/school-themes';
+import { getSchoolLook } from '@/lib/theme/look-store';
 
 export const runtime = 'nodejs';
 
@@ -56,7 +57,12 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
   const rows = (await query(`SELECT * FROM school_theme_settings WHERE school_id = ? LIMIT 1`, [session.schoolId])) as any[];
-  return NextResponse.json({ success: true, theme: rows[0] ?? { school_id: session.schoolId, ...DEFAULTS }, allowed_themes: await planThemes(session.schoolId) });
+  // The whole look, if the school has one. Offline copies have no looks table: they keep the last look they saw.
+  const mine = await getSchoolLook(session.schoolId).catch(() => null);
+  return NextResponse.json({
+    success: true, theme: rows[0] ?? { school_id: session.schoolId, ...DEFAULTS }, allowed_themes: mine ? mine.colours : await planThemes(session.schoolId),
+    look: mine?.look ?? null, personal_mode: mine?.personalMode ?? true, tab_icon: mine?.tabIcon ? mine.logo : null,
+  });
 }
 
 export async function PUT(req: NextRequest) {

@@ -8450,6 +8450,8 @@
     }
   },
   "shell": {
+    "mainMenu": "القائمة الرئيسية",
+    "more": "المزيد",
     "schoolOs": "نظام المدرسة",
     "noModules": "لا توجد وحدات متاحة",
     "multiTenant": "متعدد المدارس · DRAIS الإصدار 4",
@@ -10273,6 +10275,16 @@
       }
     },
     "classResults": {
+      "learnerRowsCount": {
+        "zero": "لا توجد صفوف طلاب",
+        "one": "صف طالب واحد",
+        "two": "صفا طالب",
+        "few": "{{count}} صفوف طلاب",
+        "many": "{{count}} صف طالب",
+        "other": "{{count}} صف طالب"
+      },
+      "rowsPerPage": "{{n}} صف طالب في الصفحة",
+      "exportFailed": "تعذر تصدير النتائج",
       "student": "الطالب",
       "noOptions": "لا خيارات",
       "select": "اختر",

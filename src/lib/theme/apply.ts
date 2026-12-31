@@ -10,19 +10,48 @@
  * It also stores the variables for the pre-paint script in the root layout,
  * so a saved theme is in place on the first frame instead of flashing blue.
  */
-import { themeVars, fontChoice, normalizeRadius, type RadiusSetting, type ThemeInput } from '@/lib/theme/palette';
+import { themeVars, fontChoice, normalizeHex, normalizeRadius,  type RadiusSetting, type ThemeInput } from '@/lib/theme/palette';
+import { LOOK_ATTRS, brighter, lookAttrs, lookVars, type Look } from '@/lib/theme/look';
 import type { DisplaySettings, SchoolTheme } from '@/hooks/useThemeStore';
 
 export const PAINT_KEY = 'drais-theme-paint';
+
+/**
+ * Whose look a page wears. Each part of DRAIS has its own, and none of them reaches another:
+ * the school app wears the school's, the console its own, and the login pages the login design.
+ */
+export function themeZone(pathname: string): 'school' | 'console' | 'login' | 'preview' {
+  const at = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  if (at('/control')) return 'console';
+  if (at('/theme-preview')) return 'preview';
+  return ['/login', '/auth', '/signup', '/forgot-password', '/reset-password'].some(at) ? 'login' : 'school';
+}
 
 export interface EffectiveTheme {
   input: ThemeInput;
   glass: boolean;
   fontScale: number;
   dark: boolean;
+  /** The school's whole look with the person's own choices already merged in. Absent = colours-only branding. */
+  look?: Look | null;
 }
 
+/** Tailwind-like corner size of each named setting, in px. */
+const RADIUS_PX: Record<RadiusSetting, number> = { none: 0, sm: 4, md: 6, lg: 8, xl: 12 };
+
 export function effectiveTheme(d: Pick<DisplaySettings, 'primary' | 'primaryExplicit' | 'glassMode' | 'radius' | 'font' | 'fontScale'>, school: SchoolTheme | null, dark: boolean): EffectiveTheme {
+  if (school?.look) {
+    const own = d.primaryExplicit ? normalizeHex(d.primary) : null;
+    const r = d.radius === 'school' ? null : normalizeRadius(d.radius);
+    const look: Look = {
+      ...school.look,
+      ...(own ? { primary: own, darkPrimary: brighter(own) } : {}),
+      ...(r ? { radius: RADIUS_PX[r] } : {}),
+      ...(d.font ? { font: d.font } : {}),
+    };
+    const scale = Number.isFinite(d.fontScale) && d.fontScale > 0 && d.fontScale !== 1 ? d.fontScale : look.scale;
+    return { input: { font: look.font }, glass: d.glassMode === 'school' ? look.card === 'glass' : d.glassMode === 'on', fontScale: scale, dark, look };
+  }
   const radius: RadiusSetting | null = d.radius === 'school' ? (school?.radius ?? null) : normalizeRadius(d.radius);
   return {
     input: {
@@ -36,6 +65,34 @@ export function effectiveTheme(d: Pick<DisplaySettings, 'primary' | 'primaryExpl
     fontScale: Number.isFinite(d.fontScale) && d.fontScale > 0 ? d.fontScale : 1,
     dark,
   };
+}
+
+/** What an effective theme puts on the page: CSS variables and data-* attributes. PURE. */
+export function themeOutput(t: EffectiveTheme, dark = t.dark): { vars: Record<string, string>; attrs: Record<string, string> } {
+  return t.look ? { vars: lookVars(t.look, dark), attrs: lookAttrs(t.look) } : { vars: themeVars(t.input), attrs: {} };
+}
+
+function applyAttrs(el: HTMLElement, attrs: Record<string, string>): void {
+  for (const k of LOOK_ATTRS) { if (attrs[k]) el.dataset[k] = attrs[k]; else delete el.dataset[k]; }
+}
+
+/** Put a theme on a document without remembering it. Used by the preview frame. */
+export function paintTheme(root: HTMLElement, t: EffectiveTheme): void {
+  const o = themeOutput(t);
+  applyVars(root, o.vars);
+  applyAttrs(root, o.attrs);
+  root.dataset.glass = t.glass ? 'on' : 'off';
+  // Tailwind text sizes are rem, i.e. relative to <html>: scaling it scales every text size.
+  root.style.fontSize = t.fontScale === 1 ? '' : `${t.fontScale * 100}%`;
+  ensureFontLoaded(t.look?.font ?? t.input.font);
+}
+
+/** Take a school's look off the page, for the parts of DRAIS that have their own. */
+export function clearTheme(root: HTMLElement): void {
+  applyVars(root, {});
+  applyAttrs(root, {});
+  root.dataset.glass = 'off';
+  root.style.fontSize = '';
 }
 
 /** Set exactly these variables on the element, removing ones a previous theme set. */
@@ -60,18 +117,21 @@ export function ensureFontLoaded(font: string | null | undefined): void {
   document.head.appendChild(link);
 }
 
-/** Apply to <html>: variables, glass flag, text size; remember them for the next first paint. */
-export function applyThemeToDocument(t: EffectiveTheme): void {
+/**
+ * Apply to <html> and remember it for the next first paint. A look has different variables in light
+ * and dark mode, so both are kept: the pre-paint script picks one before anything is drawn.
+ * `pref` is the light/dark/system choice that counts (the person's, or else the school's).
+ */
+export function applyThemeToDocument(t: EffectiveTheme, pref?: string): void {
   const root = document.documentElement;
-  const vars = themeVars(t.input);
-  applyVars(root, vars);
-  root.dataset.glass = t.glass ? 'on' : 'off';
-  // Tailwind text sizes are rem, i.e. relative to <html>: scaling it scales every text size.
-  root.style.fontSize = t.fontScale === 1 ? '' : `${t.fontScale * 100}%`;
+  paintTheme(root, t);
   root.style.setProperty('--font-scale', String(t.fontScale));
-  ensureFontLoaded(t.input.font);
   try {
-    localStorage.setItem(PAINT_KEY, JSON.stringify({ vars, glass: t.glass, fontScale: t.fontScale, font: t.input.font ?? null }));
+    const light = themeOutput(t, false);
+    localStorage.setItem(PAINT_KEY, JSON.stringify({
+      vars: light.vars, dark: t.look ? themeOutput(t, true).vars : null, attrs: light.attrs,
+      glass: t.glass, fontScale: t.fontScale, font: t.look?.font ?? t.input.font ?? null, pref: pref ?? null,
+    }));
   } catch { /* storage blocked — the provider still applies on load */ }
 }
 

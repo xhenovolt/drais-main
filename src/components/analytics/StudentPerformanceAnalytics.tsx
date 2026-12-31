@@ -22,7 +22,7 @@ interface PerformanceData {
   subjectPerformance: any[];
 }
 
-const COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4'];
+const COLORS = ['var(--chart-1, #3b82f6)', '#ef4444', '#10b981', '#f59e0b', 'var(--chart-2, #8b5cf6)', 'var(--chart-3, #06b6d4)'];
 
 export default function StudentPerformanceAnalytics({ schoolId, termId, classId }: { 
   schoolId: string; 
@@ -174,7 +174,7 @@ export default function StudentPerformanceAnalytics({ schoolId, termId, classId 
                     name.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())
                   ]}
                 />
-                <Bar dataKey="avg_score" fill="#3b82f6" name="Average Score" />
+                <Bar dataKey="avg_score" fill="var(--chart-1, #3b82f6)" name="Average Score" />
                 <Bar dataKey="excellent_rate" fill="#10b981" name="Excellence Rate" />
                 <Bar dataKey="failing_rate" fill="#ef4444" name="Failure Rate" />
               </BarChart>
@@ -194,7 +194,7 @@ export default function StudentPerformanceAnalytics({ schoolId, termId, classId 
                   labelLine={false}
                   label={({ name, value }) => `${name}: ${value}`}
                   outerRadius={100}
-                  fill="#8884d8"
+                  fill="var(--chart-1, #8884d8)"
                   dataKey="value"
                 >
                   {riskDistribution.map((entry, index) => (

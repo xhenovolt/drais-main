@@ -3,6 +3,7 @@
 /** Forgot password: email → code by SMS → new password. English only, like the sign-in page. */
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import LoginShell, { useLoginDesign } from '@/components/auth/LoginShell';
 import SystemThemeWrapper from '@/components/auth/SystemThemeWrapper';
 import { BrandBadge } from '@/components/brand/Logo';
 
@@ -11,6 +12,7 @@ const button = 'w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-whi
 const label = 'mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300';
 
 export default function ForgotPasswordPage() {
+  const design = useLoginDesign();
   const [step, setStep] = useState<'email' | 'code' | 'done'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -39,12 +41,8 @@ export default function ForgotPasswordPage() {
   const send = async () => { if (await post('/api/auth/forgot-password', { email })) { setCode(''); setWait(60); setStep('code'); } };
   const reset = async () => { if (await post('/api/auth/reset-password', { email, code, password })) { setPassword(''); setStep('done'); } };
 
-  return (
-    <SystemThemeWrapper>
-      <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12 dark:bg-gray-900">
-        <div className="w-full max-w-md">
-          <div className="mb-6 flex justify-center"><BrandBadge size={56} className="!rounded-xl shadow-lg" /></div>
-          <div className="rounded-xl border border-gray-200 bg-white p-8 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+  const card = (
+          <div data-login-card className="rounded-xl border border-gray-200 bg-white p-8 shadow-lg dark:border-gray-700 dark:bg-gray-800">
             <h1 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">{step === 'done' ? 'Password changed' : 'Forgot your password?'}</h1>
 
             {step === 'email' && (
@@ -84,6 +82,16 @@ export default function ForgotPasswordPage() {
             )}
             {step !== 'done' && <p className="mt-6 text-center text-sm"><Link href="/login" className="font-medium text-indigo-600 dark:text-indigo-400">Back to sign in</Link></p>}
           </div>
+  );
+
+  if (design) return <LoginShell design={design} page="other">{card}</LoginShell>;
+
+  return (
+    <SystemThemeWrapper>
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12 dark:bg-gray-900">
+        <div className="w-full max-w-md">
+          <div className="mb-6 flex justify-center"><BrandBadge size={56} className="!rounded-xl shadow-lg" /></div>
+          {card}
         </div>
       </div>
     </SystemThemeWrapper>

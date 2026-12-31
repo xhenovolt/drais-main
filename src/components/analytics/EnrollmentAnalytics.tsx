@@ -23,7 +23,7 @@ interface EnrollmentData {
   ageDistribution: any[];
 }
 
-const COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4'];
+const COLORS = ['var(--chart-1, #3b82f6)', '#ef4444', '#10b981', '#f59e0b', 'var(--chart-2, #8b5cf6)', 'var(--chart-3, #06b6d4)'];
 
 export default function EnrollmentAnalytics({ schoolId }: { schoolId: string }) {
   const [data, setData] = useState<EnrollmentData | null>(null);
@@ -185,7 +185,7 @@ export default function EnrollmentAnalytics({ schoolId }: { schoolId: string }) 
                   labelLine={false}
                   label={({ name, value, percent }: any) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
                   outerRadius={100}
-                  fill="#8884d8"
+                  fill="var(--chart-1, #8884d8)"
                   dataKey="value"
                 >
                   {genderDistribution.map((entry, index) => (
@@ -207,7 +207,7 @@ export default function EnrollmentAnalytics({ schoolId }: { schoolId: string }) 
                 <XAxis dataKey="month" />
                 <YAxis />
                 <Tooltip />
-                <Line type="monotone" dataKey="total" stroke="#3b82f6" name="Total" strokeWidth={2} />
+                <Line type="monotone" dataKey="total" stroke="var(--chart-1, #3b82f6)" name="Total" strokeWidth={2} />
                 <Line type="monotone" dataKey="male" stroke="#10b981" name="Male" />
                 <Line type="monotone" dataKey="female" stroke="#ef4444" name="Female" />
               </LineChart>
@@ -224,8 +224,8 @@ export default function EnrollmentAnalytics({ schoolId }: { schoolId: string }) 
                 <XAxis dataKey="age_group" />
                 <YAxis />
                 <Tooltip />
-                <Bar dataKey="student_count" fill="#8b5cf6" name="Total Students" />
-                <Bar dataKey="male_count" fill="#3b82f6" name="Male" />
+                <Bar dataKey="student_count" fill="var(--chart-2, #8b5cf6)" name="Total Students" />
+                <Bar dataKey="male_count" fill="var(--chart-1, #3b82f6)" name="Male" />
                 <Bar dataKey="female_count" fill="#ef4444" name="Female" />
               </BarChart>
             </ResponsiveContainer>

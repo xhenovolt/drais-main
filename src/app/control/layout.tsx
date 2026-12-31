@@ -17,7 +17,8 @@ import Link from 'next/link';
 import { canOpenPath, controlCan } from '@/lib/control/permissions';
 import { BrandLockup } from '@/components/brand/Logo';
 import { ControlAccessProvider } from '@/components/control/ControlAccess';
-import { ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database, Wallet, CalendarClock, Receipt, Settings, Banknote } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, School, Activity, ScrollText, Users, HardDrive, CreditCard, TrendingUp, LogOut, Loader2, Monitor, Sun, Moon, Contrast, MessageSquare, Send, BookOpen, Lock, KeyRound, BadgeCheck, Menu, X, BarChart3, PenSquare, ShieldOff, Cloud, Database, Wallet, CalendarClock, Receipt, Settings, Banknote, Palette, LogIn, ChevronDown } from 'lucide-react';
+import { useConsoleLook } from '@/components/control/useConsoleLook';
 import './control-theme.css';
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: string };
@@ -78,6 +79,8 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: '/control/database-settings', label: 'Database Access', icon: KeyRound },
       { href: '/control/migrations', label: 'Migrations', icon: Database },
       { href: '/control/storage', label: 'Cloud Storage', icon: Cloud },
+      { href: '/control/theme', label: 'Theme', icon: Palette },
+      { href: '/control/login-design', label: 'Login Pages', icon: LogIn },
       { href: '/control/audit', label: 'Audit Log', icon: ScrollText },
       { href: '/control/settings', label: 'Settings', icon: Settings },
     ],
@@ -108,26 +111,50 @@ function activeHref(groups: { items: NavItem[] }[], pathname: string): string | 
   return best;
 }
 
-function NavLinks({ onNavigate, pathname, groups }: { onNavigate?: () => void; pathname: string; groups: { label: string; items: NavItem[] }[] }) {
+function NavLinks({ onNavigate, pathname, groups, slim }: { slim?: boolean; onNavigate?: () => void; pathname: string; groups: { label: string; items: NavItem[] }[] }) {
   const active = activeHref(groups, pathname);
   return (
     <nav className="px-2 py-3 space-y-5">
       {groups.map((group) => (
         <div key={group.label}>
-          <div className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{group.label}</div>
+          {slim ? <div className="mx-2 border-t border-slate-800" /> : <div className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{group.label}</div>}
           <div className="space-y-0.5">
             {group.items.map(({ href, label, icon: Icon }) => (
               <Link
-                key={href} href={href} onClick={onNavigate}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all ${
+                key={href} href={href} onClick={onNavigate} title={slim ? label : undefined} aria-label={slim ? label : undefined}
+                className={`flex items-center gap-2.5 px-3 py-2 ${slim ? 'justify-center' : ''} rounded-lg text-sm transition-all ${
                   active === href
                     ? 'bg-indigo-500/10 text-indigo-400 font-semibold border-s-2 border-indigo-500'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'}`}
               >
-                <Icon className="w-4 h-4 shrink-0" /> <span className="truncate">{label}</span>
+                <Icon className="w-4 h-4 shrink-0" /> {!slim && <span className="truncate">{label}</span>}
               </Link>
             ))}
           </div>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** The menu across the top, for looks with that layout. One drop-down per group. */
+function TopGroups({ pathname, groups }: { pathname: string; groups: { label: string; items: NavItem[] }[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const active = activeHref(groups, pathname);
+  useEffect(() => { setOpen(null); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest('[data-top-groups]')) setOpen(null); };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  const cls = (on: boolean) => `flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${on ? 'bg-indigo-500/10 font-semibold text-indigo-400' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-100'}`;
+  return (
+    <nav data-top-groups data-surface="sidebar" aria-label="Main menu" className="no-print hidden border-b border-slate-800 bg-slate-900 px-3 py-1.5 lg:flex lg:gap-1">
+      {groups.map((g) => (
+        <div key={g.label} className="relative">
+          <button type="button" aria-expanded={open === g.label} onClick={() => setOpen(open === g.label ? null : g.label)} className={cls(g.items.some((i) => i.href === active))}>{g.label}<ChevronDown className={`h-3.5 w-3.5 opacity-60 ${open === g.label ? 'rotate-180' : ''}`} /></button>
+          {open === g.label && <div className="top-menu-panel absolute start-0 top-full z-50 mt-1 min-w-56 space-y-0.5 rounded-xl border border-slate-800 bg-slate-900 p-2 shadow-xl">{g.items.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={() => setOpen(null)} className={cls(active === href)}><Icon className="h-4 w-4 shrink-0" /> {label}</Link>)}</div>}
         </div>
       ))}
     </nav>
@@ -143,12 +170,14 @@ export default function ControlLayout({ children }: { children: React.ReactNode 
 
   // Theme: light like DRAIS unless this operator picked another. Kept per browser.
   const [theme, setTheme] = useState<'system' | 'light' | 'dark' | 'contrast'>('light');
+  // Until an operator picks one here, the console's own look decides (Control Center → Theme).
+  const [picked, setPicked] = useState(false);
   // 'system' is resolved to a concrete light/dark in JS so the CSS only needs
   // light + contrast blocks (no media-query duplication).
   const [resolved, setResolved] = useState<'light' | 'dark' | 'contrast'>('light');
   useEffect(() => {
     const saved = (typeof localStorage !== 'undefined' && localStorage.getItem('drais_control_theme')) as any;
-    if (saved) setTheme(saved);
+    if (saved) { setTheme(saved); setPicked(true); }
   }, []);
   useEffect(() => {
     if (theme !== 'system') { setResolved(theme); return; }
@@ -158,6 +187,11 @@ export default function ControlLayout({ children }: { children: React.ReactNode 
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [theme]);
+  const { look, props: lookProps } = useConsoleLook(state === 'authed', resolved);
+  useEffect(() => { if (!picked && look) setTheme(look.mode === 'auto' ? 'system' : look.mode); }, [picked, look]);
+  const mini = look?.layout === 'mini';
+  const across = look?.layout === 'horizontal';
+  const [peek, setPeek] = useState(false);
   // Components shared with the school app (Backup) follow the page's `dark` class.
   useEffect(() => {
     const root = document.documentElement;
@@ -166,6 +200,7 @@ export default function ControlLayout({ children }: { children: React.ReactNode 
     return () => { root.classList.toggle('dark', before); };
   }, [resolved]);
   const cycleTheme = useCallback(() => {
+    setPicked(true);
     setTheme((t) => {
       const order = ['system', 'light', 'dark', 'contrast'] as const;
       const next = order[(order.indexOf(t) + 1) % order.length];
@@ -204,10 +239,10 @@ export default function ControlLayout({ children }: { children: React.ReactNode 
   }, [router]);
 
   // The entry page (/control) renders its own setup/login card unauthenticated.
-  if (pathname === '/control') return <div data-theme={resolved} className="ctl min-h-screen">{children}</div>;
+  if (pathname === '/control') return <div data-theme={resolved} {...lookProps} className="ctl min-h-screen">{children}</div>;
 
   if (state === 'loading') {
-    return <div data-theme={resolved} className="ctl min-h-screen flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-indigo-400" /></div>;
+    return <div data-theme={resolved} {...lookProps} className="ctl min-h-screen flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-indigo-400" /></div>;
   }
   if (state === 'anon') return null; // redirecting
 
@@ -222,15 +257,18 @@ export default function ControlLayout({ children }: { children: React.ReactNode 
   const mobilePrimary = (MOBILE_PRIMARY_HREFS.map((href) => flatNav.find((i) => i.href === href)).filter(Boolean) as typeof flatNav).concat(flatNav).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3);
 
   return (
-    <div data-theme={resolved} className="ctl min-h-screen control-print-area [--ctl-header-h:3.5rem]">
+    <div data-theme={resolved} {...lookProps} className={`ctl min-h-screen control-print-area ${look?.header === 'static' ? '[--ctl-header-h:0rem]' : '[--ctl-header-h:3.5rem]'}`}>
+      {/* The whole console scales with rem, i.e. from <html>. */}
+      {look && look.scale !== 1 && <style>{`@media screen{html{font-size:${look.scale * 100}%}}`}</style>}
       {/* Scrolling model: the DOCUMENT scrolls (so printing and window scroll keep
           working); the header and the desktop sidebar are position: sticky against it.
           --ctl-header-h is the one height both are derived from. Sticky only works
           because globals.css clips overflow with `clip`, not `hidden` — see there. */}
       {/* Top chrome — branding, theme, sign out. Navigation lives in the
           sidebar (desktop) / bottom nav (mobile) below, not here. */}
-      <header className="no-print border-b border-slate-800 bg-slate-900 shadow-sm sticky top-0 z-40">
-        <div className="w-full px-3 sm:px-4 h-[var(--ctl-header-h)] flex items-center justify-between gap-2">
+      <div className={`z-40 ${look?.header === 'static' ? 'relative' : 'sticky top-0'}`}>
+      <header data-surface="topbar" className="no-print border-b border-slate-800 bg-slate-900 shadow-sm">
+        <div className="w-full px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <BrandLockup size={34} subtitle="Control Center" />
             <span className="hidden md:inline text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-semibold uppercase shrink-0">Xhenvolt internal</span>
@@ -246,17 +284,29 @@ export default function ControlLayout({ children }: { children: React.ReactNode 
           </div>
         </div>
       </header>
+      {across && <TopGroups pathname={pathname} groups={groups} />}
+      </div>
 
       <div className="flex">
         {/* Desktop sidebar — grouped, sticky under the header, its own scroll.
             Exactly the visible height below the header (self-start stops the flex row
             stretching it to the page's height): a sidebar as tall as a long page has
             nowhere to stick, and one taller than the viewport hides its last links. */}
-        <aside className="no-print hidden lg:block self-start w-64 shrink-0 border-r border-slate-800 bg-slate-900 sticky top-[var(--ctl-header-h)] h-[calc(100dvh-var(--ctl-header-h))] overflow-y-auto overscroll-contain">
-          <NavLinks pathname={pathname} groups={groups} />
-        </aside>
+        {!across && (
+          <div className={`no-print hidden lg:block self-start shrink-0 sticky top-[var(--ctl-header-h)] h-[calc(100dvh-var(--ctl-header-h))] z-30 ${look?.frame === 'floating' ? (mini ? 'w-[4.75rem] pe-3' : 'w-[16.75rem] pe-3') : mini ? 'w-16' : 'w-64'}`}>
+            <aside
+              data-surface="sidebar"
+              {...(mini ? {
+                onMouseEnter: () => setPeek(true), onMouseLeave: () => setPeek(false), onFocus: () => setPeek(true),
+                onBlur: (e: React.FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false); },
+              } : {})}
+              className={`h-full border-e border-slate-800 bg-slate-900 overflow-y-auto overscroll-contain ${mini && peek ? 'absolute inset-y-0 start-0 w-64 shadow-xl' : 'w-full'}`}>
+              <NavLinks pathname={pathname} groups={groups} slim={mini && !peek} />
+            </aside>
+          </div>
+        )}
 
-        <main className="flex-1 min-w-0 max-w-7xl mx-auto px-4 py-6 pb-20 lg:pb-6">
+        <main className={`flex-1 min-w-0 ${look?.width === 'full' ? 'max-w-[110rem]' : look ? 'max-w-6xl' : 'max-w-7xl'} mx-auto px-4 py-6 pb-20 lg:pb-6`}>
           <ControlAccessProvider user={user}>
             {blocked ? (
               <div className="max-w-md mx-auto mt-16 text-center rounded-2xl border border-slate-800 bg-slate-900/60 p-8">

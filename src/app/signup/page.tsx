@@ -8,11 +8,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SystemThemeWrapper from '@/components/auth/SystemThemeWrapper';
+import LoginShell, { useLoginDesign } from '@/components/auth/LoginShell';
 import { BrandBadge } from '@/components/brand/Logo';
 import { Shield, Sparkles, Building2, User, Mail, Lock, Phone, CheckCircle2 } from 'lucide-react';
 
 export default function SignupPage() {
   const { signup } = useAuth();
+  const design = useLoginDesign();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState<{ message: string; pendingApproval?: boolean } | null>(null);
@@ -108,9 +110,7 @@ export default function SignupPage() {
 
   // Success state - show confirmation
   if (success?.pendingApproval) {
-    return (
-      <SystemThemeWrapper>
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 transition-colors">
+    const done = (
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -130,48 +130,26 @@ export default function SignupPage() {
             Go to Login
           </Link>
         </motion.div>
+    );
+    if (design) return <LoginShell design={design} page="other">{done}</LoginShell>;
+    return (
+      <SystemThemeWrapper>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 transition-colors">
+        {done}
       </div>
       </SystemThemeWrapper>
     );
   }
 
-  return (
-    <SystemThemeWrapper>
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 transition-colors">
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="w-full max-w-md"
-      >
-        {/* Logo and Branding */}
+  const card = (
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          className="text-center mb-6"
-        >
-          <div className="flex items-center justify-center mb-4">
-            <BrandBadge size={56} className="!rounded-xl shadow-lg" />
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">DRAIS</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">School Management System</p>
-          
-          <div className="flex items-center justify-center gap-2 text-indigo-600 dark:text-indigo-400 mt-3">
-            <Sparkles className="w-4 h-4" />
-            <span className="text-sm font-medium">Create Your School Account</span>
-          </div>
-        </motion.div>
-
-        {/* Signup Form */}
-        <motion.div
+          data-login-card
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.5 }}
           className="bg-white dark:bg-gray-800 rounded-xl p-8 shadow-lg border border-gray-200 dark:border-gray-700"
         >
-          <div className="text-center mb-6">
+          <div data-login-title className="text-center mb-6">
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Get Started</h2>
             <p className="text-gray-600 dark:text-gray-400">Create your account and school</p>
           </div>
@@ -376,7 +354,46 @@ export default function SignupPage() {
             </p>
           </div>
         </motion.div>
+  );
 
+  if (design) return (
+    <LoginShell design={design} page="signup" note={
+        <p className="text-center text-xs opacity-90 mt-6">
+          By creating an account, you agree to our Terms of Service and Privacy Policy
+        </p>
+    }>{card}</LoginShell>
+  );
+
+  return (
+    <SystemThemeWrapper>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 transition-colors">
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+        className="w-full max-w-md"
+      >
+        {/* Logo and Branding */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.2, duration: 0.5 }}
+          className="text-center mb-6"
+        >
+          <div className="flex items-center justify-center mb-4">
+            <BrandBadge size={56} className="!rounded-xl shadow-lg" />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">DRAIS</h1>
+          <p className="text-sm text-gray-600 dark:text-gray-400">School Management System</p>
+          
+          <div className="flex items-center justify-center gap-2 text-indigo-600 dark:text-indigo-400 mt-3">
+            <Sparkles className="w-4 h-4" />
+            <span className="text-sm font-medium">Create Your School Account</span>
+          </div>
+        </motion.div>
+
+        {card}
         {/* Footer */}
         <p className="text-center text-gray-600 dark:text-gray-400 text-xs mt-6">
           By creating an account, you agree to our Terms of Service and Privacy Policy

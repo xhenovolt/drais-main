@@ -26,7 +26,7 @@ const OPEN = [
   ['cron/', 'cron secret'], ['comm/webhooks/', 'provider webhooks'], ['verify/', 'signed document links'],
   ['finance/receipts/[ref]/verify/', 'signed receipt links'], ['zk-handler/', 'attendance machines'],
   ['device/zkteco/webhook/', 'attendance machines'], ['control/', 'relay key'], ['db-mode/', 'before sign-in'],
-  ['desktop/', 'first set-up on the school computer'], ['downloads/', 'public downloads'], ['health/', 'no data'],
+  ['desktop/', 'first set-up on the school computer'], ['downloads/', 'public downloads'], ['login-design/', 'pictures of the login pages'], ['health/', 'no data'],
   ['version/', 'no data'], ['heartbeat/', 'touches only its own session'], ['barcode/', 'draws a picture, no data'],
   ['cloudinary/status/', 'on or off only'], ['document-types/', 'shared list of names'],
   ['device-simulator/', 'made-up practice data'], ['dvcf/migrate-templates/', 'GET lists built-in templates only'],

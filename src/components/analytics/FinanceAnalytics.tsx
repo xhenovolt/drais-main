@@ -22,7 +22,7 @@ interface FinanceData {
   walletBalances: any[];
 }
 
-const COLORS = ['#10b981', '#ef4444', '#f59e0b', '#3b82f6', '#8b5cf6', '#06b6d4'];
+const COLORS = ['#10b981', '#ef4444', '#f59e0b', 'var(--chart-1, #3b82f6)', 'var(--chart-2, #8b5cf6)', 'var(--chart-3, #06b6d4)'];
 
 export default function FinanceAnalytics({ schoolId, termId }: { 
   schoolId: string; 

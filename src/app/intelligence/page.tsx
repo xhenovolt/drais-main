@@ -652,7 +652,7 @@ function SubjectsTab({ schoolId }: { schoolId: number | null }) {
             <RadarChart data={radarData}>
               <PolarGrid />
               <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11 }} />
-              <Radar name="Avg Score" dataKey="avg" stroke="#6366f1" fill="#6366f1" fillOpacity={0.25} />
+              <Radar name="Avg Score" dataKey="avg" stroke="var(--chart-1, #6366f1)" fill="var(--chart-1, #6366f1)" fillOpacity={0.25} />
               <Tooltip formatter={(v: number) => `${v}%`} />
             </RadarChart>
           </ResponsiveContainer>
@@ -687,7 +687,7 @@ function SubjectsTab({ schoolId }: { schoolId: number | null }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Tab: Term Comparison (multi-term trend engine)
 // ─────────────────────────────────────────────────────────────────────────────
-const CLASS_COLORS = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#14b8a6'];
+const CLASS_COLORS = ['var(--chart-1, #6366f1)','#10b981','#f59e0b','#ef4444','var(--chart-2, #8b5cf6)','var(--chart-3, #06b6d4)','#ec4899','#84cc16','#f97316','#14b8a6'];
 
 function TermComparisonTab({ schoolId }: { schoolId: number | null }) {
   const { data, isLoading } = useSWR<{ ok: boolean } & TermComparisonData>(
@@ -736,7 +736,7 @@ function TermComparisonTab({ schoolId }: { schoolId: number | null }) {
                 type="monotone"
                 dataKey="avg_score"
                 name="School Avg"
-                stroke="#6366f1"
+                stroke="var(--chart-1, #6366f1)"
                 strokeWidth={2.5}
                 dot={{ r: 4, fill: '#6366f1' }}
                 activeDot={{ r: 6 }}
@@ -870,7 +870,7 @@ function TermComparisonTab({ schoolId }: { schoolId: number | null }) {
               <Bar dataKey="at_risk" name="At Risk" stackId="a" fill="#ef4444" />
               <Bar dataKey="struggling" name="Struggling" stackId="a" fill="#f97316" />
               <Bar dataKey="stable" name="Stable" stackId="a" fill="#94a3b8" />
-              <Bar dataKey="performing" name="Performing" stackId="a" fill="#6366f1" />
+              <Bar dataKey="performing" name="Performing" stackId="a" fill="var(--chart-1, #6366f1)" />
               <Bar dataKey="high" name="High" stackId="a" fill="#10b981" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>

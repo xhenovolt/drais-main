@@ -72,7 +72,7 @@ const RISK_COLORS: Record<string, string> = {
   LOW:    '#3b82f6',
 };
 
-const GENDER_COLORS = ['#6366f1', '#ec4899', '#94a3b8'];
+const GENDER_COLORS = ['var(--chart-1, #6366f1)', '#ec4899', '#94a3b8'];
 
 function fmtDate(d: string) {
   if (!d) return '';
