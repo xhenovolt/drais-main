@@ -89,7 +89,7 @@ export default function Page() {
       <p>
         Migrations <code>062</code> to <code>071</code> in <code>database/migrations/tidb</code>. Each folder&apos;s <code>schema.ts</code> also creates its tables on first use. The switches are
         rows in the platform settings: <code>card_payments</code>, <code>machine_subscription_rule</code>, <code>machine_fee_ugx</code>, <code>subscription_sms_reminders</code>,{' '}
-        <code>subscription_stop_expired_sms</code>.
+        <code>subscription_stop_expired_sms</code>, <code>subscription_sms_confirmation</code>. The confirmation messages are kept in <code>subscription_confirmations</code> (migration <code>076</code>), one for each school, plan and end date.
       </p>
 
       <h2>Testing</h2>

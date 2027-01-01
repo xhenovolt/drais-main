@@ -14,8 +14,8 @@ import { normalizeUgPhone } from '@/lib/sms/topup-math';
 import { DURATIONS, noticeStage, planStartsNow, renewal, schoolState, today, type Duration, type NoticeStage, type SchoolState } from './rules';
 import { ensureSubscriptionSchema } from './schema';
 
-/** Switches on Control Center > Subscriptions. Both start off, so nothing changes for schools until they are turned on. */
-export const SWITCHES = ['subscription_sms_reminders', 'subscription_stop_expired_sms'] as const;
+/** Switches on Control Center > Subscriptions. They start off, so nothing changes for schools until they are turned on. */
+export const SWITCHES = ['subscription_sms_reminders', 'subscription_stop_expired_sms', 'subscription_sms_confirmation'] as const;
 export type Switch = typeof SWITCHES[number];
 export const switchOn = async (k: Switch): Promise<boolean> => (await getSetting(k)) === 'on';
 
@@ -189,7 +189,7 @@ export function noticeText(stage: NoticeStage, s: SchoolState): { title: string;
 }
 
 /** The school's own number, then its administrators', at most three. */
-async function adminPhones(schoolId: number): Promise<string[]> {
+export async function adminPhones(schoolId: number): Promise<string[]> {
   const rows = await query(
     `SELECT phone FROM (SELECT phone, 0 AS o FROM schools WHERE id = ?
        UNION ALL SELECT u.phone, 1 FROM users u JOIN user_roles ur ON ur.user_id = u.id AND ur.is_active = 1 JOIN roles r ON r.id = ur.role_id

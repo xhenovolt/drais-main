@@ -46,6 +46,8 @@ export default function SubscriptionsPage() {
           <section className="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
             <Switch title="Text message reminders" on={data.switches.subscription_sms_reminders} onChange={(on) => flip('subscription_sms_reminders', on, 'Text schools 14, 7, 3 and 1 days before their end date, when it ends, and when changes stop? Messages go to the school number and its administrators.')}
               text="At 14, 7, 3 and 1 days, at the end, and when changes stop. In-app reminders are always sent." />
+            <Switch title="Confirmation message" on={!!data.switches.subscription_sms_confirmation} onChange={(on) => flip('subscription_sms_confirmation', on, 'Text a school once each time you start or renew its subscription? The message goes to the school number, or to an administrator.')}
+              text="One SMS when you start or renew a subscription, or record its payment. Schools that pay online already get a receipt." />
             <Switch title="Stop SMS of expired schools" on={data.switches.subscription_stop_expired_sms} onChange={(on) => flip('subscription_stop_expired_sms', on, `${count('expired')} school${count('expired') === 1 ? ' is' : 's are'} expired now. Their messages to parents and staff will stop. Continue?`)}
               text={`Schools expired now: ${count('expired')}. Check the list below before turning this on.`} />
           </section>

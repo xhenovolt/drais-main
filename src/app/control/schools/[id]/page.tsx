@@ -67,6 +67,8 @@ export default function ControlSchoolDetail({ params }: { params: Promise<{ id: 
       <BillingPanel schoolId={s.id} currency={data.plan?.currency || 'UGX'} />
 
 
+      {data.confirmation && <ConfirmationPanel c={data.confirmation} schoolId={s.id} onDone={() => mutate()} />}
+
       {/* Lifecycle — archive / soft-delete / restore (data is never hard-deleted) */}
       <LifecycleControl school={s} act={act} />
 
@@ -214,6 +216,26 @@ function Panel({ title, icon, children }: { title: string; icon: React.ReactNode
       <p className="text-sm font-semibold text-slate-200 mb-2 flex items-center gap-1.5">{icon} {title}</p>
       {children}
     </div>
+  );
+}
+
+/** The SMS that confirms the subscription: sent once, and a failed one can be tried again. */
+function ConfirmationPanel({ c, schoolId, onDone }: { c: any; schoolId: number; onDone: () => void }) {
+  const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const send = async () => {
+    setBusy(true); setError('');
+    const r = await fetch(`/api/control-center/schools/${schoolId}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'send_confirmation' }) }).catch(() => null);
+    if (!r?.ok) setError((await r?.json().catch(() => null))?.error ?? 'No answer. Refresh before trying again.');
+    setBusy(false); onDone();
+  };
+  const text = c.state === 'sent' ? `Sent to ${c.sentTo} on ${new Date(c.at).toLocaleString()}.` : c.state === 'sending' ? 'Being sent now.'
+    : c.state === 'unknown' ? 'Sending was interrupted, so the school may already have it.' : c.state === 'failed' ? `Not sent: ${c.error}` : c.why ?? 'Not sent for this subscription.';
+  return (
+    <Panel title="Confirmation SMS" icon={<MessageSquare className="w-4 h-4" />}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300"><span>{text}</span>
+        {c.canSend && <button onClick={send} disabled={busy} className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">{busy ? 'Sending…' : c.state === 'none' ? 'Send' : 'Send again'}</button>}</div>
+      {error && error !== c.error && <p role="alert" className="mt-1 text-xs text-rose-400">{error}</p>}
+    </Panel>
   );
 }
 

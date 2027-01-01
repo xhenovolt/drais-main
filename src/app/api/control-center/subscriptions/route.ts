@@ -1,7 +1,7 @@
 /**
  * Control Center - every school's subscription.
- *   GET   state, end date, plan, waiting plan, what it last paid; and the two switches
- *   POST  { switch, on }  super admin only: SMS reminders, and stopping the SMS of expired schools
+ *   GET   state, end date, plan, waiting plan, what it last paid; and the switches
+ *   POST  { switch, on }  super admin only: SMS reminders, stopping the SMS of expired schools, and the SMS that confirms a subscription
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp, controlAudit } from '@/lib/control/auth';
@@ -26,9 +26,9 @@ export async function GET(req: NextRequest) {
        FROM schools s LEFT JOIN subscription_plans p ON p.code = s.subscription_plan
       WHERE s.deleted_at IS NULL AND (s.status IS NULL OR s.status <> 'archived') ORDER BY s.name`, []) as any[];
   const day = today();
-  const [reminders, stopSms] = await Promise.all(SWITCHES.map(switchOn));
+  const on = await Promise.all(SWITCHES.map(switchOn));
   return NextResponse.json({
-    success: true, switches: { subscription_sms_reminders: reminders, subscription_stop_expired_sms: stopSms },
+    success: true, switches: Object.fromEntries(SWITCHES.map((k, i) => [k, on[i]])),
     schools: rows.filter((r) => schoolInScope(g.user, r.id)).map((r) => {
       const s = schoolState(r, day);
       return {

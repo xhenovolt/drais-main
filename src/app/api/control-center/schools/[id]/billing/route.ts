@@ -7,11 +7,13 @@
  *   POST { action:'void_invoice', invoice_id }
  * Read = control session; mutations = billing.manage. Audited.
  */
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { getControlSession, clientIp } from '@/lib/control/auth';
 import { denied, schoolInScope, outOfScope } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
 import { schoolBilling, generateInvoice, recordPayment, subscribeSchool, voidInvoice } from '@/lib/control/billing';
+import { query } from '@/lib/control/db';
+import { confirmAfterChange } from '@/lib/subscriptions/confirmation';
 
 export const runtime = 'nodejs';
 
@@ -34,6 +36,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const b = await req.json().catch(() => null);
   const ip = clientIp(req);
 
+  // The invoice is named by the caller, so it must be this school's.
+  if (b?.invoice_id != null) {
+    const own = await query(`SELECT 1 FROM platform_invoices WHERE id = ? AND school_id = ? LIMIT 1`, [Number(b.invoice_id) || 0, schoolId]).catch(() => []) as any[];
+    if (!own.length) return NextResponse.json({ error: 'This school has no such invoice' }, { status: 404 });
+  }
+  const confirmSms = () => after(() => confirmAfterChange(schoolId, user.id, ip));
+
   try {
     if (b?.action === 'generate_invoice') {
       const res = await generateInvoice({ schoolId, planCode: b.plan_code ?? null, operatorId: user.id, ip });
@@ -46,6 +55,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         method: b.method, reference: b.reference, note: b.note, operatorId: user.id, ip,
       });
       if (!res.ok) return NextResponse.json({ error: res.reason }, { status: 400 });
+      if (res.newEnd) confirmSms();
       return NextResponse.json({ success: true, paid_in_full: res.paidInFull, new_end: res.newEnd });
     }
     if (b?.action === 'subscribe') {
@@ -54,6 +64,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       if (p?.amount != null && !(Number(p.amount) > 0)) return NextResponse.json({ error: 'The amount must be more than zero' }, { status: 400 });
       const res = await subscribeSchool({ schoolId, planCode: String(b.plan_code || '').trim(), payment: p, operatorId: user.id, ip });
       if (res.ok === false) return NextResponse.json({ error: res.reason }, { status: 400 });
+      if (res.newEnd) confirmSms();
       return NextResponse.json({ success: true, invoice_id: res.invoiceId, amount: res.amount, paid_in_full: res.paidInFull, new_end: res.newEnd, plan_from: res.planFrom ?? null, warning: res.warning ?? null });
     }
     if (b?.action === 'void_invoice') {

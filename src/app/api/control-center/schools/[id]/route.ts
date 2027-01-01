@@ -4,7 +4,7 @@
  * POST → { action: 'set_module', module_code, enabled } — feature management
  *        (super-admin only, reuses the existing school_modules registry).
  */
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/control/db';
 import { getControlSession, controlAudit, clientIp } from '@/lib/control/auth';
 import { denied, schoolInScope, outOfScope } from '@/lib/control/guard';
@@ -15,6 +15,8 @@ import { dayOf } from '@/lib/subscriptions/rules';
 import { getPlanByCode, assignPlanToSchool, changeSchoolSubscription, extendSchool, renewSchool, schoolUsage, usageAgainst } from '@/lib/control/subscriptions';
 import { schoolFootprint, hardDeleteSchool } from '@/lib/control/school-hard-delete';
 import { getSchoolEntitlements } from '@/lib/entitlements';
+import { changeDetails, readDetails, schoolHistory } from '@/lib/control/school-record';
+import { confirmAfterChange, confirmationOf, sendConfirmation } from '@/lib/subscriptions/confirmation';
 
 export const runtime = 'nodejs';
 
@@ -64,12 +66,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const usage = await schoolUsage(schoolId).catch(() => null);
   const planUsage = plan && usage ? usageAgainst(plan.limits, usage) : null;
 
+  const quiet = <T,>(p: Promise<T>) => p.catch((e) => { console.error(`[control] school ${schoolId}:`, e?.message); return null; });
+  const [confirmation, history] = await Promise.all([quiet(confirmationOf(schoolId)), quiet(schoolHistory(schoolId, controlCan(user, 'billing.view')))]);
+
   await controlAudit(user.id, 'viewed_school', `schools:${schoolId}`, { name: schools[0].name }, clientIp(req));
   return NextResponse.json({
     success: true,
     school: schools[0],
     plan,
     plan_usage: planUsage,
+    confirmation,
+    history,
     devices,
     punches_24h: Number(punches24[0]?.n || 0),
     attendance_today: todayCounts,
@@ -110,12 +117,27 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     return NextResponse.json({ success: true });
   }
 
+  // ── The school's own details. Only what was sent is changed ──
+  if (b?.action === 'set_details') {
+    const r = readDetails(b);
+    if (r.ok === false) return NextResponse.json({ error: r.reason }, { status: 400 });
+    const saved = await changeDetails(schoolId, r.set, user.id, clientIp(req));
+    return saved.ok === true ? NextResponse.json({ success: true, changed: saved.changed }) : NextResponse.json({ error: saved.reason }, { status: 404 });
+  }
+
+  // ── The SMS that confirms the subscription, sent or tried again by hand ──
+  if (b?.action === 'send_confirmation') {
+    const r = await sendConfirmation(schoolId, user.id, clientIp(req), true);
+    return r.ok === true ? NextResponse.json({ success: true }) : NextResponse.json({ error: r.reason }, { status: 400 });
+  }
+
   // ── Assign a catalog subscription plan to this school (P5) ──
   if (b?.action === 'assign_plan') {
     const code = String(b.plan_code || '').trim();
     if (!code) return NextResponse.json({ error: 'plan_code is required' }, { status: 400 });
     const res = await assignPlanToSchool(schoolId, code, user.id, clientIp(req));
     if (res.ok === false) return NextResponse.json({ error: res.reason }, { status: 400 });
+    after(() => confirmAfterChange(schoolId, user.id, clientIp(req)));
     return NextResponse.json({ success: true, plan: res.plan, ends: (res as any).ends });
   }
 
@@ -123,6 +145,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (b?.action === 'renew') {
     const res = await renewSchool(schoolId, user.id, clientIp(req));
     if (res.ok === false) return NextResponse.json({ error: res.reason }, { status: 400 });
+    after(() => confirmAfterChange(schoolId, user.id, clientIp(req)));
     return NextResponse.json({ success: true, ends: res.ends });
   }
 

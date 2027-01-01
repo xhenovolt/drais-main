@@ -199,13 +199,17 @@ function ProvisionWizard({ onClose, onProvisioned }: { onClose: () => void; onPr
   const [copied, setCopied] = useState(false);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = async () => {
+  const submit = async (sameNameOk = false) => {
     setBusy(true); setError(null);
     try {
       const r = await fetch('/api/control-center/schools/provision', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(form),
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...form, same_name_ok: sameNameOk }),
       });
       const j = await r.json();
+      if (j.code === 'SAME_NAME' && !sameNameOk) {
+        if (confirm(`${j.error}\n\nAdd another school with this name?`)) return void await submit(true);
+        setError(j.error); return;
+      }
       if (!j.success) { setError(j.error || 'Provisioning failed'); return; }
       setDone(j);
       onProvisioned();
@@ -286,7 +290,7 @@ function ProvisionWizard({ onClose, onProvisioned }: { onClose: () => void; onPr
             {error && <p className="text-xs text-rose-400">{error}</p>}
             <div className="flex justify-end gap-2 pt-1">
               <button onClick={onClose} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">Cancel</button>
-              <button onClick={submit} disabled={busy}
+              <button onClick={() => submit()} disabled={busy}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-50">
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Provision school
               </button>
