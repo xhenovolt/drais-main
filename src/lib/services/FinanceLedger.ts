@@ -9,6 +9,7 @@
  *  3. Every fee charge = debit entry, every payment = credit entry
  *  4. Fee assignment is idempotent (fee_assignment_log prevents duplicates)
  */
+import { shareOut } from '@/lib/finance/share-out';
 import { belongsToSchool } from '@/lib/auth/school-scope';
 import { query, withTransaction } from '@/lib/db';
 import { emit } from '@/lib/comm';
@@ -312,24 +313,63 @@ export async function recordPayment(params: {
   termId?: number;
   notes?: string;
   createdBy?: number;
-  /** Optional per-item allocation — updates student_fee_items.paid/balance. */
+  /** What the payment is for. Left out, it is shared over the unpaid items (see share-out.ts). */
   items?: Array<{ student_fee_item_id: number; amount: number }>;
   discountApplied?: number;
   taxAmount?: number;
+  /** A person pressed the button: the same payment again within 20 seconds returns the first one. */
+  guardRepeat?: boolean;
 }): Promise<{ paymentId: number; ledgerId: number; receiptNo: string; receiptUrl: string }> {
   // The learner must be this school's: an id typed for another school's learner must never take money.
   if (!(await belongsToSchool(params.schoolId, 'student', params.studentId))) {
     throw new Error('That learner was not found in your school.');
   }
-  const receiptNo = params.receiptNo ?? generateReceiptNo();
+  let receiptNo = params.receiptNo ?? generateReceiptNo();
 
   let paymentId = 0;
   let ledgerId = 0;
+  let repeated = false;
 
   // CANONICAL payment writer (ledger-based). One transaction:
   //   finance_payments → student_ledger credit → receipts → reconciliation
   //   → optional per-item allocation → finance_actions audit.
   await withTransaction(async (conn: any) => {
+    // One payment at a time for a learner, so two cannot fill the same item.
+    // The reads below lock too: TiDB answers a plain read from when the transaction began.
+    await conn.execute(`SELECT id FROM students WHERE id = ? AND school_id = ? FOR UPDATE`, [params.studentId, params.schoolId]);
+
+    if (params.guardRepeat) {
+      const [same]: any = await conn.execute(
+        `SELECT fp.id, fp.receipt_no, sl.id AS ledger_id
+           FROM finance_payments fp LEFT JOIN student_ledger sl ON sl.payment_id = fp.id
+          WHERE fp.student_id = ? AND fp.school_id = ? AND fp.amount = ? AND fp.method = ?
+            AND COALESCE(fp.reference, '') = ? AND COALESCE(fp.created_by, 0) = ?
+            AND fp.created_at >= DATE_SUB(NOW(), INTERVAL 20 SECOND)
+          ORDER BY fp.id DESC LIMIT 1 FOR UPDATE`,
+        [params.studentId, params.schoolId, params.amount, params.method ?? 'cash', params.reference ?? '', params.createdBy ?? 0],
+      );
+      if (same.length) {
+        repeated = true;
+        paymentId = Number(same[0].id);
+        ledgerId = Number(same[0].ledger_id ?? 0);
+        receiptNo = same[0].receipt_no ?? receiptNo;
+        return;
+      }
+    }
+
+    let items = params.items ?? [];
+    if (!items.length) {
+      const [unpaid]: any = await conn.execute(
+        `SELECT id, term_id, amount - COALESCE(discount,0) - COALESCE(waived,0) - COALESCE(paid,0) AS owed
+           FROM student_fee_items WHERE student_id = ? FOR UPDATE`,
+        [params.studentId],
+      );
+      items = shareOut(
+        unpaid.map((u: any) => ({ id: Number(u.id), termId: u.term_id == null ? null : Number(u.term_id), owed: Number(u.owed) })),
+        params.amount, params.termId,
+      );
+    }
+
     const [payResult]: any = await conn.execute(
       `INSERT INTO finance_payments
          (student_id, school_id, amount, account_id, method, reference, receipt_no,
@@ -373,7 +413,7 @@ export async function recordPayment(params: {
           discount_applied: params.discountApplied ?? 0,
           tax_amount: params.taxAmount ?? 0,
           term_id: params.termId ?? null,
-          items: params.items ?? [],
+          items,
           generated_by: params.createdBy ?? null,
         }),
       ]
@@ -385,14 +425,14 @@ export async function recordPayment(params: {
       [params.schoolId, paymentId]
     );
 
-    // Optional per-item allocation — keeps the per-item ledger pages in sync.
-    if (params.items?.length) {
-      for (const it of params.items) {
+    // Keeps the per-item pages in step with the payments.
+    if (items.length) {
+      for (const it of items) {
         // NOTE: student_fee_items.balance is a STORED GENERATED column — it
         // recomputes from `paid` automatically, so we must NOT write it.
         await conn.execute(
           `UPDATE student_fee_items
-              SET paid = paid + ?, last_payment_date = CURDATE()
+              SET paid = COALESCE(paid,0) + ?, last_payment_date = CURDATE()
             WHERE id = ? AND student_id = ?`,
           [it.amount, it.student_fee_item_id, params.studentId]
         );
@@ -407,6 +447,8 @@ export async function recordPayment(params: {
        JSON.stringify({ amount: params.amount, method: params.method ?? 'cash', receiptNo })]
     );
   });
+
+  if (repeated) return { paymentId, ledgerId, receiptNo, receiptUrl: `/finance/receipts/${receiptNo}` };
 
   // Notify (fire-and-forget — never delay/abort the payment on a slow provider).
   try {

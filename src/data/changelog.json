@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T00:31:09.864Z",
-  "last_commit": "b22fdcfcde6866d9b933c81e4ed50ac500b3f3ea",
+  "generated_at": "2027-01-01T00:38:32.344Z",
+  "last_commit": "b4fffc03b412b712679ec754f7d268a30b5020c9",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11438,7 +11438,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.23",
+      "date": "2027-01-01",
+      "release_type": "patch",
+      "title": "A new payment is shared over the learner's unpaid fees, so every fees screen shows the same balance; pressing the button twice records one payment",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "A new payment is shared over the learner's unpaid fees, so every fees screen shows the same balance; pressing the button twice records one payment"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.22"
+  "app_version": "2.54.23"
 }

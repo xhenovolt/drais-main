@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
       termId: body.term_id ? +body.term_id : undefined,
       notes: body.notes,
       createdBy: session.userId,
+      guardRepeat: true,
     });
 
     return NextResponse.json({

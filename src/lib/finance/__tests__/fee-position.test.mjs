@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { toFeePosition } from '../fee-position.ts';
 import { feeReminderText } from '../fee-reminder-text.ts';
+import { shareOut } from '../share-out.ts';
 
 test('a balance is what was charged minus what was paid', () => {
   assert.deepEqual(toFeePosition({ expected: '500000.00', paid: '200000.00' }), { expected: 500000, paid: 200000, balance: 300000 });
@@ -23,4 +24,11 @@ test('no screen or route reads the retired fee_payments table for a balance', ()
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
   const bad = walk('src/app/api').filter((f) => f.endsWith('.ts') && /SUM\([^)]*amount[^)]*\)[^;`]{0,60}FROM fee_payments/i.test(readFileSync(f, 'utf8')));
   assert.deepEqual(bad, []);
+});
+
+test('a payment fills its own term first, then the oldest item, and never more than is owed', () => {
+  const items = [{ id: 1, termId: 1, owed: 100 }, { id: 2, termId: 2, owed: 50.5 }, { id: 3, termId: 1, owed: 30 }, { id: 4, termId: 1, owed: -20 }];
+  assert.deepEqual(shareOut(items, 120, 2), [{ student_fee_item_id: 2, amount: 50.5 }, { student_fee_item_id: 1, amount: 69.5 }]);
+  assert.equal(shareOut(items, 1000).reduce((n, x) => n + x.amount, 0), 180.5);
+  assert.deepEqual(shareOut([], 100), []);
 });

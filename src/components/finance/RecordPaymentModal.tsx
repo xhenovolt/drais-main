@@ -142,7 +142,7 @@ export function RecordPaymentModal({
         onRecorded?.(j);
       }
     } catch {
-      setError('Could not reach the server. The payment was NOT recorded.');
+      setError('No answer came back. Check the payments list before you record it again.');
     } finally {
       setBusy(false);
     }

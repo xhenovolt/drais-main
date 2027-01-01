@@ -187,6 +187,7 @@ export async function POST(req: NextRequest) {
       discountApplied: Number(discount_applied) || 0,
       taxAmount: Number(tax_amount) || 0,
       createdBy: session.userId,
+      guardRepeat: true,
     });
 
     if (items?.length) {
