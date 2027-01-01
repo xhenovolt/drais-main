@@ -10,10 +10,10 @@
  * Pure money maths (`outstanding`, `deriveInvoiceStatus`, `computePeriod`) are
  * unit-tested. Every mutation is audited.
  */
-import { dayOf } from '@/lib/subscriptions/rules';
+import { dayOf, planStartsNow, schoolState } from '@/lib/subscriptions/rules';
 import { query, getConnection } from '@/lib/control/db';
 import { controlAudit } from '@/lib/control/auth';
-import { getPlanByCode, billingCycleDays, invoiceAmounts } from '@/lib/control/subscriptions';
+import { getPlanByCode, billingCycleDays, invoiceAmounts, changeSchoolSubscription } from '@/lib/control/subscriptions';
 
 export type InvoiceStatus = 'issued' | 'paid' | 'overdue' | 'void';
 
@@ -145,9 +145,12 @@ export async function schoolBilling(schoolId: number) {
 
 /* ── mutations ────────────────────────────────────────────────────────── */
 
+/** On an invoice for another plan than the school has: the first payment that buys time also gives the school that plan. */
+const STARTS_PLAN = 'Starts this plan when paid';
+
 /** Generate the next invoice for a school on its (or the given) plan. */
 export async function generateInvoice(args: {
-  schoolId: number; planCode?: string | null; operatorId: number; ip?: string | null;
+  schoolId: number; planCode?: string | null; operatorId: number; ip?: string | null; startsPlan?: boolean;
 }): Promise<{ ok: boolean; reason?: string; invoiceId?: number }> {
   await ensureBillingSchema();
   const srow = (await query(`SELECT subscription_plan, subscription_end_date FROM schools WHERE id = ? LIMIT 1`, [args.schoolId]).catch(() => [])) as any[];
@@ -171,9 +174,9 @@ export async function generateInvoice(args: {
 
   const res = (await query(
     `INSERT INTO platform_invoices
-       (school_id, plan_code, period_start, period_end, amount, installation_amount, subscription_amount, currency, due_date, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [args.schoolId, code, start, end, amt.total, amt.installation, amt.subscription, plan.currency, start, args.operatorId],
+       (school_id, plan_code, period_start, period_end, amount, installation_amount, subscription_amount, currency, due_date, created_by, note)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [args.schoolId, code, start, end, amt.total, amt.installation, amt.subscription, plan.currency, start, args.operatorId, args.startsPlan && code !== srow[0]?.subscription_plan ? STARTS_PLAN : null],
   )) as any;
   const invoiceId = Number(res?.insertId || 0);
   await controlAudit(args.operatorId, 'invoice_generated', `schools:${args.schoolId}`,
@@ -217,12 +220,27 @@ export async function recordPayment(args: {
     const grant = proratedAccessEnd({ installationAmount, subscriptionAmount, totalPaid: paid, periodStart, periodEnd });
     newEnd = grant.newEnd;
     if (newEnd && grant.fraction > 0) {
+      const before = ((await query(`SELECT subscription_plan, subscription_status, subscription_end_date, trial_end_date FROM schools WHERE id = ?`, [inv[0].school_id])) as any[])[0];
       await query(
         `UPDATE schools SET subscription_status = 'active',
                 subscription_end_date = GREATEST(COALESCE(subscription_end_date, '1970-01-01'), ?),
                 updated_at = NOW() WHERE id = ?`,
         [newEnd, inv[0].school_id],
       ).catch(() => {});
+      if (inv[0].note === STARTS_PLAN && inv[0].plan_code) {
+        const moved = await changeSchoolSubscription(Number(inv[0].school_id), 'plan_started_by_payment', args.operatorId, args.ip ?? null,
+          (row, _state, day) => {
+            const meta = { invoice_id: args.invoiceId, plan: inv[0].plan_code };
+            if (row.subscription_plan === inv[0].plan_code) return { set: {}, meta };
+            // The same rule as for a school that pays online: time already paid for is finished on the old plan.
+            const was = schoolState(before, day);
+            return planStartsNow(was, before.subscription_plan, periodStart, day)
+              ? { set: { subscription_plan: inv[0].plan_code }, cancelWaitingPlan: true, meta }
+              : { set: {}, cancelWaitingPlan: true, waitingPlan: { code: inv[0].plan_code, start: periodStart, end: periodEnd, oldEnd: was.endDate, invoiceId: args.invoiceId }, meta: { ...meta, from: periodStart } };
+          });
+        // Once only: a later instalment must not undo a plan that an operator has chosen since.
+        if (moved.ok === true) await query(`UPDATE platform_invoices SET note = NULL WHERE id = ? AND note = ?`, [args.invoiceId, STARTS_PLAN]);
+      }
       const { notifyTenantBilling } = await import('@/lib/control/dunning');
       const msg = paidInFull
         ? `Thank you — your payment was received in full and your DRAIS subscription is active until ${newEnd}.`
@@ -234,6 +252,28 @@ export async function recordPayment(args: {
   await controlAudit(args.operatorId, 'payment_recorded', `schools:${inv[0].school_id}`,
     { invoice_id: args.invoiceId, amount, method: args.method, reference: args.reference, paid_in_full: paidInFull, new_end: newEnd, total_paid: paid }, args.ip ?? null);
   return { ok: true, paidInFull, newEnd };
+}
+
+/**
+ * A school takes a plan: one invoice for one billing period, and its payment when the money is already here.
+ * The invoice is kept even if the payment cannot be recorded, so nothing has to be typed twice.
+ */
+export async function subscribeSchool(args: {
+  schoolId: number; planCode: string; operatorId: number; ip?: string | null;
+  payment?: { amount?: number | null; method?: string; reference?: string } | null;
+}): Promise<{ ok: true; invoiceId: number; amount: number; paidInFull: boolean; newEnd: string | null; planFrom?: string | null; warning?: string } | { ok: false; reason: string }> {
+  const plan = await getPlanByCode(args.planCode);
+  if (!plan || !plan.is_active) return { ok: false, reason: 'That plan is not offered' };
+  const made = await generateInvoice({ schoolId: args.schoolId, planCode: args.planCode, operatorId: args.operatorId, ip: args.ip, startsPlan: true });
+  if (!made.ok || !made.invoiceId) return { ok: false, reason: made.reason ?? 'The invoice could not be made' };
+  const amount = Number(((await query(`SELECT amount FROM platform_invoices WHERE id = ?`, [made.invoiceId])) as any[])[0]?.amount ?? 0);
+  const done = { ok: true as const, invoiceId: made.invoiceId, amount, paidInFull: false, newEnd: null };
+  if (!args.payment) return done;
+  const paid = await recordPayment({
+    invoiceId: made.invoiceId, amount: Number(args.payment.amount) || amount, method: args.payment.method, reference: args.payment.reference, operatorId: args.operatorId, ip: args.ip,
+  });
+  const waits = ((await query(`SELECT DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date FROM subscription_periods WHERE payment_id = ? AND plan_applied = 0`, [-made.invoiceId])) as any[])[0];
+  return paid.ok ? { ...done, paidInFull: !!paid.paidInFull, newEnd: paid.newEnd ?? null, planFrom: waits?.start_date ?? null } : { ...done, warning: paid.reason };
 }
 
 /** Void an invoice (does not delete its payment history). */

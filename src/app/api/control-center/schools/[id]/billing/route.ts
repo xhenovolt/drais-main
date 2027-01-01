@@ -2,6 +2,7 @@
  * Control Center — a school's billing ledger (Phase 11 / E-6).
  *   GET                                   → invoices (+ paid/outstanding/status) + payments
  *   POST { action:'generate_invoice', plan_code? }
+ *   POST { action:'subscribe', plan_code, payment?: { amount?, method?, reference? } }   a plan, its invoice and, when given, the payment
  *   POST { action:'record_payment', invoice_id, amount, method?, reference?, note? }
  *   POST { action:'void_invoice', invoice_id }
  * Read = control session; mutations = billing.manage. Audited.
@@ -10,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getControlSession, clientIp } from '@/lib/control/auth';
 import { denied, schoolInScope, outOfScope } from '@/lib/control/guard';
 import { controlCan } from '@/lib/control/permissions';
-import { schoolBilling, generateInvoice, recordPayment, voidInvoice } from '@/lib/control/billing';
+import { schoolBilling, generateInvoice, recordPayment, subscribeSchool, voidInvoice } from '@/lib/control/billing';
 
 export const runtime = 'nodejs';
 
@@ -46,6 +47,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       });
       if (!res.ok) return NextResponse.json({ error: res.reason }, { status: 400 });
       return NextResponse.json({ success: true, paid_in_full: res.paidInFull, new_end: res.newEnd });
+    }
+    if (b?.action === 'subscribe') {
+      if (!controlCan(user, 'schools.edit')) return denied('schools.edit');
+      const p = b.payment && typeof b.payment === 'object' ? b.payment : null;
+      if (p?.amount != null && !(Number(p.amount) > 0)) return NextResponse.json({ error: 'The amount must be more than zero' }, { status: 400 });
+      const res = await subscribeSchool({ schoolId, planCode: String(b.plan_code || '').trim(), payment: p, operatorId: user.id, ip });
+      if (res.ok === false) return NextResponse.json({ error: res.reason }, { status: 400 });
+      return NextResponse.json({ success: true, invoice_id: res.invoiceId, amount: res.amount, paid_in_full: res.paidInFull, new_end: res.newEnd, plan_from: res.planFrom ?? null, warning: res.warning ?? null });
     }
     if (b?.action === 'void_invoice') {
       const res = await voidInvoice(Number(b.invoice_id), user.id, ip);

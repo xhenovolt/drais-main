@@ -295,7 +295,7 @@ export async function deletePlan(code: string, operatorId: number | null, ip?: s
   return { ok: true };
 }
 
-type SchoolChange = { set: Record<string, string | null>; meta?: Record<string, unknown>; cancelWaitingPlan?: boolean } | { error: string };
+type SchoolChange = { set: Record<string, string | null>; meta?: Record<string, unknown>; cancelWaitingPlan?: boolean; waitingPlan?: { code: string; start: string; end: string; oldEnd: string | null; invoiceId: number } } | { error: string };
 
 /** Change a school's subscription by hand, under a lock, with the old and new values in the audit log. */
 export async function changeSchoolSubscription(
@@ -315,6 +315,9 @@ export async function changeSchoolSubscription(
     const keys = Object.keys(c.set).filter((k) => fields.includes(k));
     if (keys.length) await conn.query(`UPDATE schools SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = NOW() WHERE id = ?`, [...keys.map((k) => c.set[k]), schoolId]);
     if (c.cancelWaitingPlan) await conn.query(`UPDATE subscription_periods SET plan_applied = 1 WHERE school_id = ? AND plan_applied = 0`, [schoolId]);
+    // Starts when the time already paid for runs out. payment_id is the online payment; an operator's invoice is its negative.
+    if (c.waitingPlan) await conn.query(`INSERT INTO subscription_periods (school_id, payment_id, plan_code, duration, start_date, end_date, old_end_date, plan_applied) VALUES (?, ?, ?, 'invoice', ?, ?, ?, 0)`,
+      [schoolId, -c.waitingPlan.invoiceId, c.waitingPlan.code, c.waitingPlan.start, c.waitingPlan.end, c.waitingPlan.oldEnd]);
     const plain = (r: any) => Object.fromEntries(fields.map((f) => [f, f.endsWith('_date') ? dayOf(r[f]) : r[f]]));
     const old = plain(rows[0]); const next = { ...old, ...c.set };
     await conn.query(`INSERT INTO control_audit_logs (user_id, action, resource, metadata, ip) VALUES (?, ?, ?, ?, ?)`,

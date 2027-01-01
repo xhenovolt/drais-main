@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T14:17:31.941Z",
-  "last_commit": "4640adbc11a435ecf3addacde52b159d665060cf",
+  "generated_at": "2027-01-01T15:19:39.736Z",
+  "last_commit": "080567723c33a868e929e741168f20432eb925f7",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11490,7 +11490,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.27",
+      "date": "2027-01-01",
+      "release_type": "patch",
+      "title": "Subscriptions made from Jeton: one step gives a school a plan, its invoice and, when the money is already here, the payment. A school with paid time left finishes it on its old plan first, the same as when it pays online.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Subscriptions made from Jeton: one step gives a school a plan, its invoice and, when the money is already here, the payment. A school with paid time left finishes it on its old plan first, the same as when it pays online."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.26"
+  "app_version": "2.54.27"
 }
