@@ -5,11 +5,12 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp, controlAudit } from '@/lib/control/auth';
+import { ensureBillingSchema } from '@/lib/control/billing';
 import { query } from '@/lib/control/db';
 import { denied, requireControl, schoolInScope } from '@/lib/control/guard';
 import { setSetting } from '@/lib/control/platform-settings';
 import { ensurePaymentSchema } from '@/lib/payments/schema';
-import { schoolState, today, LONG_EXPIRED_DAYS } from '@/lib/subscriptions/rules';
+import { perMonth, schoolState, today, LONG_EXPIRED_DAYS } from '@/lib/subscriptions/rules';
 import { ensureSubscriptionSchema } from '@/lib/subscriptions/schema';
 import { SWITCHES, switchOn, type Switch } from '@/lib/subscriptions/service';
 
@@ -18,12 +19,15 @@ export const runtime = 'nodejs';
 export async function GET(req: NextRequest) {
   const g = await requireControl(req, 'plans.view');
   if (g.res) return g.res;
-  await Promise.all([ensureSubscriptionSchema(), ensurePaymentSchema()]);
+  await Promise.all([ensureSubscriptionSchema(), ensurePaymentSchema(), ensureBillingSchema()]);
   const rows = await query(
-    `SELECT s.id, s.name, s.subscription_plan, s.subscription_status, s.subscription_end_date, s.trial_end_date, p.name AS plan_name,
+    `SELECT s.id, s.name, s.subscription_plan, s.subscription_status, s.subscription_end_date, s.trial_end_date, p.name AS plan_name, IF(p.currency = 'UGX', p.price, NULL) AS price, p.billing_cycle,
+            b.billed, b.period_start AS billed_from, b.period_end AS billed_to,
             (SELECT MAX(o.paid_at) FROM online_payments o WHERE o.school_id = s.id AND o.purpose = 'subscription' AND o.status = 'successful') AS last_paid,
             (SELECT w.plan_code FROM subscription_periods w WHERE w.school_id = s.id AND w.plan_applied = 0 ORDER BY w.id DESC LIMIT 1) AS next_plan
        FROM schools s LEFT JOIN subscription_plans p ON p.code = s.subscription_plan
+       LEFT JOIN (SELECT i.school_id, i.plan_code, i.period_start, i.period_end, IF(i.subscription_amount > 0, i.subscription_amount, GREATEST(0, i.amount - COALESCE(i.installation_amount, 0))) AS billed
+                    FROM platform_invoices i JOIN (SELECT school_id, MAX(id) AS id FROM platform_invoices WHERE voided = 0 AND currency = 'UGX' AND period_end IS NOT NULL GROUP BY school_id) n ON n.id = i.id) b ON b.school_id = s.id AND b.plan_code = s.subscription_plan
       WHERE s.deleted_at IS NULL AND (s.status IS NULL OR s.status <> 'archived') ORDER BY s.name`, []) as any[];
   const day = today();
   const on = await Promise.all(SWITCHES.map(switchOn));
@@ -32,7 +36,7 @@ export async function GET(req: NextRequest) {
     schools: rows.filter((r) => schoolInScope(g.user, r.id)).map((r) => {
       const s = schoolState(r, day);
       return {
-        id: Number(r.id), name: r.name, plan: r.plan_name ?? r.subscription_plan, nextPlan: r.next_plan && r.next_plan !== r.subscription_plan ? r.next_plan : null, lastPaid: r.last_paid, ...s,
+        id: Number(r.id), name: r.name, plan: r.plan_name ?? r.subscription_plan, nextPlan: r.next_plan && r.next_plan !== r.subscription_plan ? r.next_plan : null, lastPaid: r.last_paid, perMonth: perMonth(r), ...s,
         longExpired: s.state === 'expired' && s.daysLeft != null && -s.daysLeft >= LONG_EXPIRED_DAYS,
       };
     }),

@@ -105,3 +105,18 @@ export function blockedWhileExpired(method: string, pathname: string): boolean {
   return !isAlwaysOpen(pathname) && !STILL_ALLOWED.some((r) => r.test(pathname));
 }
 export const EXPIRED_MESSAGE = "Your school's subscription has expired. You can look at and download your records, but changes are stopped until it is renewed.";
+
+const CYCLE_MONTHS: Record<string, number> = { monthly: 1, termly: 4, annual: 12 };
+/**
+ * What a school's subscription brings in each month: its latest invoice shared over the months that invoice covers, or the
+ * plan's price when there is no invoice for a period. null: no price is known, or it is paid once and does not repeat.
+ */
+export function perMonth(r: { billed?: unknown; billed_from?: unknown; billed_to?: unknown; price?: unknown; billing_cycle?: unknown }): number | null {
+  const from = dayOf(r.billed_from); const to = dayOf(r.billed_to); const billed = Number(r.billed);
+  if (from && to && to > from && billed > 0) {
+    const days = daysBetween(from, to);
+    return Math.round(days < 25 ? (billed * 365) / 12 / days : billed / Math.round(days / 30.44));
+  }
+  const months = CYCLE_MONTHS[String(r.billing_cycle)]; const price = Number(r.price);
+  return months && price > 0 ? Math.round(price / months) : null;
+}

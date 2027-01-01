@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addDays, addMonths, blockedWhileExpired, dayOf, daysBetween, noticeStage, planStartsNow, renewal, schoolState, today } from '../rules.ts';
+import { addDays, addMonths, blockedWhileExpired, dayOf, daysBetween, noticeStage, perMonth, planStartsNow, renewal, schoolState, today } from '../rules.ts';
 import { classifyPlan } from '../../subscription.ts';
 import { onlinePriceError } from '../../control/subscriptions.ts';
 import { fit, noticeText } from '../service.ts';
@@ -92,4 +92,17 @@ it('the migration and the runtime tables are the same', () => {
   const flat = (s) => (s.replace(/--.*$/gm, '').match(/CREATE TABLE[\s\S]*?utf8mb4/g) || []).map((x) => x.replace(/\s+/g, ' '));
   assert.equal(flat(sql).length, 2); assert.deepEqual(flat(read('lib/subscriptions/schema.ts')), flat(sql));
   for (const c of ['price_month_ugx', 'price_term_ugx', 'price_year_ugx']) { assert.match(sql, new RegExp(`${c} INT DEFAULT NULL`)); assert.match(read('lib/control/subscriptions.ts'), new RegExp(`ADD COLUMN ${c} INT DEFAULT NULL`)); }
+});
+
+describe('what a subscription brings in each month', () => {
+  const inv = (billed, billed_from, billed_to) => ({ billed, billed_from, billed_to, price: 1200000, billing_cycle: 'annual' });
+  it('shares the latest invoice over its months', () => {
+    assert.equal(perMonth(inv('900000.00', '2027-01-01', '2028-01-01')), 75000);
+    assert.equal(perMonth(inv(400000, '2027-01-15', '2027-05-15')), 100000); assert.equal(perMonth(inv(50000, '2027-02-01', '2027-03-01')), 50000);
+    assert.equal(perMonth(inv(50000, new Date('2027-01-31T00:00:00Z'), '2027-02-28')), 50000); assert.equal(perMonth(inv(7000, '2027-01-01', '2027-01-08')), 30417);
+  });
+  it('uses the price of the plan without one, and nothing when it does not repeat', () => {
+    assert.equal(perMonth(inv(0, '2027-01-01', '2028-01-01')), 100000); assert.equal(perMonth(inv(900000, null, null)), 100000);
+    assert.equal(perMonth({ price: 1000000, billing_cycle: 'one_time' }), null); assert.equal(perMonth({ price: null, billing_cycle: 'annual' }), null); assert.equal(perMonth({}), null);
+  });
 });
