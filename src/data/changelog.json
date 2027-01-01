@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T11:59:07.961Z",
-  "last_commit": "bf0e361d5158b9e2507bee487cd1dde9934b884d",
+  "generated_at": "2027-01-01T12:05:58.604Z",
+  "last_commit": "e3cc36d3b4c1debff49d43da3f2c889c6e66f1e8",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11464,7 +11464,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.25",
+      "date": "2027-01-01",
+      "release_type": "patch",
+      "title": "Match Old Payments has its Arabic name in the menu",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Match Old Payments has its Arabic name in the menu"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.24"
+  "app_version": "2.54.25"
 }

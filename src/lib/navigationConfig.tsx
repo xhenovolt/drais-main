@@ -334,6 +334,7 @@ const LABEL_AR: Record<string, string> = {
   'Nexus':                     'نيكسس',
   'Bills (generate)':          'إنشاء الفواتير',
   'Money Locations':           'مواقع الأموال',
+  'Match Old Payments': 'مطابقة الدفعات القديمة',
   'Ledger':                    'دفتر الأستاذ',
   'Budgets':                   'الميزانيات',
   'Pocket Money':              'مصروف الجيب',
