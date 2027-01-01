@@ -19,6 +19,7 @@ import type { DRCERenderContext } from '@/components/drce/types';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { uiIsArabic, isEnglishText } from '@/lib/toast';
 import {
+  adjustDivisionForF9,
   computeDivision,
   computeAggregateFromGrades,
   createTeacherInitialsSyncMessage,

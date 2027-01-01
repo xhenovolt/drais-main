@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { logAudit } from '@/lib/audit';
 import { isSubjectAllocatedToClass } from '@/lib/subject-allocation-validation';
 import * as XLSX from 'xlsx';
 import Papa from 'papaparse';
@@ -247,31 +248,28 @@ export async function POST(req: NextRequest) {
     }
 
     // Log the import activity
-    await connection.execute(
-      'INSERT INTO audit_log (actor_user_id, action, entity_type, entity_id, changes_json, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [
-        1, // TODO: Get actual user ID from session
-        'IMPORT_RESULTS',
-        'class_results',
-        null,
-        JSON.stringify({
-          academic_year_id,
-          term_id,
-          class_id,
-          result_type_id,
-          imported,
-          updated,
-          skipped,
-          update_existing: updateExisting,
-          errors: errors.length,
-          warnings: warnings.length,
-          file_name: file.name,
-          file_size: file.size
-        }),
-        req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown',
-        req.headers.get('user-agent') || 'unknown'
-      ]
-    );
+    await logAudit({
+      schoolId,
+      userId: session.userId,
+      action: 'IMPORT_RESULTS',
+      entityType: 'class_results',
+      details: {
+        academic_year_id,
+        term_id,
+        class_id,
+        result_type_id,
+        imported,
+        updated,
+        skipped,
+        update_existing: updateExisting,
+        errors: errors.length,
+        warnings: warnings.length,
+        file_name: file.name,
+        file_size: file.size
+      },
+      ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null,
+      userAgent: req.headers.get('user-agent'),
+    });
 
     return NextResponse.json({
       success: true,

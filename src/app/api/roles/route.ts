@@ -13,12 +13,13 @@ import { requireSuperAdmin } from '@/lib/rbac/role-guard';
  */
 export async function POST(req: NextRequest) {
   let connection;
+  let session: Awaited<ReturnType<typeof getSessionSchoolId>> = null;
   const requestId = crypto.getRandomValues(new Uint8Array(16))
     .reduce((str, num) => str + num.toString(16).padStart(2, '0'), '');
   
   try {
     // Get authenticated session
-    const session = await getSessionSchoolId(req);
+    session = await getSessionSchoolId(req);
     if (!session) {
       return createErrorResponse(
         ApiErrorCode.UNAUTHORIZED,

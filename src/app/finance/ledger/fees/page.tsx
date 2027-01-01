@@ -4,10 +4,13 @@ import { motion } from 'framer-motion';
 import {
   FileText, Search, Download, DollarSign, Users,
   CheckCircle, Clock, AlertCircle, TrendingUp, GraduationCap,
-  Send, Edit, Eye
+  Send, Eye
 } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
 import { toast } from 'react-hot-toast';
+import Link from 'next/link';
+import Swal from 'sweetalert2';
+import { apiErrorMessage } from '@/lib/errorMessage';
 import NewBadge from '@/components/ui/NewBadge';
 import { useCurrency } from '@/hooks/useCurrency';
 
@@ -36,16 +39,18 @@ export default function FeesLedgerPage() {
   const { format } = useCurrency();
   const [searchQuery, setSearchQuery] = useState('');
   const [classFilter, setClassFilter] = useState('');
-  const [sectionFilter, setSectionFilter] = useState('');
   const [termFilter, setTermFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [reminding, setReminding] = useState<number | null>(null);
+  const [classes, setClasses] = useState<{ id: number; name: string }[]>([]);
+  const [terms, setTerms] = useState<{ id: number; name: string }[]>([]);
   const [ledgerData, setLedgerData] = useState<{ data: FeeLedgerEntry[], summary: any } | null>(null);
 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const url = `/api/finance/ledger/fees?${classFilter ? `class_id=${classFilter}` : ''}${sectionFilter ? `&section_id=${sectionFilter}` : ''}${termFilter ? `&term_id=${termFilter}` : ''}${statusFilter ? `&status=${statusFilter}` : ''}${searchQuery ? `&search=${searchQuery}` : ''}`;
+      const url = `/api/finance/ledger/fees?${classFilter ? `class_id=${classFilter}` : ''}${termFilter ? `&term_id=${termFilter}` : ''}${statusFilter ? `&status=${statusFilter}` : ''}${searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : ''}`;
       const response = await apiFetch<{ data: FeeLedgerEntry[], summary: any }>(url, { silent: true });
       setLedgerData(response);
     } catch (error) {
@@ -57,7 +62,14 @@ export default function FeesLedgerPage() {
 
   React.useEffect(() => {
     loadData();
-  }, [classFilter, sectionFilter, termFilter, statusFilter]);
+  }, [classFilter, termFilter, statusFilter]);
+
+  React.useEffect(() => {
+    const list = (url: string, set: (rows: any[]) => void) =>
+      fetch(url).then((r) => r.json()).then((j) => set(Array.isArray(j?.data) ? j.data : [])).catch(() => {});
+    list('/api/classes', setClasses);
+    list('/api/terms', setTerms);
+  }, []);
 
   const entries = ledgerData?.data || [];
   const summary = ledgerData?.summary || {};
@@ -80,16 +92,38 @@ export default function FeesLedgerPage() {
     }
   };
 
+  /** Shows who will be told and the exact words first. Says "sent" only when the SMS service accepted it. */
   const handleSendReminder = async (entry: FeeLedgerEntry) => {
+    setReminding(entry.student_id);
     try {
-      await fetch('/api/reminders/send-fee-reminder', {
+      const res = await fetch(`/api/finance/fee-reminder?student_id=${entry.student_id}`);
+      const d = await res.json().catch(() => null);
+      if (!res.ok) { toast.error(apiErrorMessage(d, 'The reminder could not be prepared.')); return; }
+      if (!d.message) { toast.success(`${d.learner} owes nothing.`); return; }
+      if (!d.phone) { toast.error(`No guardian phone number is saved for ${d.learner}.`); return; }
+      const ask = await Swal.fire({
+        title: 'Send fee reminder',
+        input: 'textarea',
+        inputLabel: `To ${d.guardian ? `${d.guardian}, ` : ''}${d.phone}`,
+        inputValue: d.message,
+        inputAttributes: { maxlength: '480' },
+        inputValidator: (v) => (v.trim() ? undefined : 'Write a message first.'),
+        showCancelButton: true,
+        confirmButtonText: 'Send SMS',
+      });
+      if (!ask.isConfirmed) return;
+      const sent = await fetch('/api/sms/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: entry.student_id, phone: entry.parent_phone, balance: entry.total_balance })
+        body: JSON.stringify({ phone: d.phone, message: ask.value, recipient_name: d.guardian || undefined }),
       });
-      toast.success('Reminder sent successfully');
-    } catch (error) {
-      toast.error('Failed to send reminder');
+      const r = await sent.json().catch(() => null);
+      if (!sent.ok || !r?.success) { toast.error(apiErrorMessage(r, 'The SMS was not sent.')); return; }
+      toast.success(`Reminder sent to ${d.phone}`);
+    } catch {
+      toast.error('The reminder was not sent. Check your connection.');
+    } finally {
+      setReminding(null);
     }
   };
 
@@ -165,9 +199,8 @@ export default function FeesLedgerPage() {
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg">
               <option value="">All Status</option><option value="paid">Fully Paid</option><option value="partial">Partially Paid</option><option value="pending">Pending</option><option value="overdue">Overdue</option>
             </select>
-            <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} className="px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg"><option value="">All Classes</option></select>
-            <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} className="px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg"><option value="">All Sections</option><option value="day">Day</option><option value="boarding">Boarding</option></select>
-            <select value={termFilter} onChange={(e) => setTermFilter(e.target.value)} className="px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg"><option value="">All Terms</option></select>
+            <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} className="px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg"><option value="">All Classes</option>{classes.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
+            <select value={termFilter} onChange={(e) => setTermFilter(e.target.value)} className="px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg"><option value="">All Terms</option>{terms.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
           </div>
         </div>
 
@@ -199,9 +232,8 @@ export default function FeesLedgerPage() {
                     <td className="px-6 py-4 text-sm font-medium text-red-600 dark:text-red-400 text-right">{format(Number(entry.total_balance))}</td>
                     <td className="px-6 py-4 text-center"><span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(entry.overall_status)}`}>{getStatusIcon(entry.overall_status)}{entry.overall_status}</span></td>
                     <td className="px-6 py-4"><div className="flex items-center justify-center gap-2">
-                      <button className="p-2 rounded text-blue-600 hover:bg-blue-50"><Eye className="w-4 h-4" /></button>
-                      {entry.total_balance > 0 && <button onClick={() => handleSendReminder(entry)} className="p-2 rounded text-green-600 hover:bg-green-50"><Send className="w-4 h-4" /></button>}
-                      <button className="p-2 rounded text-gray-600 hover:bg-gray-100"><Edit className="w-4 h-4" /></button>
+                      <Link href={`/students/${entry.student_id}`} aria-label={`Open ${entry.first_name} ${entry.last_name}`} title="Open learner" className="p-2 rounded text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700"><Eye className="w-4 h-4" /></Link>
+                      {Number(entry.total_balance) > 0 && <button onClick={() => handleSendReminder(entry)} disabled={reminding !== null} aria-label={`Send a fee reminder for ${entry.first_name} ${entry.last_name}`} title="Send fee reminder" className="p-2 rounded text-green-600 hover:bg-green-50 dark:hover:bg-slate-700 disabled:opacity-40"><Send className="w-4 h-4" /></button>}
                     </div></td>
                   </motion.tr>
                 ))}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { logAudit } from '@/lib/audit';
 import { isSubjectAllocatedToClass } from '@/lib/subject-allocation-validation';
 import { checkModule } from '@/lib/auth/requireModule';
 import { logResultsSubmission } from '@/lib/academics/results-submission-log';
@@ -85,25 +86,22 @@ export async function POST(req: NextRequest) {
     }
 
     // Log the bulk submission activity
-    await connection.execute(
-      'INSERT INTO audit_log (actor_user_id, action, entity_type, entity_id, changes_json, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [
-        1, // TODO: Get actual user ID from session
-        'BULK_SUBMIT_RESULTS',
-        'class_results',
-        null,
-        JSON.stringify({
-          academic_type,
-          entries_submitted: entries.length,
-          inserted: success,
-          ignored: ignored.length,
-          errors: errors.length,
-          subjects_affected: [...new Set(entries.map(e => e.subject_id))].length
-        }),
-        req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown',
-        req.headers.get('user-agent') || 'unknown'
-      ]
-    );
+    await logAudit({
+      schoolId,
+      userId: session.userId,
+      action: 'BULK_SUBMIT_RESULTS',
+      entityType: 'class_results',
+      details: {
+        academic_type,
+        entries_submitted: entries.length,
+        inserted: success,
+        ignored: ignored.length,
+        errors: errors.length,
+        subjects_affected: [...new Set(entries.map(e => e.subject_id))].length
+      },
+      ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null,
+      userAgent: req.headers.get('user-agent'),
+    });
 
     await logResultsSubmission({ ...logCtx, schoolId: logCtx.schoolId!, route: 'bulk_submit', status: 'success', insertedCount: success, ignoredCount: ignored.length, errorCount: errors.length });
     return NextResponse.json({

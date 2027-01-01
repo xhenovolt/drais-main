@@ -4,7 +4,6 @@ import { getSessionSchoolId } from '@/lib/auth';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { 
   parseDahuaRawData, 
-  generateMockDahuaData,
   formatToMySQLDateTime,
   determineAttendanceStatus,
   NormalizedDahuaRecord

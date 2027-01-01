@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireParent } from '@/lib/parent/context';
 import { resolveLearnersForParent, type LearnerAccess } from '@/lib/parent/parent-access-resolver';
 import { query } from '@/lib/db';
+import { learnerFeePosition } from '@/lib/finance/fee-position';
 
 async function safe<T>(p: Promise<T>, fb: T): Promise<T> { try { return await p; } catch { return fb; } }
 const num = (v: any): number | null => (v == null ? null : Number(v));
@@ -35,19 +36,11 @@ async function metrics(l: LearnerAccess) {
           AND LOWER(e.status) IN (${RELEASED.map(() => '?').join(',')})`,
       [l.school_id, l.student_id, ...RELEASED],
     ) as Promise<any[]>, [{ avg_score: null }]),
-    financeVisible ? safe(query(
-      `SELECT
-         (SELECT COALESCE(SUM(fs.amount),0) FROM student_fee_items sfi
-            JOIN fee_structures fs ON fs.id = sfi.fee_structure_id WHERE sfi.student_id = ?) AS expected,
-         (SELECT COALESCE(SUM(amount),0) FROM fee_payments WHERE student_id = ?) AS paid`,
-      [l.student_id, l.student_id],
-    ) as Promise<any[]>, [{ expected: null, paid: null }]) : Promise.resolve([{ expected: null, paid: null }]),
+    financeVisible ? learnerFeePosition(l.student_id, l.school_id) : Promise.resolve({ expected: null, paid: null, balance: null }),
   ]);
 
   const total = Number(att[0]?.total ?? 0);
   const present = Number(att[0]?.present ?? 0);
-  const expected = num(fees[0]?.expected);
-  const paid = num(fees[0]?.paid);
   return {
     learner_access_id: l.learner_access_id,
     learner_name: l.learner_name,
@@ -56,7 +49,7 @@ async function metrics(l: LearnerAccess) {
     attendance_rate: total > 0 ? Math.round((present / total) * 1000) / 10 : null,
     late_days: Number(att[0]?.late ?? 0),
     academic_average: perf[0]?.avg_score == null ? null : Math.round(Number(perf[0].avg_score) * 10) / 10,
-    fee_balance: financeVisible && expected != null && paid != null ? expected - paid : null,
+    fee_balance: fees.balance,
     fees_visible: financeVisible,
   };
 }

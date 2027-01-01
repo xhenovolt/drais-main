@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { checkModule } from '@/lib/auth/requireModule';
@@ -7,7 +7,7 @@ import { checkModule } from '@/lib/auth/requireModule';
  * GET /api/tahfiz/reports/list
  * Fetch a basic list of Tahfiz students and their details.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   let connection;
   try {
     const session = await getSessionSchoolId(request);
@@ -35,7 +35,7 @@ export async function GET() {
       ORDER BY p.last_name, p.first_name
     `;
 
-    const [rows] = await connection.execute(sql, [1]); // Replace 1 with dynamic schoolId if needed
+    const [rows] = await connection.execute(sql, [schoolId]);
 
     return NextResponse.json({ success: true, data: rows });
   } catch (error) {

@@ -223,27 +223,3 @@ export function generateDahuaAuthHeader(username: string, password: string): str
   const credentials = Buffer.from(`${username}:${password}`).toString('base64');
   return `Basic ${credentials}`;
 }
-
-/**
- * Simulate API response for testing (when actual device is not available)
- */
-export function generateMockDahuaData(recordCount: number = 10): string {
-  const records: string[] = [];
-  const now = Math.floor(Date.now() / 1000);
-  
-  for (let i = 0; i < recordCount; i++) {
-    const cardNo = `CARD${1000 + i}`;
-    const createTime = now - (i * 300); // 5 minutes apart
-    const method = [0, 1, 2, 3, 21][Math.floor(Math.random() * 5)];
-    const type = i % 2 === 0 ? 'Entry' : 'Exit';
-    
-    records.push(`records[${i}].RecNo=${i + 1}`);
-    records.push(`records[${i}].CardNo=${cardNo}`);
-    records.push(`records[${i}].CreateTime=${createTime}`);
-    records.push(`records[${i}].Method=${method}`);
-    records.push(`records[${i}].Type=${type}`);
-    records.push(`records[${i}].AttendanceState=0`);
-  }
-  
-  return `found=${recordCount}\n${records.join('\n')}`;
-}

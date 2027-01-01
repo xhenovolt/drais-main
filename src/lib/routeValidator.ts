@@ -164,7 +164,6 @@ export const KNOWN_ROUTES = new Set<string>([
   '/visitation',
 
   // Other
-  '/events',
   '/documents',
   '/reminders',
   '/deadlines',

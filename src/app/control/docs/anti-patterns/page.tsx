@@ -20,12 +20,10 @@ export default function Page() {
 
       <h2>1. Calling an endpoint that does not exist</h2>
       <p>
-        19 request sites call API URLs that no <code>route.ts</code> serves — for example
-        <code> /api/reports/students</code>, <code>/api/reports/attendance</code> and <code>/api/reports/grades</code>
-        from <F path="src/app/reports/page.tsx" line={130} />, <code>/api/school/info</code> from
-        <F path="src/components/finance/EnhancedPaymentModal.tsx" line={91} />, and <code>PUT /api/finance/fees/:id</code>
-        from <F path="src/components/finance/FeeModal.tsx" line={120} /> (only <code>/api/finance/fees</code> and
-        <code> /api/finance/fees/student</code> exist). Each fails with a 404 that the UI usually swallows.
+        A URL that no <code>route.ts</code> serves fails with a 404 that the UI usually swallows — for example{' '}
+        <code>PUT /api/finance/fees/:id</code> from <F path="src/components/finance/FeeModal.tsx" line={120} /> (only{' '}
+        <code>/api/finance/fees</code> and <code>/api/finance/fees/student</code> exist). The old Reports page did this and then
+        showed invented learners; never fall back to made-up data.
       </p>
       <Box kind="tip" title="Instead">
         Find the endpoint in the reference (search the URL, category <em>API</em>) before calling it, and read its

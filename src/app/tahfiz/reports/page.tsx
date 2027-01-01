@@ -8,6 +8,7 @@ import { MediaImg } from '@/components/media/MediaImg';
 import PromotionSummaryNotification from '@/components/academics/PromotionSummaryNotification';
 import useSWR from 'swr';
 import { fetcher } from '@/utils/fetcher';
+import { isReligiousEducationSubject } from '@/lib/theology-subject-classifier';
 import {
   adjustDivisionForF9,
   computeDivision,

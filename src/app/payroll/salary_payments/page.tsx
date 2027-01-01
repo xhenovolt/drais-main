@@ -2,13 +2,19 @@
 
 import React, { useState } from 'react';
 import useSWR from 'swr';
+import { apiErrorMessage } from '@/lib/errorMessage';
 import { Plus, Edit, Trash, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 const API_SALARY_PAYMENTS = '/api/salary_payments';
 const API_STAFF_LIST = '/api/staff/list';
 const API_WALLETS = '/api/finance/wallets'; // was '/api/wallets' — that route doesn't exist; this page's wallet dropdown never populated
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
+const fetcher = async (url: string) => {
+  const res = await fetch(url);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(apiErrorMessage(body, `Could not load (${res.status}).`));
+  return body;
+};
 
 type SalaryPayment = {
   id: number;
@@ -17,6 +23,8 @@ type SalaryPayment = {
   amount: number;
   method: string;
   reference: string;
+  staff_name?: string | null;
+  wallet_name?: string | null;
 };
 
 type Staff = {
@@ -46,19 +54,28 @@ export default function SalaryPaymentsPage() {
     reference: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
     const method = form.id ? 'PUT' : 'POST';
     try {
-      await fetch(API_SALARY_PAYMENTS, {
+      const res = await fetch(API_SALARY_PAYMENTS, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setSaveError(apiErrorMessage(body, `Could not save (${res.status}).`));
+        return;
+      }
+      setSaveError('');
       mutate();
       setModalOpen(false);
     } catch (error) {
+      setSaveError('No answer came back. Check the list before you record it again.');
+      mutate();
       console.error('Failed to save salary payment:', error);
     } finally {
       setIsSubmitting(false);
@@ -67,33 +84,37 @@ export default function SalaryPaymentsPage() {
 
   const handleDelete = async (id: number) => {
     const confirm = await Swal.fire({
-      title: 'Are you sure?',
-      text: 'This action cannot be undone!',
+      title: 'Reverse this payment?',
+      text: 'It is removed from the list and the money goes back to the wallet.',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Yes, delete it!',
+      confirmButtonText: 'Reverse payment',
     });
 
     if (confirm.isConfirmed) {
       try {
-        await fetch(API_SALARY_PAYMENTS, {
+        const res = await fetch(API_SALARY_PAYMENTS, {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id }),
         });
+        if (!res.ok) {
+          Swal.fire('Not reversed', apiErrorMessage(await res.json().catch(() => null), `Could not reverse it (${res.status}).`), 'error');
+          return;
+        }
         mutate();
-        Swal.fire('Deleted!', 'The salary payment has been deleted.', 'success');
+        Swal.fire('Reversed', 'The payment is removed and the money is back in the wallet.', 'success');
       } catch (error) {
-        Swal.fire('Error!', 'Failed to delete the salary payment.', 'error');
+        Swal.fire('Error!', 'The payment was not reversed.', 'error');
       }
     }
   };
 
-  if (error) return <div>Error loading salary payments.</div>;
-  if (!payments || !staffResponse || !walletsResponse) return <div className="flex justify-center items-center h-64"><Loader2 className="w-8 h-8 animate-spin" /></div>;
+  if (error) return <p role="alert" className="p-6 text-sm">{error.message || 'Salary payments could not be loaded.'}</p>;
+  if (!payments) return <div className="flex justify-center items-center h-64"><Loader2 className="w-8 h-8 animate-spin" /></div>;
 
   return (
-    <div className="space-y-4 mx-20">
+    <div className="space-y-4 p-4 md:p-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">Salary Payments</h1>
         <button
@@ -106,6 +127,7 @@ export default function SalaryPaymentsPage() {
               method: '',
               reference: '',
             });
+            setSaveError('');
             setModalOpen(true);
           }}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white text-sm font-semibold shadow-lg hover:scale-105 transition-transform"
@@ -127,21 +149,23 @@ export default function SalaryPaymentsPage() {
             </tr>
           </thead>
           <tbody>
+            {payments.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">No salary payments yet.</td></tr>}
             {payments.map((payment) => (
               <tr
                 key={payment.id}
                 className="hover:bg-gradient-to-r hover:from-blue-100 hover:via-pink-100 hover:to-indigo-100 transition-colors"
               >
-                <td className="px-4 py-2">{staff.find((s) => s.id === payment.staff_id)?.first_name + ' ' + staff.find((s) => s.id === payment.staff_id)?.last_name || 'N/A'}</td>
-                <td className="px-4 py-2">{wallets.find((w) => w.id === payment.wallet_id)?.name || 'N/A'}</td>
-                <td className="px-4 py-2">{payment.amount}</td>
+                <td className="px-4 py-2">{payment.staff_name || `Staff #${payment.staff_id}`}</td>
+                <td className="px-4 py-2">{payment.wallet_name || '–'}</td>
+                <td className="px-4 py-2">{Number(payment.amount).toLocaleString()}</td>
                 <td className="px-4 py-2">{payment.method}</td>
                 <td className="px-4 py-2">{payment.reference}</td>
                 <td className="px-4 py-2 flex gap-2">
                   <button
                     onClick={() => {
                       setForm(payment);
-                      setModalOpen(true);
+                      setSaveError('');
+            setModalOpen(true);
                     }}
                     className="px-2 py-1 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
                   >
@@ -169,6 +193,7 @@ export default function SalaryPaymentsPage() {
             <h2 className="text-xl font-bold mb-4">{form.id ? 'Edit' : 'Add'} Payment</h2>
             <select
               value={form.staff_id || ''}
+              disabled={!!form.id}
               onChange={(e) => setForm({ ...form, staff_id: Number(e.target.value) })}
               className="w-full mb-4 px-4 py-2 border rounded-lg"
             >
@@ -179,6 +204,7 @@ export default function SalaryPaymentsPage() {
             </select>
             <select
               value={form.wallet_id || ''}
+              disabled={!!form.id}
               onChange={(e) => setForm({ ...form, wallet_id: e.target.value })}
               className="w-full mb-4 px-4 py-2 border rounded-lg"
             >
@@ -189,6 +215,8 @@ export default function SalaryPaymentsPage() {
             </select>
             <input
               placeholder="Amount"
+              inputMode="decimal"
+              disabled={!!form.id}
               value={form.amount || ''}
               onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })}
               className="w-full mb-4 px-4 py-2 border rounded-lg"
@@ -205,6 +233,8 @@ export default function SalaryPaymentsPage() {
               onChange={(e) => setForm({ ...form, reference: e.target.value })}
               className="w-full mb-4 px-4 py-2 border rounded-lg"
             />
+            {form.id && <p className="text-xs text-gray-500 mb-3">The person, wallet and amount cannot change after payment. Reverse it and record it again.</p>}
+            {saveError && <p role="alert" className="text-sm text-rose-600 mb-3">{saveError}</p>}
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setModalOpen(false)}

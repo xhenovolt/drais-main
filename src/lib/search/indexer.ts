@@ -156,7 +156,7 @@ async function buildPayments(schoolId: number): Promise<IndexRow[]> {
   const rows = (await query(
     `SELECT fp.id, fp.amount, fp.receipt_no, fp.reference, fp.method, fp.created_at,
             TRIM(CONCAT_WS(' ', p.first_name, p.last_name)) AS learner_name
-       FROM fee_payments fp
+       FROM finance_payments fp
        LEFT JOIN students s ON s.id = fp.student_id
        LEFT JOIN people p   ON p.id = s.person_id
       WHERE fp.school_id = ?

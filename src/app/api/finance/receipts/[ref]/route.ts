@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission } from '@/lib/rbac';
 import { query } from '@/lib/db';
+import { learnerFeePosition } from '@/lib/finance/fee-position';
 import { receiptToken } from '@/lib/finance/receiptToken';
 import { checkModule } from '@/lib/auth/requireModule';
 
@@ -74,26 +75,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ ref:
   if (!rows.length) return NextResponse.json({ error: 'Receipt not found' }, { status: 404 });
   const r = rows[0];
 
-  // Balance: expected (assigned fee items) vs paid (all payments) for the learner.
-  const [exp, paid] = await Promise.all([
-    safe(query(
-      `SELECT COALESCE(SUM(fs.amount),0) AS expected FROM student_fee_items sfi
-         JOIN fee_structures fs ON fs.id = sfi.fee_structure_id WHERE sfi.student_id = ?`,
-      [r.student_id]) as Promise<any[]>, [{ expected: 0 }]),
-    // FIX (2026-08): read the CANONICAL payment table. This previously summed
-    // the retired `fee_payments` (its own route returns 410), so for any school
-    // on the canonical recordPayment path it returned 0 — and every printed
-    // receipt showed an outstanding balance equal to the full expected fees,
-    // regardless of what the family had already paid.
-    safe(query(
-      `SELECT COALESCE(SUM(amount),0) AS paid FROM finance_payments
-        WHERE student_id = ? AND school_id = ?`,
-      [r.student_id, schoolId]) as Promise<any[]>, [{ paid: 0 }]),
-  ]);
-  const expected = n(exp[0]?.expected);
-  const totalPaid = n(paid[0]?.paid);
-  const balanceAfter = expected - totalPaid;          // current outstanding
-  const balanceBefore = balanceAfter + n(r.amount);   // immediately before this payment
+  // Same figures as the fees pages and the parent portal. The old query added up only
+  // items linked to fee_structures, which today's bills are not, so every receipt
+  // printed a balance as if nothing had been charged.
+  const { balance: balanceAfter } = await learnerFeePosition(Number(r.student_id), schoolId);
+  const balanceBefore = balanceAfter == null ? null : balanceAfter + n(r.amount); // immediately before this payment
 
   let receivedBy: string | null = null;
   try {

@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireLinkedLearner } from '@/lib/portal/context';
 import { financeVisibleToParents } from '@/lib/portal/visibility';
 import { query } from '@/lib/db';
+import { learnerFeePosition } from '@/lib/finance/fee-position';
 
 async function safe<T>(p: Promise<T>, fb: T): Promise<T> { try { return await p; } catch { return fb; } }
 const num = (v: any): number | null => (v == null ? null : Number(v));
@@ -36,14 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
           AND ar.attendance_date >= DATE_SUB(CURDATE(), INTERVAL 120 DAY)`,
       [schoolId, studentId],
     ) as Promise<any[]>, [{ total: 0, present: 0 }]),
-    safe(query(
-      `SELECT
-         (SELECT COALESCE(SUM(fs.amount),0) FROM student_fee_items sfi
-            JOIN fee_structures fs ON fs.id = sfi.fee_structure_id
-           WHERE sfi.student_id = ?) AS expected,
-         (SELECT COALESCE(SUM(amount),0) FROM fee_payments WHERE student_id = ?) AS paid`,
-      [studentId, studentId],
-    ) as Promise<any[]>, [{ expected: null, paid: null }]),
+    learnerFeePosition(studentId, schoolId),
     safe(query(
       `SELECT COUNT(DISTINCT cs.subject_id) AS subject_count
          FROM enrollments en JOIN class_subjects cs ON cs.class_id = en.class_id
@@ -55,8 +49,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
   const total = Number(attendance[0]?.total ?? 0);
   const present = Number(attendance[0]?.present ?? 0);
   const financeVisible = await financeVisibleToParents(schoolId);
-  const expected = financeVisible ? num(fees[0]?.expected) : null;
-  const paid = financeVisible ? num(fees[0]?.paid) : null;
+  const expected = financeVisible ? fees.expected : null;
+  const paid = financeVisible ? fees.paid : null;
 
   return NextResponse.json({
     success: true,

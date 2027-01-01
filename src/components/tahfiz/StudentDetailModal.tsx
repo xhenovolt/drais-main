@@ -18,7 +18,7 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
   schoolId
 }) => {
   // Fetch student history
-  const { data: studentHistory, isLoading } = useQuery({
+  const { data: studentHistory, isLoading, isError } = useQuery({
     queryKey: ['tahfiz-student-history', studentId],
     queryFn: async () => {
       if (!studentId) return null;
@@ -70,68 +70,13 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Mock data for now
-  const mockData = {
-    student: {
-      id: studentId,
-      name: 'Ahmed Al-Rashid',
-      admission_no: 'STD001',
-      avatar: null,
-      group_name: 'Hifz Level 1',
-      teacher_name: 'Ustaz Muhammad'
-    },
-    summary: {
-      total_portions: 12,
-      completed_portions: 8,
-      in_progress_portions: 1,
-      average_mark: 87.5,
-      average_retention: 92.3,
-      total_verses: 450,
-      last_activity: '2024-01-15T10:00:00Z'
-    },
-    portions: [
-      {
-        id: 1,
-        portion_name: 'Surah Al-Fatiha: 1-7',
-        status: 'completed',
-        assigned_at: '2024-01-01T08:00:00Z',
-        started_at: '2024-01-02T09:00:00Z',
-        completed_at: '2024-01-05T10:00:00Z',
-        difficulty_level: 'easy',
-        estimated_days: 3,
-        actual_days: 4,
-        records: [
-          {
-            id: 1,
-            date: '2024-01-05T10:00:00Z',
-            presented_length: 7,
-            mark: 95,
-            retention_score: 98,
-            notes: 'Excellent recitation with proper tajweed'
-          }
-        ]
-      },
-      {
-        id: 2,
-        portion_name: 'Surah Al-Baqarah: 1-10',
-        status: 'in_progress',
-        assigned_at: '2024-01-10T08:00:00Z',
-        started_at: '2024-01-11T09:00:00Z',
-        difficulty_level: 'medium',
-        estimated_days: 7,
-        records: [
-          {
-            id: 2,
-            date: '2024-01-12T10:00:00Z',
-            presented_length: 5,
-            mark: 82,
-            retention_score: 88,
-            notes: 'Good progress, needs more practice on verses 6-10'
-          }
-        ]
-      }
-    ]
-  };
+  // Nothing is shown until the real record arrives: a missing value reads as a dash, never as a number.
+  const student = studentHistory?.student ?? {};
+  const summary = studentHistory?.summary ?? {};
+  const portions: any[] = studentHistory?.portions ?? [];
+  const percent = (v: unknown) => (v == null ? null : Math.round(Number(v) * 10) / 10);
+  const mark = percent(summary.average_mark);
+  const retention = percent(summary.average_retention);
 
   return (
     <div className="modal-overlay fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -145,22 +90,22 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
         <div className="flex items-center justify-between p-6 border-b border-border bg-gradient-to-r from-emerald-50 to-blue-50">
           <div className="flex items-center space-x-4">
             <div className="w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white font-bold text-xl overflow-hidden">
-              {mockData.student.avatar ? (
+              {student.avatar ? (
                 <MediaImg 
-                  src={mockData.student.avatar} 
-                  alt={mockData.student.name} 
+                  src={student.avatar} 
+                  alt={student.name} 
                   className="w-full h-full object-cover"
                 />
               ) : (
-                mockData.student.name.charAt(0)
+                (student.name || '?').charAt(0)
               )}
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-foreground">{mockData.student.name}</h2>
+              <h2 className="text-2xl font-bold text-foreground">{student.name || (isLoading ? 'Loading…' : 'Learner')}</h2>
               <p className="text-muted-foreground">
-                {mockData.student.admission_no} • {mockData.student.group_name}
+                {[student.admission_no, student.group_name].filter(Boolean).join(' • ')}
               </p>
-              <p className="text-sm text-muted-foreground">Teacher: {mockData.student.teacher_name}</p>
+              {student.teacher_name && <p className="text-sm text-muted-foreground">Teacher: {student.teacher_name}</p>}
             </div>
           </div>
           <button
@@ -186,25 +131,25 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                 <div className="grid grid-cols-2 gap-4">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-emerald-600">
-                      {mockData.summary.completed_portions}
+                      {summary.completed_portions ?? '–'}
                     </div>
                     <div className="text-xs text-muted-foreground">Completed</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-blue-600">
-                      {mockData.summary.in_progress_portions}
+                      {summary.in_progress_portions ?? '–'}
                     </div>
                     <div className="text-xs text-muted-foreground">In Progress</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-purple-600">
-                      {mockData.summary.total_verses}
+                      {summary.total_portions ?? '–'}
                     </div>
-                    <div className="text-xs text-muted-foreground">Total Verses</div>
+                    <div className="text-xs text-muted-foreground">Total Portions</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-amber-600">
-                      {mockData.summary.average_mark}%
+                      {mark == null ? '–' : `${mark}%`}
                     </div>
                     <div className="text-xs text-muted-foreground">Avg Mark</div>
                   </div>
@@ -218,24 +163,24 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                   <div>
                     <div className="flex justify-between text-sm mb-1">
                       <span>Average Mark</span>
-                      <span className="font-medium">{mockData.summary.average_mark}%</span>
+                      <span className="font-medium">{mark == null ? '–' : `${mark}%`}</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div 
                         className="bg-emerald-600 h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${mockData.summary.average_mark}%` }}
+                        style={{ width: `${mark == null ? '–' : `${mark}%`}` }}
                       />
                     </div>
                   </div>
                   <div>
                     <div className="flex justify-between text-sm mb-1">
                       <span>Retention Score</span>
-                      <span className="font-medium">{mockData.summary.average_retention}%</span>
+                      <span className="font-medium">{retention == null ? '–' : `${retention}%`}</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div 
                         className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${mockData.summary.average_retention}%` }}
+                        style={{ width: `${retention == null ? '–' : `${retention}%`}` }}
                       />
                     </div>
                   </div>
@@ -246,7 +191,7 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
               <div className="bg-card rounded-lg p-4 shadow-sm">
                 <h4 className="font-medium text-foreground mb-2">Last Activity</h4>
                 <p className="text-sm text-muted-foreground">
-                  {formatDate(mockData.summary.last_activity)}
+                  {summary.last_activity ? formatDate(summary.last_activity) : 'None yet'}
                 </p>
               </div>
             </div>
@@ -269,12 +214,16 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                   </div>
                 ))}
               </div>
+            ) : isError ? (
+              <p className="text-sm text-muted-foreground">The history could not be loaded. Close this and try again.</p>
+            ) : portions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No portions have been given to this learner yet.</p>
             ) : (
               <div className="space-y-6">
-                {mockData.portions.map((portion, index) => (
+                {portions.map((portion, index) => (
                   <div key={portion.id} className="relative">
                     {/* Timeline connector */}
-                    {index !== mockData.portions.length - 1 && (
+                    {index !== portions.length - 1 && (
                       <div className="absolute left-6 top-12 w-px h-full bg-gray-200" />
                     )}
                     
@@ -289,7 +238,7 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                         <div className="flex items-center justify-between mb-2">
                           <h4 className="font-semibold text-foreground">{portion.portion_name}</h4>
                           <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(portion.status)}`}>
-                            {portion.status.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                            {portion.status.replace('_', ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                           </span>
                         </div>
                         
@@ -327,19 +276,19 @@ const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                               Presentation Records
                             </h5>
                             <div className="space-y-3">
-                              {portion.records.map((record) => (
+                              {portion.records.map((record: any) => (
                                 <div key={record.id} className="bg-muted rounded-lg p-3">
                                   <div className="flex items-center justify-between mb-2">
                                     <span className="text-sm font-medium text-foreground">
                                       {formatDate(record.date)}
                                     </span>
                                     <div className="flex items-center space-x-2">
-                                      {record.mark && (
+                                      {record.mark != null && (
                                         <span className="bg-green-100 text-green-800 px-2 py-1 rounded text-xs font-medium">
                                           {record.mark}%
                                         </span>
                                       )}
-                                      {record.retention_score && (
+                                      {record.retention_score != null && (
                                         <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-medium">
                                           R: {record.retention_score}%
                                         </span>

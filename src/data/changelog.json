@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-31T22:06:30.396Z",
-  "last_commit": "85f9af3be0b38803d6e6aa5b62f32836183ef98a",
+  "generated_at": "2027-01-01T00:31:09.864Z",
+  "last_commit": "b22fdcfcde6866d9b933c81e4ed50ac500b3f3ea",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11425,7 +11425,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.22",
+      "date": "2027-01-01",
+      "release_type": "patch",
+      "title": "Reports, Tahfiz history, receipts, parent balances and fee reminders now use the school's real records; payroll screens say when something was not saved",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Reports, Tahfiz history, receipts, parent balances and fee reminders now use the school's real records; payroll screens say when something was not saved"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.21"
+  "app_version": "2.54.22"
 }

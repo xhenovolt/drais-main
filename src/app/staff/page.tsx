@@ -161,7 +161,7 @@ const StaffOverviewPage: React.FC = () => {
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-700">
                 {stats.recent_staff.map((s: any) => {
-                  const fullName = [s.first_name, s.last_name].filter(Boolean).join(' ').trim() || t(`${P}.staffNo`, { id: s.id });
+                  const fullName = [s.first_name, s.last_name].filter(Boolean).join(' ').trim() || `#${s.id}`;
                   const subtitle = [s.position_name, s.department_name].filter(Boolean).join(' · ');
                   return (
                     <li key={s.id} className="flex items-center gap-3 py-2.5">

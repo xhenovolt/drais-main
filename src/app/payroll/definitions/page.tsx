@@ -7,7 +7,12 @@ import { Plus, Edit, Trash, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 const API_PAYROLL_DEFINITIONS = '/api/payroll_definitions';
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
+const fetcher = async (url: string) => {
+  const res = await fetch(url);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(apiErrorMessage(body, `Could not load (${res.status}).`));
+  return body;
+};
 
 type PayrollDefinition = {
   id: number;
@@ -61,11 +66,15 @@ export default function PayrollDefinitionsPage() {
 
     if (confirm.isConfirmed) {
       try {
-        await fetch(API_PAYROLL_DEFINITIONS, {
+        const res = await fetch(API_PAYROLL_DEFINITIONS, {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id }),
         });
+        if (!res.ok) {
+          Swal.fire('Not deleted', apiErrorMessage(await res.json().catch(() => null), `Could not delete (${res.status}).`), 'error');
+          return;
+        }
         mutate();
         Swal.fire('Deleted!', 'The payroll definition has been deleted.', 'success');
       } catch (error) {
@@ -74,11 +83,11 @@ export default function PayrollDefinitionsPage() {
     }
   };
 
-  if (error) return <div>Error loading payroll definitions.</div>;
+  if (error) return <p role="alert" className="p-6 text-sm">{error.message || 'Payroll definitions could not be loaded.'}</p>;
   if (!data) return <div className="flex justify-center items-center h-64"><Loader2 className="w-8 h-8 animate-spin" /></div>;
 
   return (
-    <div className="space-y-4 mx-20">
+    <div className="space-y-4 p-4 md:p-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">Payroll Definitions</h1>
         <button
@@ -102,6 +111,7 @@ export default function PayrollDefinitionsPage() {
             </tr>
           </thead>
           <tbody>
+            {data.length === 0 && <tr><td colSpan={3} className="px-4 py-6 text-center text-gray-500">No definitions yet.</td></tr>}
             {data.map((def) => (
               <tr
                 key={def.id}

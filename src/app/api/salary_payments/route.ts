@@ -175,13 +175,18 @@ export async function DELETE(req: NextRequest) {
       `UPDATE wallets SET balance = balance + ? WHERE id = ?`,
       [rows[0].amount, rows[0].wallet_id]
     );
-    await connection.execute(
-      `INSERT INTO audit_log (actor_user_id, action, entity_type, entity_id, changes_json, created_at)
-       VALUES (?, 'DELETE', 'SalaryPayment', ?, ?, NOW())`,
-      [session.userId, id, JSON.stringify({ reason: reason || null, refunded_to_wallet: rows[0].wallet_id })]
-    );
-
     await connection.commit();
+
+    await logAudit({
+      schoolId: session.schoolId,
+      userId: session.userId,
+      action: 'SALARY_PAYMENT_REVERSED',
+      entityType: 'salary_payment',
+      entityId: id,
+      details: { reason: reason || null, amount: Number(rows[0].amount), refunded_to_wallet: rows[0].wallet_id },
+      ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null,
+      userAgent: req.headers.get('user-agent'),
+    });
     return NextResponse.json({ success: true });
   } catch (e: any) {
     try { if (connection) await connection.rollback(); } catch {}

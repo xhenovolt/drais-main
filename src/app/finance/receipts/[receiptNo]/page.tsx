@@ -31,7 +31,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ receiptNo: s
   if (!data) return <div className="p-10 text-center text-slate-400"><Loader className="w-5 h-5 animate-spin inline" /> Loading receipt…</div>;
 
   const r = data;
-  const money = (n: number) => formatCurrency(n, r.currency);
+  const money = (n: number | null) => (n == null ? '–' : formatCurrency(n, r.currency));
   const verifyUrl = `${origin}/api/finance/receipts/${encodeURIComponent(r.receipt_no)}/verify?t=${r.verify_token}`;
 
   return (

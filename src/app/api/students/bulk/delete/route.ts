@@ -26,9 +26,12 @@ export async function POST(req: NextRequest) {
   const conn = await getConnection();
   try {
     const schoolId = session.schoolId;
-    const { student_ids } = await req.json();
+    const body = await req.json();
+    const student_ids = Array.isArray(body.student_ids)
+      ? [...new Set<number>(body.student_ids.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))]
+      : null;
 
-    if (!student_ids || !Array.isArray(student_ids) || student_ids.length === 0) {
+    if (!student_ids?.length) {
       return NextResponse.json(
         { error: 'Invalid student_ids' },
         { status: 400 }
@@ -41,7 +44,7 @@ export async function POST(req: NextRequest) {
       [schoolId, ...student_ids]
     );
 
-    if (verification[0].cnt !== student_ids.length) {
+    if (Number(verification[0].cnt) !== student_ids.length) {
       return NextResponse.json(
         { error: 'Some students do not belong to your school' },
         { status: 403 }

@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireParent } from '@/lib/parent/context';
 import { resolveLearnersForParent, type LearnerAccess } from '@/lib/parent/parent-access-resolver';
 import { query } from '@/lib/db';
+import { learnerFeePosition } from '@/lib/finance/fee-position';
 
 async function safe<T>(p: Promise<T>, fb: T): Promise<T> { try { return await p; } catch { return fb; } }
 const num = (v: any): number | null => (v == null ? null : Number(v));
@@ -24,13 +25,7 @@ async function cardSummary(l: LearnerAccess) {
           AND ar.attendance_date = CURDATE() LIMIT 1`,
       [l.school_id, l.student_id],
     ) as Promise<any[]>, []),
-    financeVisible ? safe(query(
-      `SELECT
-         (SELECT COALESCE(SUM(fs.amount),0) FROM student_fee_items sfi
-            JOIN fee_structures fs ON fs.id = sfi.fee_structure_id WHERE sfi.student_id = ?) AS expected,
-         (SELECT COALESCE(SUM(amount),0) FROM fee_payments WHERE student_id = ?) AS paid`,
-      [l.student_id, l.student_id],
-    ) as Promise<any[]>, [{ expected: null, paid: null }]) : Promise.resolve([{ expected: null, paid: null }]),
+    financeVisible ? learnerFeePosition(l.student_id, l.school_id) : Promise.resolve({ expected: null, paid: null, balance: null }),
     safe(query(
       `SELECT AVG(r.score) AS avg_score
          FROM results r JOIN exams e ON e.id = r.exam_id AND e.school_id = ?
@@ -40,13 +35,11 @@ async function cardSummary(l: LearnerAccess) {
     ) as Promise<any[]>, [{ avg_score: null }]),
   ]);
 
-  const expected = num(fees[0]?.expected);
-  const paid = num(fees[0]?.paid);
   return {
     attendance_today: today[0]?.status ?? null,
     fees: {
       visible: financeVisible,
-      balance: financeVisible && expected != null && paid != null ? expected - paid : null,
+      balance: fees.balance,
     },
     academic_average: perf[0]?.avg_score == null ? null : Math.round(Number(perf[0].avg_score) * 10) / 10,
   };

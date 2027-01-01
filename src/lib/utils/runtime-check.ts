@@ -6,7 +6,7 @@ export function isNodeRuntime(): boolean {
 }
 
 export function isEdgeRuntime(): boolean {
-  return typeof EdgeRuntime !== 'undefined';
+  return 'EdgeRuntime' in globalThis;
 }
 
 /**

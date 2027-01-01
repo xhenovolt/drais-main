@@ -4,6 +4,7 @@ import { Dialog, Transition } from '@headlessui/react';
 import { Fragment } from 'react';
 import { X, Upload, FileText, AlertCircle, CheckCircle, Download, FileSpreadsheet, Loader2, ArrowRight, Eye, Plus, Users, UserPlus, UserCheck, UserX } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import Link from 'next/link';
 import { useDropzone } from 'react-dropzone';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
@@ -93,9 +94,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   /**
    * Post-import fee editor state. Shows learners and allows bulk fee updates.
    */
-  const [showFeeEditor, setShowFeeEditor] = useState(false);
-  const [feeUpdates, setFeeUpdates] = useState<Record<number, string>>({});
-  const [updatingFees, setUpdatingFees] = useState(false);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
@@ -161,38 +159,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   };
 
   // ── Update Fees (post-import) ──────────────────────────────────────────
-  const handleUpdateFees = async () => {
-    const updates = Object.entries(feeUpdates)
-      .filter(([, fee]) => fee && !isNaN(parseFloat(fee)))
-      .map(([studentId, fee]) => ({ student_id: parseInt(studentId), fees: parseFloat(fee) }));
-    
-    if (updates.length === 0) {
-      toast.error(t('students.import.noValidFees'));
-      return;
-    }
-
-    setUpdatingFees(true);
-    try {
-      const res = await fetch('/api/students/import', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updates }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success(t('students.import.feesUpdated', { count: data.updated + data.created }));
-        setShowFeeEditor(false);
-        setFeeUpdates({});
-      } else {
-        toast.error(data.error || t('students.import.feesUpdateFailed'));
-      }
-    } catch (err: any) {
-      toast.error(err.message || t('students.import.feesUpdateError'));
-    } finally {
-      setUpdatingFees(false);
-    }
-  };
-
   // ── Import (SSE) ───────────────────────────────────────────────────────
   const handleImport = async () => {
     if (!selectedFile) return;
@@ -801,15 +767,6 @@ Jane Smith,ADM/002/2026,Form 2,B,F,2009-07-22,+256700000001,Entebbe`;
                     {/* Post-import actions */}
                     {(result.imported > 0 || result.updated > 0) && (
                       <>
-                        <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg p-3 text-center">
-                          <p className="text-sm text-indigo-800 dark:text-indigo-200 font-medium">
-                            {t('students.import.syncPrompt', { count: result.imported + result.updated })}
-                          </p>
-                          <button className="mt-2 px-4 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 font-semibold">
-                            {t('students.import.syncToDevice')}
-                          </button>
-                        </div>
-
                         {/* Fee adjustment CTA */}
                         <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg p-4">
                           <div className="flex items-start gap-3">
@@ -826,68 +783,13 @@ Jane Smith,ADM/002/2026,Form 2,B,F,2009-07-22,+256700000001,Entebbe`;
                               <p className="text-xs text-purple-800 dark:text-purple-200 mb-3">
                                 {t('students.import.feesBody')}
                               </p>
-                              <button
-                                onClick={() => setShowFeeEditor(!showFeeEditor)}
-                                className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition-colors"
-                              >
+                              <Link href="/finance/import-fees" onClick={handleClose}
+                                className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition-colors">
                                 <Upload className="w-4 h-4" />
-                                {showFeeEditor ? t('students.import.hideFeeEditor') : t('students.import.openFeeEditor')}
-                              </button>
+                                {t('students.import.openFeeEditor')}
+                              </Link>
                             </div>
                           </div>
-
-                          {/* Fee editor panel */}
-                          {showFeeEditor && result && (
-                            <div className="mt-4 pt-4 border-t border-purple-200 dark:border-purple-800 space-y-3">
-                              <p className="text-xs font-medium text-purple-700 dark:text-purple-300">
-                                Edit fees for {result.imported} newly added learners:
-                              </p>
-                              <div className="bg-white dark:bg-slate-800 rounded-lg border border-purple-200 dark:border-slate-700 max-h-48 overflow-y-auto">
-                                <table className="w-full text-xs">
-                                  <thead className="sticky top-0 bg-purple-100 dark:bg-slate-700 border-b border-purple-200 dark:border-slate-600">
-                                    <tr>
-                                      <th className="px-3 py-2 text-left font-semibold text-purple-900 dark:text-purple-100">{t('students.import.colLearner')}</th>
-                                      <th className="px-3 py-2 text-left font-semibold text-purple-900 dark:text-purple-100">{t('students.import.colFees')}</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-purple-100 dark:divide-slate-700">
-                                    {/* Mock learners - in production this would come from import session data */}
-                                    {Array.from({ length: Math.min(5, result.imported) }).map((_, i) => (
-                                      <tr key={i} className="hover:bg-purple-50 dark:hover:bg-slate-700/50">
-                                        <td className="px-3 py-2 text-purple-900 dark:text-purple-100">{t('students.import.learnerN', { n: i + 1 })}</td>
-                                        <td className="px-3 py-2">
-                                          <input
-                                            type="number"
-                                            placeholder="0"
-                                            defaultValue="0"
-                                            onChange={(e) => setFeeUpdates(p => ({ ...p, [i + 1000]: e.target.value }))}
-                                            className="w-24 px-2 py-1 border border-purple-300 dark:border-slate-600 rounded text-purple-900 dark:text-purple-100 dark:bg-slate-700 text-xs"
-                                          />
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                              <button
-                                onClick={handleUpdateFees}
-                                disabled={updatingFees}
-                                className="w-full px-4 py-2 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
-                              >
-                                {updatingFees ? (
-                                  <>
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    {t('students.import.updatingFees')}
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle className="w-4 h-4" />
-                                    {t('students.import.updateFeesNow')}
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          )}
                         </div>
                       </>
                     )}

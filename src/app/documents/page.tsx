@@ -1,2 +1,6 @@
-import { DocumentsManager } from '@/components/general/DocumentsManager';
-export default function DocumentsPage(){ return <div className="p-6"><DocumentsManager /></div>; }
+import { redirect } from 'next/navigation';
+
+/** Learners' documents are kept here. The old page sent files to a server that no longer exists. */
+export default function DocumentsPage() {
+  redirect('/students/documents');
+}

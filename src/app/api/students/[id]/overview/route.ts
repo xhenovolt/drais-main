@@ -10,6 +10,7 @@
  * safe() so a schema variation in one area (finance columns drift across
  * deployments) degrades that metric to null instead of failing the whole call.
  */
+import { learnerFeePosition } from '@/lib/finance/fee-position';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { query } from '@/lib/db';
@@ -68,18 +69,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       [schoolId, studentId],
     ) as Promise<any[]>, [{ total: 0, present: 0, absent: 0, late: 0 }]),
 
-    // Fee position — expected from fee structures, paid from payments. Best-effort.
-    safe(query(
-      `SELECT
-         (SELECT COALESCE(SUM(fs.amount),0)
-            FROM student_fee_items sfi
-            JOIN fee_structures fs ON fs.id = sfi.fee_structure_id
-           WHERE sfi.student_id = ?) AS expected,
-         (SELECT COALESCE(SUM(fp.amount),0)
-            FROM fee_payments fp
-           WHERE fp.student_id = ?) AS paid`,
-      [studentId, studentId],
-    ) as Promise<any[]>, [{ expected: null, paid: null }]),
+    // Charged and paid, from the same source as the parent portal.
+    learnerFeePosition(studentId, schoolId),
 
     // Active subjects via the learner's active enrollment class.
     safe(query(
@@ -92,17 +83,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // Recent payments for the activity timeline.
     safe(query(
-      `SELECT amount, created_at FROM fee_payments
-        WHERE student_id = ? ORDER BY created_at DESC LIMIT 5`,
-      [studentId],
+      `SELECT amount, created_at FROM finance_payments
+        WHERE student_id = ? AND school_id = ? ORDER BY created_at DESC LIMIT 5`,
+      [studentId, schoolId],
     ) as Promise<any[]>, []),
   ]);
 
   const att = attendance[0] ?? {};
   const total = Number(att.total ?? 0);
   const present = Number(att.present ?? 0);
-  const expected = num(fees[0]?.expected);
-  const paid = num(fees[0]?.paid);
+  const expected = fees.expected;
+  const paid = fees.paid;
   const balance = expected != null && paid != null ? expected - paid : null;
 
   // Build a unified recent-activity timeline (results + payments).

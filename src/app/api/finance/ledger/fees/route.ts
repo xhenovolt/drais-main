@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
         COUNT(CASE WHEN sfi.paid = 0 THEN 1 END) as pending_items_count,
         MAX(sfi.last_payment_date) as last_payment_date,
         CASE 
+          WHEN COUNT(sfi.id) = 0 THEN 'no fees'
           WHEN SUM(sfi.balance) = 0 THEN 'paid'
           WHEN SUM(sfi.paid) > 0 THEN 'partial'
           WHEN MAX(sfi.due_date) < CURDATE() AND SUM(sfi.paid) = 0 THEN 'overdue'
@@ -109,16 +110,6 @@ export async function GET(req: NextRequest) {
       params.push(parseInt(sectionId, 10));
     }
     
-    if (status) {
-      sql += ` AND CASE 
-        WHEN SUM(sfi.balance) = 0 THEN 'paid'
-        WHEN SUM(sfi.paid) > 0 THEN 'partial'
-        WHEN MAX(sfi.due_date) < CURDATE() AND SUM(sfi.paid) = 0 THEN 'overdue'
-        ELSE 'pending'
-      END = ?`;
-      params.push(status);
-    }
-    
     if (search) {
       sql += ` AND (LOWER(p.first_name) LIKE ? OR LOWER(p.last_name) LIKE ? OR s.admission_no LIKE ?)`;
       const likeSearch = `%${String(search).toLowerCase()}%`;
@@ -126,6 +117,11 @@ export async function GET(req: NextRequest) {
     }
     
     sql += ` GROUP BY s.id, s.admission_no, p.first_name, p.last_name, p.phone, c.name, st.name`;
+    // A status is worked out from totals, so it is filtered after grouping (in WHERE the query fails).
+    if (status) {
+      sql += ' HAVING overall_status = ?';
+      params.push(status);
+    }
     sql += ` ORDER BY total_balance DESC, p.first_name ASC`;
     const safeLimit = Math.max(1, Math.min(1000, Number(limit) || 50));
     const safeOffset = Math.max(0, Number((page - 1) * limit) || 0);
@@ -188,9 +184,9 @@ export async function GET(req: NextRequest) {
         COALESCE(SUM(te), 0) as total_expected,
         COALESCE(SUM(paid), 0) as total_collected,
         COALESCE(SUM(bal), 0) as total_outstanding,
-        SUM(CASE WHEN bal = 0 THEN 1 ELSE 0 END) as fully_paid,
+        SUM(CASE WHEN te > 0 AND bal = 0 THEN 1 ELSE 0 END) as fully_paid,
         SUM(CASE WHEN paid > 0 AND bal > 0 THEN 1 ELSE 0 END) as partially_paid,
-        SUM(CASE WHEN paid = 0 THEN 1 ELSE 0 END) as not_paid
+        SUM(CASE WHEN te > 0 AND paid = 0 THEN 1 ELSE 0 END) as not_paid
       FROM (
         SELECT s.id,
                COALESCE(SUM(sfi.amount), 0)  as te,
@@ -217,6 +213,7 @@ export async function GET(req: NextRequest) {
     });
     
   } catch (error: any) {
+    if (error?.statusCode === 403) return NextResponse.json({ success: false, error: error.message }, { status: 403 });
     console.error('Fees ledger fetch error:', error);
     return NextResponse.json({
       success: false,

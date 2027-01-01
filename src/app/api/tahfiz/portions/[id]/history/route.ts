@@ -54,16 +54,16 @@ export async function GET(
 
     // Get summary statistics
     const [summaryRows] = await connection.execute(`
-      SELECT 
-        COUNT(*) as total_portions,
-        COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_portions,
-        COUNT(CASE WHEN status = 'in_progress' THEN 1 END) as in_progress_portions,
-        COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_portions,
-        AVG(CASE WHEN tr.mark IS NOT NULL THEN tr.mark END) as average_mark,
-        AVG(CASE WHEN tr.retention_score IS NOT NULL THEN tr.retention_score END) as average_retention,
-        MAX(tp.completed_at) as last_activity
+      SELECT
+        COUNT(DISTINCT tp.id) as total_portions,
+        COUNT(DISTINCT CASE WHEN tp.status = 'completed' THEN tp.id END) as completed_portions,
+        COUNT(DISTINCT CASE WHEN tp.status = 'in_progress' THEN tp.id END) as in_progress_portions,
+        COUNT(DISTINCT CASE WHEN tp.status = 'pending' THEN tp.id END) as pending_portions,
+        AVG(tr.mark) as average_mark,
+        AVG(tr.retention_score) as average_retention,
+        MAX(COALESCE(tr.recorded_at, tp.completed_at, tp.started_at, tp.assigned_at)) as last_activity
       FROM tahfiz_portions tp
-      LEFT JOIN tahfiz_records tr ON tp.id = tr.plan_id
+      LEFT JOIN tahfiz_records tr ON tp.id = tr.plan_id AND tr.student_id = tp.student_id
       WHERE tp.student_id = ?
     `, [studentId]);
 
@@ -91,7 +91,7 @@ export async function GET(
         tr.retention_score,
         tr.notes as record_notes
       FROM tahfiz_portions tp
-      LEFT JOIN tahfiz_records tr ON tp.id = tr.plan_id
+      LEFT JOIN tahfiz_records tr ON tp.id = tr.plan_id AND tr.student_id = tp.student_id
       WHERE tp.student_id = ?
       ORDER BY tp.assigned_at DESC, tr.recorded_at DESC
     `, [studentId]);
@@ -142,13 +142,12 @@ export async function GET(
         teacher_name: student.teacher_name
       },
       summary: {
-        total_portions: summary.total_portions || 0,
+        total_portions: Number(summary.total_portions || 0),
         completed_portions: summary.completed_portions || 0,
         in_progress_portions: summary.in_progress_portions || 0,
         pending_portions: summary.pending_portions || 0,
-        average_mark: summary.average_mark ? parseFloat(summary.average_mark) : 0,
-        average_retention: summary.average_retention ? parseFloat(summary.average_retention) : 0,
-        total_verses: 0, // Can be calculated based on completed portions
+        average_mark: summary.average_mark == null ? null : Number(summary.average_mark),
+        average_retention: summary.average_retention == null ? null : Number(summary.average_retention),
         last_activity: summary.last_activity
       },
       portions
