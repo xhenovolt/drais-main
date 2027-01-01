@@ -10,6 +10,7 @@
  *  4. Fee assignment is idempotent (fee_assignment_log prevents duplicates)
  */
 import { shareOut } from '@/lib/finance/share-out';
+import { addToItemPaid } from '@/lib/finance/match-payments';
 import { belongsToSchool } from '@/lib/auth/school-scope';
 import { query, withTransaction } from '@/lib/db';
 import { emit } from '@/lib/comm';
@@ -428,14 +429,7 @@ export async function recordPayment(params: {
     // Keeps the per-item pages in step with the payments.
     if (items.length) {
       for (const it of items) {
-        // NOTE: student_fee_items.balance is a STORED GENERATED column — it
-        // recomputes from `paid` automatically, so we must NOT write it.
-        await conn.execute(
-          `UPDATE student_fee_items
-              SET paid = COALESCE(paid,0) + ?, last_payment_date = CURDATE()
-            WHERE id = ? AND student_id = ?`,
-          [it.amount, it.student_fee_item_id, params.studentId]
-        );
+        await addToItemPaid(conn, params.studentId, it.student_fee_item_id, it.amount, true);
       }
     }
 

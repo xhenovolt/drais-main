@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T00:38:32.344Z",
-  "last_commit": "b4fffc03b412b712679ec754f7d268a30b5020c9",
+  "generated_at": "2027-01-01T11:59:07.961Z",
+  "last_commit": "bf0e361d5158b9e2507bee487cd1dde9934b884d",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11451,7 +11451,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.24",
+      "date": "2027-01-01",
+      "release_type": "patch",
+      "title": "New page for the super admin: Finance, Match Old Payments. It shows which older payments the fees do not count yet, matches the ones you choose, and can undo it",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "New page for the super admin: Finance, Match Old Payments. It shows which older payments the fees do not count yet, matches the ones you choose, and can undo it"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.23"
+  "app_version": "2.54.24"
 }

@@ -131,6 +131,29 @@ export default function Page() {
         <Link href="/admin/parents">Parents</Link>.
       </p>
 
+      <h2>Old payments the fees do not show</h2>
+
+      <p>
+        Payments recorded before January 2027 were saved and receipted, but some were not counted against the
+        learner&apos;s fee items. The fees ledger can then show a debt that was already paid. A super admin can put
+        this right:
+      </p>
+
+      <Steps>
+        <Step title="Open Match Old Payments">
+          <p>It lists each learner, the money not yet counted, and the fees it would go to.</p>
+          <p><GoTo href="/finance/match-payments">Match Old Payments</GoTo></p>
+        </Step>
+        <Step title="Check the list">
+          Untick anyone you are not sure about. Nothing has changed yet.
+        </Step>
+        <Step title="Press Match">
+          No payment or receipt is changed or added. Only what the fee items show as paid goes up.
+        </Step>
+      </Steps>
+
+      <p>Every match can be undone from the same page.</p>
+
       <h2>Reminders</h2>
 
       <p>

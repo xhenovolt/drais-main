@@ -118,6 +118,7 @@ export const KNOWN_ROUTES = new Set<string>([
   '/finance/fee-rules',
   '/finance/bills',
   '/finance/clearance',
+  '/finance/match-payments',
   '/finance/waivers',
   '/finance/budgets',
   '/finance/pocket-money',

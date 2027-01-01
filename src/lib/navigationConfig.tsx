@@ -632,6 +632,7 @@ export function getNavigationItems(
         { key: 'bills',              label: 'Bills (generate)',  icon: <CreditCard className="w-4 h-4" />,   href: '/finance/bills' },
         { key: 'learners-fees',      label: 'Learner Fees',      icon: <Users className="w-4 h-4" />,        href: '/finance/learners-fees' },
         { key: 'payments',           label: 'Payments',          icon: <Receipt className="w-4 h-4" />,      href: '/finance/payments' },
+        { key: 'match-payments',     label: 'Match Old Payments', icon: <Receipt className="w-4 h-4" />,     href: '/finance/match-payments', roles: ['superadmin'] },
         { key: 'wallets',            label: 'Wallets',           icon: <Wallet className="w-4 h-4" />,       href: '/finance/wallets' },
         { key: 'money-locations',    label: 'Money Locations',   icon: <Wallet className="w-4 h-4" />,       href: '/finance/locations' },
         { key: 'ledger',             label: 'Ledger',            icon: <FileText className="w-4 h-4" />,     href: '/finance/ledger-v2' },
