@@ -20,7 +20,7 @@ export type GuardResult = { user: ControlUser; res?: undefined } | { user?: unde
 
 export async function requireControl(req: NextRequest, permission?: string | string[]): Promise<GuardResult> {
   const user = await getControlSession(req);
-  if (!user) return { res: NextResponse.json({ error: 'Not authenticated' }, { status: 401 }) };
+  if (!user) return { res: NextResponse.json({ error: 'Not authenticated', code: 'NOT_SIGNED_IN' }, { status: 401 }) };
   const list = permission == null ? [] : Array.isArray(permission) ? permission : [permission];
   if (list.length && !list.some((p) => controlCan(user, p))) {
     const what = CONTROL_PERMISSIONS[list[0]] || list[0];

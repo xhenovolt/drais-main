@@ -2,13 +2,13 @@
  * Control Center - the connection to Jeton. Super admins only.
  *   GET                                              the key's short form, what Jeton may do, linked people, recent changes
  *   POST { action: 'connect', publicKey, password }  save Jeton's public key (view only until changed)
- *        { action: 'mode', mode }                    off | view | change
+ *        { action: 'mode', mode, password? }         off | view | change | money (money needs the password)
  *        { action: 'approve' | 'remove', jetonUserId }
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/control/db';
 import { requireControl } from '@/lib/control/guard';
-import { clientIp, controlAudit, reauthenticate } from '@/lib/control/auth';
+import { clientIp, controlAudit, paymentCodeOn, reauthenticate } from '@/lib/control/auth';
 import { ensureJetonSchema, jetonConnection, saveJetonConnection } from '@/lib/control/jeton';
 import { JETON_MODES, keyFingerprint } from '@/lib/control/jeton-rules';
 
@@ -18,7 +18,8 @@ export async function GET(req: NextRequest) {
   const g = await requireControl(req, 'settings.view');
   if (g.res) return g.res;
   await ensureJetonSchema();
-  const [c, links, recent] = await Promise.all([
+  const [askCode, c, links, recent] = await Promise.all([
+    paymentCodeOn(),
     jetonConnection(),
     query(`SELECT l.jeton_user_id, l.jeton_name, l.status, l.created_at, l.last_used_at, u.name, u.email, u.role, u.status AS operator_status
              FROM jeton_links l JOIN control_users u ON u.id = l.control_user_id ORDER BY l.status = 'pending' DESC, u.name`, []) as Promise<any[]>,
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
             WHERE r.method <> 'LINK' ORDER BY r.created_at DESC LIMIT 20`, []) as Promise<any[]>,
   ]);
   return NextResponse.json({
-    success: true, connected: !!c?.publicKey, mode: c?.mode ?? 'off', fingerprint: c?.publicKey ? keyFingerprint(c.publicKey) : null,
+    success: true, askCode, connected: !!c?.publicKey, mode: c?.mode ?? 'off', fingerprint: c?.publicKey ? keyFingerprint(c.publicKey) : null,
     links: links.map((l) => ({ jetonUserId: l.jeton_user_id, jetonName: l.jeton_name, status: l.status, operator: l.name, email: l.email, superAdmin: l.role === 'XHENVOLT_SUPER_ADMIN', operatorActive: l.operator_status === 'active', createdAt: l.created_at, lastUsedAt: l.last_used_at })),
     recent: recent.map((r) => ({ id: r.jti, method: r.method, path: String(r.path).replace('/api/control-center/', ''), operator: r.name, at: r.created_at })),
   });
@@ -49,8 +50,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, fingerprint });
   }
   if (b?.action === 'mode') {
-    if (!JETON_MODES.includes(b.mode)) return bad('Choose off, view or change');
+    if (!JETON_MODES.includes(b.mode)) return bad('Choose off, view, change or money');
     if (!old?.publicKey) return bad('Connect Jeton first', 409);
+    if (b.mode === 'money' && old.mode !== 'money') {
+      const who = await reauthenticate(g.user, String(b.password ?? ''), String(b.code ?? ''), ip);
+      if (who.ok === false) return bad(who.reason, who.status);
+    }
     await saveJetonConnection({ ...old, mode: b.mode });
     await controlAudit(g.user.id, 'jeton_mode_changed', 'jeton', { old: old.mode, new: b.mode }, ip);
     return NextResponse.json({ success: true });

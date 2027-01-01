@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import fs from 'node:fs';
-import { jetonNeeds, keyFingerprint, readEnvelope, readPublicKey, sha256 } from '../jeton-rules.ts';
+import { jetonAllows, jetonNeeds, keyFingerprint, readEnvelope, readPublicKey, sha256 } from '../jeton-rules.ts';
 
 const pair = generateKeyPairSync('ed25519');
 const pub = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
@@ -39,19 +39,37 @@ test('only an Ed25519 public key can be connected', () => {
   assert.equal(readPublicKey('hello'), null);
 });
 
-test('Jeton may use everyday addresses and nothing that moves money or opens secrets', () => {
+test('Jeton may use everyday addresses and nothing that opens secrets', () => {
   const at = (m, p, b = '{}') => jetonNeeds(m, `/api/control-center/${p}`, b);
   assert.equal(at('GET', 'schools'), 'view'); assert.equal(at('GET', 'schools/12'), 'view'); assert.equal(at('GET', 'wallet'), 'view');
   assert.equal(at('POST', 'schools/12', '{"action":"renew"}'), 'change'); assert.equal(at('POST', 'schools/12/billing'), 'change');
   assert.equal(at('POST', 'schools/12', '{"action":"hard_delete"}'), null); assert.equal(at('POST', 'schools/12', 'not json'), null);
-  for (const [m, p] of [['POST', 'wallet'], ['POST', 'bills'], ['POST', 'pay'], ['GET', 'pay'], ['POST', 'users'], ['PATCH', 'users/3'], ['GET', 'migrations'], ['POST', 'migrations'],
+  for (const [m, p] of [['POST', 'users'], ['PATCH', 'users/3'], ['GET', 'migrations'], ['POST', 'migrations'],
     ['GET', 'jeton'], ['POST', 'jeton'], ['GET', 'settings'], ['POST', 'settings'], ['POST', 'sms/compose'], ['GET', 'sms/providers'], ['GET', 'backup/history'], ['GET', 'storage'],
     ['POST', 'impersonate'], ['POST', '2fa'], ['POST', 'sessions'], ['GET', 'schools/12/export'], ['POST', 'maintenance'], ['GET', 'schools/../migrations'], ['PUT', 'schools/12']]) assert.equal(at(m, p), null, `${m} ${p}`);
   assert.equal(jetonNeeds('GET', '/api/students', ''), null);
+});
+
+test('money needs its own setting, which no older connection has', () => {
+  const at = (p, b, m = 'POST') => jetonNeeds(m, `/api/control-center/${p}`, JSON.stringify(b));
+  for (const p of ['wallet', 'bills', 'pay']) {
+    for (const action of ['withdraw', 'pay', 'send', 'add', 'limits', 'add_number', 'not_sent', 'check_number', undefined, ['recheck']]) assert.equal(at(p, { action }), 'money', `${p} ${action}`);
+    assert.equal(jetonNeeds('POST', `/api/control-center/${p}`, 'not json'), 'money');
+    assert.equal(at(p, { action: 'recheck' }), 'change'); assert.equal(at(p, {}, 'GET'), 'view'); assert.equal(at(p, {}, 'PUT'), null);
+  }
+  assert.equal(jetonAllows('change', 'money'), false); assert.equal(jetonAllows('money', 'money'), true); assert.equal(jetonAllows('money', 'view'), true);
+  assert.equal(jetonAllows('view', 'change'), false); assert.equal(jetonAllows('off', 'view'), false);
 });
 
 test('a signed request never falls back to a cookie', () => {
   const src = fs.readFileSync('src/lib/control/auth.ts', 'utf8');
   const body = src.slice(src.indexOf('export async function getControlSession'));
   assert.ok(body.indexOf('x-jeton-request') < body.indexOf('cookies.get'));
+});
+
+test('routes that look at the body before the guard read a copy, or a signed request could not be checked', () => {
+  for (const r of ['wallet', 'bills', 'pay']) {
+    const src = fs.readFileSync(`src/app/api/control-center/${r}/route.ts`, 'utf8');
+    assert.match(src, /req\.clone\(\)\.json\(\)/, r); assert.doesNotMatch(src, /req\.json\(\)/, r);
+  }
 });

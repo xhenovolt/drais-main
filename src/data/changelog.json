@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T12:05:58.604Z",
-  "last_commit": "e3cc36d3b4c1debff49d43da3f2c889c6e66f1e8",
+  "generated_at": "2027-01-01T14:17:31.941Z",
+  "last_commit": "4640adbc11a435ecf3addacde52b159d665060cf",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11477,7 +11477,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.26",
+      "date": "2027-01-01",
+      "release_type": "patch",
+      "title": "Control Center, Jeton: a fourth choice, Change and send money, lets linked people withdraw, pay bills and pay staff from Jeton with their own password and limits. It is off until chosen",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Control Center, Jeton: a fourth choice, Change and send money, lets linked people withdraw, pay bills and pay staff from Jeton with their own password and limits. It is off until chosen"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.25"
+  "app_version": "2.54.26"
 }

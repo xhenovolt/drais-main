@@ -55,9 +55,9 @@ export default function Page() {
       <h2>Working from Jeton</h2>
       <p>
         Xhenvolt staff can run DRAIS from inside Jeton. A super admin connects the two once, under <Link href="/control/jeton">Jeton</Link>: paste
-        the key Jeton shows, then choose view only, or view and change. Each person links from Jeton with their own Control Center
-        password, and a super admin approves the link. They can do in Jeton only what they can do here. Money leaving the account,
-        permanent delete, operators and migrations stay here. Every change made from Jeton is marked &ldquo;via jeton&rdquo; in the audit log.
+        the key Jeton shows, then choose view only, view and change, or change and send money. Each person links from Jeton with their own Control Center
+        password, and a super admin approves the link. They can do in Jeton only what they can do here. Withdrawals, bills and
+        staff pay work from Jeton only with the last choice, and each one asks for the person&apos;s Control Center password. Permanent delete, operators and migrations stay here. Every change made from Jeton is marked &ldquo;via jeton&rdquo; in the audit log.
         If anything looks wrong, choose Off: it works at once.
       </p>
 

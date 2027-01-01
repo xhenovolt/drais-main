@@ -1,7 +1,7 @@
 /**
  * Jeton (Xhenvolt's own office system) working in the Control Center on behalf of a signed-in person.
  *
- *   1. A super admin saves Jeton's PUBLIC key here and chooses: off, view only, or view and change.
+ *   1. A super admin saves Jeton's PUBLIC key here and chooses: off, view only, view and change, or money as well.
  *   2. Each person links once, from Jeton, with their own Control Center password. A super admin approves the link.
  *   3. Jeton signs every request. DRAIS checks the signature, finds the linked operator, and from there the request is
  *      treated exactly like that operator's own: same permissions, same school limits, same rules.
@@ -11,7 +11,7 @@
 import type { NextRequest } from 'next/server';
 import { query } from '@/lib/control/db';
 import { controlAudit, ensureControlSchema, toControlUser, type ControlUser } from '@/lib/control/auth';
-import { JETON_HEADER, JETON_MODES, jetonNeeds, readEnvelope, type JetonEnvelope, type JetonMode } from '@/lib/control/jeton-rules';
+import { JETON_HEADER, JETON_MODES, jetonAllows, jetonNeeds, readEnvelope, type JetonEnvelope, type JetonMode } from '@/lib/control/jeton-rules';
 
 const SETTING = 'jeton_connection';
 export interface JetonConnection { publicKey: string; mode: JetonMode }
@@ -83,14 +83,14 @@ async function resolve(req: NextRequest): Promise<ControlUser | null> {
   const got = await jetonEnvelope(req, c);
   if (!got) return null;
   const need = jetonNeeds(req.method, got.pathname, got.body);
-  if (!need || (need === 'change' && c.mode !== 'change')) return null;
+  if (!need || !jetonAllows(c.mode, need)) return null;
   const u = ((await query(
     `SELECT u.id, u.name, u.email, u.role, u.status, u.permissions, u.school_scope, u.access_expires_at
        FROM jeton_links l JOIN control_users u ON u.id = l.control_user_id
       WHERE l.jeton_user_id = ? AND l.status = 'active' AND u.status = 'active' AND (u.access_expires_at IS NULL OR u.access_expires_at > NOW()) LIMIT 1`,
     [got.env.sub])) as any[])[0];
   if (!u) return null;
-  if (need === 'change') {
+  if (need !== 'view') {
     if (!(await useOnce(got.env, Number(u.id), req.method, got.pathname))) return null;
     // The route writes its own entry too; this one says the request came through Jeton, and for whom.
     await controlAudit(Number(u.id), 'via_jeton', got.pathname.replace('/api/control-center/', '').slice(0, 190),

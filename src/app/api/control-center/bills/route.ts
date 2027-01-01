@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => null) as any;
+  const body = await req.clone().json().catch(() => null) as any;
   const action = String(body?.action ?? '');
   const g = await requireControl(req, action === 'recheck' ? 'bills.view' : action === 'not_sent' ? 'wallet.limits' : 'bills.pay');
   if (g.res) return g.res;

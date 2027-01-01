@@ -7,14 +7,15 @@ import { Cable, Loader2 } from 'lucide-react';
 import { Banner, call, card, Confirm, input, plain, primary, when, type Ask } from '../_components/WalletParts';
 
 const URL = '/api/control-center/jeton';
-type Mode = 'off' | 'view' | 'change';
+type Mode = 'off' | 'view' | 'change' | 'money';
 interface Linked { jetonUserId: string; jetonName: string | null; status: string; operator: string; email: string; superAdmin: boolean; operatorActive: boolean; lastUsedAt: string | null }
-interface Data { connected: boolean; mode: Mode; fingerprint: string | null; links: Linked[]; recent: { id: string; method: string; path: string; operator: string | null; at: string }[] }
+interface Data { askCode: boolean; connected: boolean; mode: Mode; fingerprint: string | null; links: Linked[]; recent: { id: string; method: string; path: string; operator: string | null; at: string }[] }
 
 const MODES: [Mode, string, string][] = [
   ['off', 'Off', 'Jeton gets nothing. This works at once.'],
   ['view', 'View only', 'Linked people see in Jeton what they may see here.'],
-  ['change', 'View and change', 'Linked people also do in Jeton what they may do here: schools, plans, machines, invoices, SMS allowances.'],
+  ['change', 'View and change', 'Linked people also do in Jeton what they may do here: schools, plans, machines, invoices, SMS allowances. No money leaves the account.'],
+  ['money', 'Change and send money', 'Also withdrawals, bills, airtime and staff pay. Each one asks for the person\u2019s password for this Control Center.'],
 ];
 
 export default function JetonPage() {
@@ -39,7 +40,7 @@ export default function JetonPage() {
     <div className="space-y-5 max-w-4xl">
       <div>
         <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2"><Cable className="w-6 h-6 text-indigo-400" /> Jeton</h1>
-        <p className="text-sm text-slate-400 mt-1">Lets Xhenvolt staff run DRAIS from inside Jeton. Each person keeps exactly the permissions they have here. Withdrawals, bills, staff pay, permanent delete, operators and migrations can only be done here.</p>
+        <p className="text-sm text-slate-400 mt-1">Lets Xhenvolt staff run DRAIS from inside Jeton. Each person keeps exactly the permissions they have here. Permanent delete, operators and migrations can only be done here.</p>
       </div>
       {error && <Banner>{(error as Error).message}</Banner>}
       {!data && !error && <Loader2 className="w-5 h-5 animate-spin text-slate-400" />}
@@ -64,9 +65,9 @@ export default function JetonPage() {
             <h2 className="text-sm font-semibold text-slate-100">What Jeton may do</h2>
             <p className="text-xs text-slate-400">Key <span className="font-mono text-slate-200">{data.fingerprint}</span> <button type="button" className="underline ms-2" onClick={() => setReplacing(true)}>Replace</button></p>
           </div>
-          <div role="radiogroup" aria-label="What Jeton may do" className="grid sm:grid-cols-3 gap-2">
+          <div role="radiogroup" aria-label="What Jeton may do" className="grid sm:grid-cols-2 gap-2">
             {MODES.map(([m, label, text]) => (
-              <button key={m} role="radio" aria-checked={data.mode === m} disabled={busy} onClick={() => { if (m !== data.mode) void send({ action: 'mode', mode: m }, `Saved: ${label.toLowerCase()}.`); }}
+              <button key={m} role="radio" aria-checked={data.mode === m} disabled={busy} onClick={() => { if (m === data.mode) return; setNote(''); setFailed(''); if (m === 'money') setAsk({ title: 'Allow money from Jeton', button: 'Allow money', body: { action: 'mode', mode: m }, lines: [['Result', 'Linked people can send money from Jeton, within the same permissions and limits as here.'], ['To stop it', 'Choose any other setting. It works at once.']], done: () => 'Saved: change and send money.' }); else void send({ action: 'mode', mode: m }, `Saved: ${label.toLowerCase()}.`); }}
                 className={`text-start rounded-lg border p-3 ${data.mode === m ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-700 hover:bg-slate-800'}`}>
                 <span className="block text-sm font-medium text-slate-100">{label}</span><span className="block text-xs text-slate-400 mt-1">{text}</span>
               </button>
@@ -102,7 +103,7 @@ export default function JetonPage() {
           </ul>
         </section>
       )}
-      {ask && <Confirm url={URL} ask={ask} askCode={false} onClose={() => setAsk(null)} onDone={(t) => { setAsk(null); setNote(t); void mutate(); }} onRefused={() => mutate()} />}
+      {ask && <Confirm url={URL} ask={ask} askCode={data?.askCode === true && ask.body.action === 'mode'} onClose={() => setAsk(null)} onDone={(t) => { setAsk(null); setNote(t); void mutate(); }} onRefused={() => mutate()} />}
     </div>
   );
 }

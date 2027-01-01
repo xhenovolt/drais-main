@@ -10,7 +10,7 @@
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
 
 export const JETON_HEADER = 'x-jeton-request';
-export const JETON_MODES = ['off', 'view', 'change'] as const;
+export const JETON_MODES = ['off', 'view', 'change', 'money'] as const;
 export type JetonMode = (typeof JETON_MODES)[number];
 export interface JetonEnvelope { sub: string; name: string; ip: string | null; iat: number; jti: string }
 
@@ -54,25 +54,36 @@ export function readEnvelope(
 }
 
 const READ = [
-  'overview', 'alerts', 'audit', 'bi', 'comm', 'devices', 'devices/uptime', 'health', 'impersonations', 'jobs', 'machines', 'maintenance', 'payments',
+  'overview', 'alerts', 'audit', 'bi', 'bills', 'comm', 'devices', 'devices/uptime', 'health', 'impersonations', 'jobs', 'machines', 'maintenance', 'pay', 'payments',
   'plans', 'schools', 'schools/:id', 'schools/:id/billing', 'school-users/locks', 'sentinel/status', 'sentinel/incidents', 'sms', 'sms/accounting',
   'sms/pricing', 'sms/routing', 'subscriptions', 'users', 'wallet',
 ];
-/** Never here: anything that sends money, permanent delete, operators, secrets, migrations, files and backups. */
+/** Never here: permanent delete, operators, secrets, migrations, files and backups. */
 const CHANGE: Record<string, string[]> = {
   'alerts': ['POST'], 'devices': ['POST'], 'machines': ['POST'], 'payments': ['POST'], 'plans': ['POST', 'DELETE'],
   'schools/:id': ['POST'], 'schools/:id/billing': ['POST'], 'schools/provision': ['POST'], 'school-users/locks': ['POST'],
   'sentinel/incidents': ['POST'], 'sms': ['POST'], 'sms/pricing': ['PUT', 'POST'], 'sms/routing': ['PUT'], 'subscriptions': ['POST'],
 };
 
-/** 'view' or 'change' when Jeton may use this address, null when it may not. */
-export function jetonNeeds(method: string, pathname: string, body: string): 'view' | 'change' | null {
+/**
+ * Where money leaves the account. Needs the 'money' setting, apart from asking MarzPay again about a payment.
+ * These routes ask for the person's Control Center password themselves, and keep their limits and repeat protection.
+ */
+const MONEY = ['wallet', 'bills', 'pay'];
+const actionOf = (body: string): unknown => { try { return JSON.parse(body)?.action; } catch { return null; } };
+
+/** What the connection must allow for this address ('view', 'change' or 'money'), null when Jeton may never use it. */
+export function jetonNeeds(method: string, pathname: string, body: string): 'view' | 'change' | 'money' | null {
   if (!pathname.startsWith(BASE)) return null;
   const route = pathname.slice(BASE.length).replace(/^schools\/\d+(?=\/|$)/, 'schools/:id');
   if (method === 'GET') return READ.includes(route) ? 'view' : null;
+  if (method === 'POST' && MONEY.includes(route)) return actionOf(body) === 'recheck' ? 'change' : 'money';
   if (!CHANGE[route]?.includes(method)) return null;
   if (route === 'schools/:id') {
     try { if (JSON.parse(body)?.action === 'hard_delete') return null; } catch { return null; }
   }
   return 'change';
 }
+
+/** Each setting includes the ones before it. */
+export const jetonAllows = (mode: JetonMode, need: 'view' | 'change' | 'money') => JETON_MODES.indexOf(mode) >= JETON_MODES.indexOf(need);
