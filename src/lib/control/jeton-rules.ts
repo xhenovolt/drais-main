@@ -54,7 +54,7 @@ export function readEnvelope(
 }
 
 const READ = [
-  'overview', 'alerts', 'audit', 'bi', 'bills', 'comm', 'devices', 'devices/uptime', 'health', 'impersonations', 'jobs', 'machines', 'maintenance', 'pay', 'payments',
+  'overview', 'alerts', 'audit', 'bi', 'bills', 'comm', 'devices', 'devices/uptime', 'health', 'impersonations', 'jobs', 'machines', 'maintenance', 'money-feed', 'pay', 'payments',
   'plans', 'schools', 'schools/:id', 'schools/:id/billing', 'school-users/locks', 'sentinel/status', 'sentinel/incidents', 'sms', 'sms/accounting',
   'sms/pricing', 'sms/routing', 'subscriptions', 'users', 'wallet',
 ];

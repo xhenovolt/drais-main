@@ -200,11 +200,12 @@ export async function getBalance(): Promise<{ ok: true; balance: MarzBalance } |
 }
 
 export interface MarzListRow { uuid: string; reference: string | null; type: string | null; status: string | null; amountUgx: number | null; chargeUgx: number | null; provider: string | null; description: string | null; createdAt: string | null }
-export async function listMarzTransactions(perPage = 20): Promise<{ ok: true; rows: MarzListRow[] } | { ok: false; error: string }> {
+export async function listMarzTransactions(perPage = 20): Promise<{ ok: true; rows: MarzListRow[]; balanceUgx: number | null } | { ok: false; error: string }> {
   const r = await call('GET', `/transactions?per_page=${perPage}`);
   const list = r.json?.data?.transactions ?? r.json?.transactions;
   if (!r.ok || !Array.isArray(list)) return { ok: false, error: failure(r) };
-  return { ok: true, rows: list.map((t: any) => ({
+  const held = r.json?.data?.account?.current_balance;
+  return { ok: true, balanceUgx: held?.currency === 'UGX' ? money(held) : null, rows: list.map((t: any) => ({
     uuid: String(t.uuid), reference: t.reference ?? null, type: t.type ?? null, status: t.status ?? null, amountUgx: money(t.amount), chargeUgx: money(t.charge),
     provider: t.provider ?? null, description: t.description ?? null, createdAt: t.created_at ?? null,
   })) };

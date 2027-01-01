@@ -42,6 +42,7 @@ test('only an Ed25519 public key can be connected', () => {
 test('Jeton may use everyday addresses and nothing that opens secrets', () => {
   const at = (m, p, b = '{}') => jetonNeeds(m, `/api/control-center/${p}`, b);
   assert.equal(at('GET', 'schools'), 'view'); assert.equal(at('GET', 'schools/12'), 'view'); assert.equal(at('GET', 'wallet'), 'view');
+  assert.equal(at('GET', 'money-feed'), 'view'); assert.equal(at('POST', 'money-feed'), null);
   assert.equal(at('POST', 'schools/12', '{"action":"renew"}'), 'change'); assert.equal(at('POST', 'schools/12/billing'), 'change');
   assert.equal(at('POST', 'schools/12', '{"action":"hard_delete"}'), null); assert.equal(at('POST', 'schools/12', 'not json'), null);
   for (const [m, p] of [['POST', 'users'], ['PATCH', 'users/3'], ['GET', 'migrations'], ['POST', 'migrations'],

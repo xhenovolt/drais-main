@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T15:19:39.736Z",
-  "last_commit": "080567723c33a868e929e741168f20432eb925f7",
+  "generated_at": "2027-01-01T15:38:42.142Z",
+  "last_commit": "19ff500f2678abd845edffd876061535765116f3",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11503,7 +11503,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.28",
+      "date": "2027-01-01",
+      "release_type": "patch",
+      "title": "Jeton can read every finished payment, fee, withdrawal, staff pay and bill once, to record it in the company's accounting. Read-only, and only for people who may see all the money.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Jeton can read every finished payment, fee, withdrawal, staff pay and bill once, to record it in the company's accounting. Read-only, and only for people who may see all the money."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.27"
+  "app_version": "2.54.28"
 }
