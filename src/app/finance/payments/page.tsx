@@ -63,14 +63,15 @@ const PaymentsPage: React.FC = () => {
     { refreshInterval: 30000 }
   );
 
-  const payments: Payment[] = paymentsData?.data || [];
+  // Money arrives as text ("50000.00"): added up as it is, the total would be wrong.
+  const payments: Payment[] = (paymentsData?.data || []).map((p: Payment) => ({ ...p, amount: Number(p.amount) || 0 }));
 
   // Filter payments
   const filteredPayments = payments.filter(payment => {
     const matchesSearch = !searchQuery || 
-      payment.student_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      payment.admission_no.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      payment.receipt_no.toLowerCase().includes(searchQuery.toLowerCase());
+      (payment.student_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (payment.admission_no || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (payment.receipt_no || '').toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesMethod = !methodFilter || payment.method === methodFilter;
 

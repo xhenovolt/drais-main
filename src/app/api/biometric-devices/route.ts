@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     let sql = `
       SELECT 
         id,
-        schoolId,
+        school_id AS schoolId,
         device_name,
         device_code,
         device_type,

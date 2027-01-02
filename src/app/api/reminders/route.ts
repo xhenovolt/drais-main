@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await getSessionSchoolId(req))) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   const body = await req.json();
 
   if (body.memberCode && body.message) {

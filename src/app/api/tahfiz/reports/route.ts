@@ -185,7 +185,7 @@ export async function GET(request: NextRequest) {
         total_students: detailedResults.length,
         total_groups: [...new Set(detailedResults.map((s: any) => s.group_id).filter(Boolean))].length,
         avg_retention: detailedResults.reduce((sum: number, s: any) => sum + (s.avg_retention_score || 0), 0) / detailedResults.length,
-        avg_marks: detailedResults.reduce((sum: number, s: any) => sum + (s.avg_marks || 0), 0) / detailedResults.length
+        avg_marks: detailedResults.reduce((sum: number, s: any) => sum + (Number(s.avg_marks) || 0), 0) / detailedResults.length
       }
     });
 

@@ -31,7 +31,6 @@ export const FingerprintModal: React.FC<FingerprintModalProps> = ({
   const {
     loading,
     status,
-    demoMode,
     capturing,
     isWebAuthnSupported,
     getFingerprintStatus,
@@ -200,7 +199,7 @@ export const FingerprintModal: React.FC<FingerprintModalProps> = ({
               {!isRegistered ? (
                 <button
                   onClick={() => handleOperation('add', method)}
-                  disabled={loading || capturing || (!isWebAuthnSupported() && !demoMode)}
+                  disabled={loading || capturing || (!isWebAuthnSupported())}
                   className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-lg hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-md hover:shadow-lg"
                 >
                   {isCurrentOperation || isCapturing ? (
@@ -314,27 +313,13 @@ export const FingerprintModal: React.FC<FingerprintModalProps> = ({
                       </button>
                     </div>
 
-                    {/* Demo Mode Notice */}
-                    {demoMode && (
-                      <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                        <div className="flex items-center space-x-2">
-                          <AlertCircle className="w-5 h-5 text-blue-600" />
-                          <p className="text-sm text-blue-800 dark:text-blue-200">
-                            <strong>Demo Mode Active:</strong> Fingerprint operations are simulated for demonstration. 
-                            No real biometric data is stored.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
                     {/* WebAuthn Support Check */}
-                    {!isWebAuthnSupported() && !demoMode && (
+                    {!isWebAuthnSupported() && (
                       <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
                         <div className="flex items-center space-x-2">
                           <AlertCircle className="w-5 h-5 text-yellow-600" />
                           <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                            Fingerprint authentication is not supported on this device or browser. 
-                            Demo mode is available for testing.
+                            Fingerprint authentication is not supported on this device or browser.
                           </p>
                         </div>
                       </div>
@@ -350,8 +335,8 @@ export const FingerprintModal: React.FC<FingerprintModalProps> = ({
                       </div>
                     )}
 
-                    {/* Main Content - Always show if data is loaded or in demo mode */}
-                    {(dataLoaded || demoMode) && (
+                    {/* Main Content - Always show if data is loaded */}
+                    {dataLoaded && (
                       <div className="space-y-6">
                         {/* Phone Method */}
                         {renderMethodCard(
@@ -378,10 +363,7 @@ export const FingerprintModal: React.FC<FingerprintModalProps> = ({
                         <div className="text-sm text-green-800 dark:text-green-200">
                           <p className="font-medium mb-1">Security Information</p>
                           <p>
-                            {demoMode 
-                              ? "This demonstration uses simulated fingerprint data. In production, all fingerprint data will be encrypted and stored securely with enterprise-grade security."
-                              : "All fingerprint data is encrypted and stored securely. Only authorized personnel can access fingerprint management features."
-                            }
+                            All fingerprint data is encrypted and stored securely. Only authorized personnel can access fingerprint management features.
                           </p>
                         </div>
                       </div>

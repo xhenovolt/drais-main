@@ -66,38 +66,43 @@ export async function GET(req: NextRequest) {
         s.admission_no,
         c.name as class_name,
         SUM(sfi.balance) as total_balance,
-        MAX(fp.created_at) as last_payment_date,
-        DATEDIFF(CURDATE(), MAX(fp.created_at)) as days_since_payment
+        MAX(lp.last_payment_date) as last_payment_date,
+        DATEDIFF(CURDATE(), MAX(lp.last_payment_date)) as days_since_payment
       FROM students s
       JOIN people p ON s.person_id = p.id AND p.deleted_at IS NULL
       JOIN enrollments e ON s.id = e.student_id AND e.status = 'active'
       JOIN classes c ON e.class_id = c.id
       JOIN student_fee_items sfi ON s.id = sfi.student_id
         ${termId ? 'AND sfi.term_id = ?' : ''}
-      LEFT JOIN finance_payments fp ON s.id = fp.student_id
-        AND fp.school_id = s.school_id
+      -- one row per learner: joining the payments themselves counted the balance once per payment
+      LEFT JOIN (
+        SELECT fp.student_id, MAX(fp.created_at) AS last_payment_date
+        FROM finance_payments fp
+        WHERE fp.school_id = ?
         ${termId ? `AND EXISTS (SELECT 1 FROM student_ledger sl
                                  WHERE sl.payment_id = fp.id AND sl.term_id = ?)` : ''}
+        GROUP BY fp.student_id
+      ) lp ON lp.student_id = s.id
       WHERE s.school_id = ? AND sfi.balance > 0 AND s.deleted_at IS NULL
       GROUP BY s.id, p.first_name, p.last_name, s.admission_no, c.name
       ORDER BY total_balance DESC, days_since_payment DESC
       LIMIT 50
-    `, termId ? [termId, termId, schoolId] : [schoolId]);
+    `, termId ? [termId, schoolId, termId, schoolId] : [schoolId, schoolId]);
 
     // Income vs expenses
     const incomeExpenses = await connection.execute(`
       SELECT 
         fc.name as category_name,
         fc.type as transaction_type,
-        SUM(CASE WHEN l.tx_type = 'in' THEN l.amount ELSE 0 END) as income,
-        SUM(CASE WHEN l.tx_type = 'out' THEN l.amount ELSE 0 END) as expenses,
+        SUM(CASE WHEN l.tx_type IN ('credit','in') THEN l.amount ELSE 0 END) as income,
+        SUM(CASE WHEN l.tx_type IN ('debit','out') THEN l.amount ELSE 0 END) as expenses,
         COUNT(l.id) as transaction_count
       FROM ledger l
       JOIN finance_categories fc ON l.category_id = fc.id
       WHERE l.school_id = ?
       AND l.created_at >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
       GROUP BY fc.id, fc.name, fc.type
-      ORDER BY (income + expenses) DESC
+      ORDER BY SUM(l.amount) DESC
     `, [schoolId]);
 
     // Wallet balances.
@@ -116,9 +121,9 @@ export async function GET(req: NextRequest) {
         w.name as wallet_name,
         w.location_type,
         w.opening_balance,
-        w.opening_balance + COALESCE(SUM(CASE WHEN l.tx_type = 'in' THEN l.amount ELSE -l.amount END), 0) as current_balance,
-        COALESCE(SUM(CASE WHEN l.tx_type = 'in' THEN l.amount ELSE 0 END), 0) as total_income,
-        COALESCE(SUM(CASE WHEN l.tx_type = 'out' THEN l.amount ELSE 0 END), 0) as total_expenses,
+        w.opening_balance + COALESCE(SUM(CASE WHEN l.tx_type IN ('credit','in') THEN l.amount WHEN l.tx_type IN ('debit','out') THEN -l.amount ELSE 0 END), 0) as current_balance,
+        COALESCE(SUM(CASE WHEN l.tx_type IN ('credit','in') THEN l.amount ELSE 0 END), 0) as total_income,
+        COALESCE(SUM(CASE WHEN l.tx_type IN ('debit','out') THEN l.amount ELSE 0 END), 0) as total_expenses,
         COUNT(l.id) as transaction_count,
         MAX(l.created_at) as last_transaction_date
       FROM wallets w

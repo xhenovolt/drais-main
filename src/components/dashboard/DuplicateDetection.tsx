@@ -73,7 +73,7 @@ const DuplicateDetection: React.FC<{ schoolId: number | null }> = ({ schoolId })
       toast.error('Please select at least 2 students to merge');
       return;
     }
-    toast.info('Merge functionality coming soon...');
+    toast('Merging from here is not ready yet. Use Students → Duplicates.');
   };
 
   const handleDeleteDuplicate = async (studentId: number) => {

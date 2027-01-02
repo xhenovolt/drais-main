@@ -29,7 +29,6 @@ interface WebAuthnCredential {
 export const useFingerprint = () => {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<FingerprintStatus | null>(null);
-  const [demoMode, setDemoMode] = useState(false); // Start with real mode
   const [capturing, setCapturing] = useState(false);
 
   // Check if WebAuthn is supported
@@ -49,27 +48,11 @@ export const useFingerprint = () => {
     return Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
   }, []);
 
-  // DEMO: Simplified credential creation for demonstration
-  const createDemoCredential = useCallback((studentId: number) => {
-    return {
-      id: `demo_credential_${studentId}_${Date.now()}`,
-      rawId: `demo_raw_${studentId}`,
-      response: {
-        clientDataJSON: `demo_client_data_${studentId}`,
-        attestationObject: `demo_attestation_${studentId}`
-      },
-      type: 'public-key'
-    };
-  }, []);
-
   // Create WebAuthn credential - Real implementation with fallback
   const createWebAuthnCredential = useCallback(async (studentId: number): Promise<WebAuthnCredential | null> => {
     if (!isWebAuthnSupported()) {
-      // Fallback to demo mode if WebAuthn not supported
-      setDemoMode(true);
-      toast.info('Using demo mode: WebAuthn not supported');
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      return createDemoCredential(studentId);
+      // Never stand in a made-up fingerprint for a real one.
+      throw new Error('This device or browser cannot read fingerprints');
     }
 
     try {
@@ -116,13 +99,9 @@ export const useFingerprint = () => {
       };
     } catch (error) {
       console.error('WebAuthn creation error:', error);
-      // Fallback to demo mode on error
-      setDemoMode(true);
-      toast.info('Falling back to demo mode due to device limitations');
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      return createDemoCredential(studentId);
+      throw new Error('The fingerprint was not read. Nothing was saved');
     }
-  }, [isWebAuthnSupported, generateChallenge, createDemoCredential]);
+  }, [isWebAuthnSupported, generateChallenge]);
 
   // Get fingerprint status for a student
   const getFingerprintStatus = useCallback(async (studentId: number): Promise<FingerprintStatus | null> => {
@@ -196,7 +175,7 @@ export const useFingerprint = () => {
 
     } catch (error: any) {
       console.error('Fingerprint capture error:', error);
-      toast.error('An error occurred during fingerprint capture');
+      toast.error(error?.message || 'An error occurred during fingerprint capture');
       return false;
     } finally {
       setCapturing(false);
@@ -249,7 +228,7 @@ export const useFingerprint = () => {
     }
   }, [createWebAuthnCredential, getFingerprintStatus]);
 
-  // Verify fingerprint with demo mode
+  // Verify fingerprint
   const verifyFingerprint = useCallback(async (studentId: number, method: 'phone' | 'biometric'): Promise<boolean> => {
     try {
       setLoading(true);
@@ -319,7 +298,6 @@ export const useFingerprint = () => {
   return {
     loading,
     status,
-    demoMode,
     capturing,
     isWebAuthnSupported,
     getFingerprintStatus,

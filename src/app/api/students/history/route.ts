@@ -181,8 +181,7 @@ export async function GET(req: NextRequest) {
                 COUNT(cr.id) AS result_count,
                 ROUND(AVG(cr.score), 1) AS average_score,
                 MAX(cr.created_at) AS last_result_at
-           ${baseFrom}${filters}
-           LEFT JOIN class_results cr ON cr.student_id = s.id
+           ${baseFrom.replace('WHERE', 'LEFT JOIN class_results cr ON cr.student_id = s.id WHERE')}${filters}
           GROUP BY s.id, p.first_name, p.last_name, s.admission_no
           ORDER BY COALESCE(p.last_name, '') ASC, COALESCE(p.first_name, '') ASC
           LIMIT ${limit} OFFSET ${offset}`,

@@ -56,7 +56,11 @@ const WalletsPage: React.FC = () => {
     { refreshInterval: 30000 }
   );
 
-  const wallets: WalletData[] = walletsData?.data || [];
+  // Money arrives as text ("300000.00"): added up as it is, the total would be wrong.
+  const wallets: WalletData[] = (walletsData?.data || []).map((w: WalletData) => ({
+    ...w, method: w.method || 'other', currency: w.currency || 'UGX',
+    opening_balance: Number(w.opening_balance) || 0, current_balance: Number(w.current_balance) || 0,
+  }));
 
   // Filter wallets based on search
   const filteredWallets = wallets.filter(wallet =>

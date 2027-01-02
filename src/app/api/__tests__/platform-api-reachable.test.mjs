@@ -14,9 +14,9 @@ const read = (p) => readFileSync(new URL(`../../../../${p}`, import.meta.url), '
 
 describe('external platform API is reachable', () => {
   it('middleware treats /api/platform as public (route enforces key auth itself)', () => {
-    const mw = read('src/middleware.ts');
-    // Must appear as a PUBLIC_ROUTES entry, not merely mentioned in a comment.
-    assert.match(mw, /['"]\/api\/platform['"]/, '/api/platform must be in PUBLIC_ROUTES');
+    // The list lives in auth-scope, and the middleware has to use it.
+    assert.match(read('src/lib/routes/auth-scope.ts'), /^\s*['"]\/api\/platform['"]/m, '/api/platform must be in NON_SCHOOL_AUTH_PREFIXES');
+    assert.match(read('src/middleware.ts'), /NON_SCHOOL_AUTH_PREFIXES[^]*NON_SCHOOL_AUTH_PREFIXES/);
   });
 
   it('the v1 discovery endpoint exists and enforces platform auth', () => {

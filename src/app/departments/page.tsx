@@ -25,7 +25,7 @@ interface Department {
   name: string;
   description?: string;
   head_staff_id?: number;
-  budget: number;
+  budget?: number | null;
   staff_count: number;
   head_first_name?: string;
   head_last_name?: string;
@@ -192,7 +192,7 @@ const DepartmentsPage: React.FC = () => {
                     </div>
                     <div className="text-center p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                       <div className="text-lg font-bold text-green-600 dark:text-green-400">
-                        ${department.budget.toLocaleString()}
+                        {department.budget == null ? '—' : Number(department.budget).toLocaleString()}
                       </div>
                       <div className="text-xs text-green-600 dark:text-green-400">Budget</div>
                     </div>

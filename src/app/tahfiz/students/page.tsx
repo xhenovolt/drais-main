@@ -351,10 +351,10 @@ function TahfizStudentsContent() {
                         <span className="font-medium">{student.teacher_name}</span>
                       </div>
                     )}
-                    {student.avg_marks && (
+                    {Number(student.avg_marks) > 0 && (
                       <div className="flex items-center justify-between">
                         <span>Avg. Mark:</span>
-                        <span className="font-medium">{student.avg_marks.toFixed(1)}%</span>
+                        <span className="font-medium">{Number(student.avg_marks).toFixed(1)}%</span>
                       </div>
                     )}
                     {student.last_session && (

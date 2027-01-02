@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-02T09:56:10.323Z",
-  "last_commit": "f6c67d9f44a3b8d4e125652d125daec0998050c8",
+  "generated_at": "2027-01-02T12:22:06.909Z",
+  "last_commit": "442cfb43b49e535ea15ef26e46c99f8785280387",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11555,7 +11555,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.32",
+      "date": "2027-01-02",
+      "release_type": "patch",
+      "title": "Reminders, Departments, Tahfiz Students, Wallets and Students History open again. Payments and Wallets totals, and money in and out in Finance Analytics, are now right. A fingerprint that was not read is no longer replaced by a made-up one.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Reminders, Departments, Tahfiz Students, Wallets and Students History open again. Payments and Wallets totals, and money in and out in Finance Analytics, are now right. A fingerprint that was not read is no longer replaced by a made-up one."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.31"
+  "app_version": "2.54.32"
 }

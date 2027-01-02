@@ -55,12 +55,13 @@ describe('restored device endpoints are authenticated + school-scoped', () => {
 describe('suspended/retired devices record no attendance (P2.1)', () => {
   const handler = read('src/app/api/zk-handler/route.ts');
   it('the ingest path gates suspended/retired devices', () => {
-    assert.match(handler, /deviceStatus === 'suspended' \|\| deviceStatus === 'retired'/,
+    assert.match(handler, /if \(!gate\.allowed[^]{0,600}?SKIPPED_DEVICE_OUT_OF_SERVICE/,
       'ATTLOG ingest must skip devices the platform took out of service');
+    assert.match(read('src/lib/machines/rules.ts'), /s === 'retired' \? 'retired' : s === 'suspended' \? 'suspended'/);
     assert.match(handler, /SKIPPED_DEVICE_OUT_OF_SERVICE/, 'and log the skip for the audit trail');
   });
   it('the heartbeat upsert does not resurrect a suspended/retired device', () => {
-    assert.match(handler, /IF\(status IN \('suspended','retired'\), status, 'active'\)/,
+    assert.match(handler, /IF\(status IN \('suspended','retired','released'\), status, 'active'\)/,
       'upsert must preserve a deliberate platform status');
   });
 });
@@ -69,7 +70,8 @@ describe('device ownership is platform-only (not school level)', () => {
   for (const action of ['release', 'acquire', 'decommission']) {
     it(`${action} is gated to super-admin`, () => {
       const s = read(`src/app/api/admin/devices/[sn]/${action}/route.ts`);
-      assert.match(s, /if \(!session\.isSuperAdmin\)/, 'must reject non-super-admin');
+      // isPlatformAdmin, not isSuperAdmin: a school's own superadmin is not Xhenvolt.
+      assert.match(s, /if \(!session\.isPlatformAdmin\) \{\s*return NextResponse\.json\([^;]*status: 403/, 'must reject everybody but the platform');
       assert.match(s, /Xhenvolt Control/, 'with the platform-only message');
     });
   }
