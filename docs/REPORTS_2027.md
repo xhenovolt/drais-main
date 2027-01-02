@@ -86,3 +86,11 @@ Settings with up to eight choices are buttons. Drop-down lists stay only for lon
 `theme.fitPage` ("Fit each report on one sheet", Design tab) makes a long report a little smaller, down to 60%, so it stays on one sheet. Off by default.
 
 A PDF is refused when the report page was replaced by the sign-in page; before, the sign-in page was saved as if it were the report.
+
+## Reports opened without a staff sign-in (QR check, parents)
+
+Found while testing and fixed: the QR check and the portal's report list read a column the table does not have
+(`created_at` instead of `generated_at`), the print page needed a staff sign-in, and the parents' PDF came out empty for
+classes other than the first. The print page now opens with a QR token or `parent=1`; it holds no data itself. Marks still
+come only from `/api/verify/<token>/…` (one learner, no fees) and `/api/portal/…` (linked children only).
+When the check cannot be made, the page says so and no longer calls the report unrecognised.

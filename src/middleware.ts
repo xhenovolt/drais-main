@@ -53,6 +53,8 @@ const PUBLIC_ROUTES = [
   '/theme-preview',
   // Pictures of the login pages, which are open to everyone.
   '/api/login-design',
+  // Blank report designs that ship with DRAIS, needed by QR checks and parents. No school's data.
+  '/api/drce/builtin',
   // Every surface owned by a DIFFERENT auth domain (Control Center, parent
   // portal) or authenticated per-request by key/token rather than a session
   // cookie. Single source of truth — see src/lib/routes/auth-scope.ts for why
@@ -143,6 +145,16 @@ function isPublicRoute(pathname: string): boolean {
   }
 
   return false;
+}
+
+/**
+ * The report print page, opened from a QR code or the parents' portal: neither
+ * has a staff sign-in. The page is an empty sheet; the marks come from
+ * /api/verify/<token>/… and /api/portal/…, which check the token or the parent themselves.
+ */
+function isGuestReportPage(request: NextRequest): boolean {
+  const { pathname, searchParams: q } = request.nextUrl;
+  return pathname.startsWith('/print-snapshot/') && (Boolean(q.get('verify_token')) || q.get('parent') === '1');
 }
 
 /**
@@ -299,7 +311,7 @@ export async function middleware(request: NextRequest) {
   // ========================================
   // 1. ALLOW PUBLIC ROUTES
   // ========================================
-  if (isPublicRoute(pathname)) {
+  if (isPublicRoute(pathname) || isGuestReportPage(request)) {
     return NextResponse.next();
   }
 

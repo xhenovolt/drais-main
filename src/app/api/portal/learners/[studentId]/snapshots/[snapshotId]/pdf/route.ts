@@ -88,7 +88,7 @@ export async function GET(
   // See companion endpoint stub below.
 
   const printUrl = new URL(`/print-snapshot/${encodeURIComponent(type)}/${encodeURIComponent(snapshotId)}`, req.nextUrl.origin);
-  printUrl.searchParams.set('class_id',   String(classIdx));
+  // No class number: the parent's copy holds only their own children's classes, so the numbers differ.
   printUrl.searchParams.set('student_id', String(studentId));
   // Parent-mode tells the print page to fetch from the portal API set.
   printUrl.searchParams.set('parent',     '1');

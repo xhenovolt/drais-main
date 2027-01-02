@@ -41,12 +41,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
             rs.snapshot_json,
             t.name  AS term_name,
             ay.name AS year_name,
-            rs.created_at
+            rs.generated_at AS created_at
        FROM report_snapshots rs
        LEFT JOIN terms          t  ON t.id  = rs.term_id
        LEFT JOIN academic_years ay ON ay.id = rs.year_id
       WHERE rs.school_id = ? AND rs.status = 'ready'
-      ORDER BY rs.created_at DESC
+      ORDER BY rs.generated_at DESC
       LIMIT 50`,
     [schoolId],
   )) as SnapshotRow[];

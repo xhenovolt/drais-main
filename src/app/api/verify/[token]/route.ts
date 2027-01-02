@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   // (or any school when no `c` claim is present — older tokens). Status
   // = 'ready' filters out generating/failed rows.
   const rows = (await query(
-    `SELECT rs.snapshot_json, rs.type, rs.created_at,
+    `SELECT rs.snapshot_json, rs.type, rs.generated_at AS created_at,
             s.name  AS school_name,
             t.name  AS term_name,
             ay.name AS year_name

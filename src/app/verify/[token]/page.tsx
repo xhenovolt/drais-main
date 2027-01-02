@@ -30,6 +30,8 @@ interface VerifyResult {
   learner?:    { name: string; class: string; stream: string | null; admissionNo: string };
   generatedAt?: string;
   error?:      string;
+  /** The check itself could not be made: says nothing about the report. */
+  unreachable?: boolean;
 }
 
 export default function VerifyTokenPage({ params }: PageProps) {
@@ -65,9 +67,9 @@ export default function VerifyTokenPage({ params }: PageProps) {
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/verify/${encodeURIComponent(token)}`)
-      .then(r => r.json())
+      .then(r => { if (r.status >= 500) throw new Error(String(r.status)); return r.json(); })
       .then((j: VerifyResult) => { if (!cancelled) setResult(j); })
-      .catch(() => { if (!cancelled) setResult({ verified: false, error: 'Network error' }); });
+      .catch(() => { if (!cancelled) setResult({ verified: false, unreachable: true }); });
     return () => { cancelled = true; };
   }, [token]);
 
@@ -91,11 +93,13 @@ export default function VerifyTokenPage({ params }: PageProps) {
           <div style={{ ...style.iconWrap, background: '#fef2f2', color: '#b91c1c' }}>
             <XCircle size={48} />
           </div>
-          <h1 style={style.titleFail}>Not a recognised report</h1>
+          <h1 style={style.titleFail}>{result.unreachable ? 'Could not check right now' : 'Not a recognised report'}</h1>
           <p style={style.body}>
+            {result.unreachable ? <>We could not reach the school&apos;s records, so this report is neither confirmed nor refused. Please try again in a moment.</> : <>
             This link doesn&apos;t correspond to an authentic DRAIS report card. The
             token may be malformed, the report may have been recalled, or the
             QR may have been transcribed incorrectly.
+            </>}
           </p>
           <p style={style.small}>{result.error}</p>
         </div>

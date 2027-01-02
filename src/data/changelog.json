@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-02T15:48:48.763Z",
-  "last_commit": "887497efdfa56732d1701dc15ba0688e3e8921c6",
+  "generated_at": "2027-01-02T15:59:49.653Z",
+  "last_commit": "c0b0e5806f1435605ef7b599ec8633f43bbe1f78",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11594,7 +11594,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.35",
+      "date": "2027-01-02",
+      "release_type": "patch",
+      "title": "Scanning a report's QR code confirms it and gives the real PDF; parents can open their child's report; a failed check no longer says the report is not genuine",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Scanning a report's QR code confirms it and gives the real PDF; parents can open their child's report; a failed check no longer says the report is not genuine"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.34"
+  "app_version": "2.54.35"
 }
