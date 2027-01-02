@@ -532,6 +532,7 @@ function RoleModal({ role, onClose, onSaved }: { role?: Role; onClose: () => voi
   const [name,  setName]  = useState(role?.name ?? '');
   const [desc,  setDesc]  = useState(role?.description ?? '');
   const [active, setActive] = useState(!role || !isOff(role));
+  const [careful, setCareful] = useState(true);
   const [saving, setSaving] = useState(false);
   const [err,   setErr]   = useState<string | null>(null);
 
@@ -542,7 +543,7 @@ function RoleModal({ role, onClose, onSaved }: { role?: Role; onClose: () => voi
       await apiFetch(role ? `/api/admin/roles/${role.id}` : '/api/admin/roles', {
         method: role ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(role ? { name: name.trim(), description: desc, is_active: active ? 1 : 0 } : { name, description: desc || null }),
+        body: JSON.stringify(role ? { name: name.trim(), description: desc, is_active: active ? 1 : 0 } : { name, description: desc || null, start: careful ? 'careful' : 'open' }),
         successMessage: role ? t('roleAccess.saved') : t('staffPages.roles.created', "Role created"),
       });
       onSaved();
@@ -569,6 +570,12 @@ function RoleModal({ role, onClose, onSaved }: { role?: Role; onClose: () => voi
             <textarea rows={2} value={desc} onChange={e => setDesc(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
           </div>
+          {!role && (
+            <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <input type="checkbox" checked={careful} onChange={e => setCareful(e.target.checked)} className="mt-0.5 h-4 w-4 accent-indigo-600" />
+              <span>{t('roleAccess.careful')}<span className="block text-xs text-slate-500 dark:text-slate-400">{t('roleAccess.carefulHelp')}</span></span>
+            </label>
+          )}
           {role && (
             <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
               <input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} className="mt-0.5 h-4 w-4 accent-indigo-600" />

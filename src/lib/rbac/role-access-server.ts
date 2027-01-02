@@ -41,6 +41,23 @@ export const ACTIONS: Action[] = ROUTE_CATALOG.filter((r) => !isAlwaysOpen(r.pat
   }));
 export const ACTION_KEYS = new Set(ACTIONS.map((a) => a.key));
 
+/**
+ * What a new role starts without: changing money, messages that cost money, marks and reports, the school's calendar,
+ * machines, whole groups of learners, and deleting anything. Only where the action has no permission of its own; the
+ * others are closed until the permission is given. Just a start: the super admin opens any of it in the role editor.
+ */
+const CAREFUL = new RegExp('^/api/(finance|students/(fee_items|import|migrate|bulk|bulk-assign|bulk-assign-class|reassign-class|status|status-action|repair-names|admission-numbers|duplicates|restore)'
+  + '|enrollments/(bulk|bulk-assign|revert)|sms|reminders|notifications/test|class_results|class-results|results|result_types|marks-migration|promotions|academics/(promotions|offline)'
+  + '|snapshots|report-[a-z]+|reports|next-term|drce|dvcf|tahfiz/(results|records)|academic_years|terms|attendance/(devices|dahua|zk|settings|live-settings|reconcile)'
+  + '|devices|device-config|device-mappings|device|biometric-devices|sync|backup|system-analysis)(/|$)');
+const PERSONAL = /^\/api\/(notifications\/(archive|mark-read)|dashboard)(\/|$)/;
+export function startingRules(): Rules {
+  return Object.fromEntries(ACTIONS
+    .filter((a) => a.method !== 'PAGE' && a.method !== 'GET' && a.codes === null && !a.only && !PERSONAL.test(a.path))
+    .filter((a) => a.method === 'DELETE' || /\/(delete|purge|merge|rollback|cancel)[^/]*$/.test(a.path) || CAREFUL.test(a.path))
+    .map((a) => [a.key, 'block' as const]));
+}
+
 let ensured: Promise<void> | null = null;
 export function ensureRoleRules(): Promise<void> {
   // Same statement as database/migrations/tidb/063_role_route_rules.sql
@@ -92,6 +109,14 @@ export async function getRoleAccess(s: { userId: number; schoolId: number; isSup
       WHERE ur.user_id = ? AND (ur.school_id = ? OR ur.school_id IS NULL) AND ur.is_active = 1 AND COALESCE(r.is_active, 1) = 1`,
     [s.userId, s.schoolId]);
   return accessOf([...(await loadRoleFacts(roles as any)).values()]);
+}
+
+/** Gives a role that was just made its careful start. If that fails the role goes again, so none is left open by accident. */
+export async function startRoleCarefully(roleId: number, by: number): Promise<number> {
+  const rules = startingRules();
+  try { await saveRoleAccess(roleId, rules, [], by); }
+  catch (e) { await query('DELETE FROM roles WHERE id = ?', [roleId]).catch(() => {}); throw e; }
+  return Object.keys(rules).length;
 }
 
 /** Replaces the role's rules and adds the permissions in `grant`. */

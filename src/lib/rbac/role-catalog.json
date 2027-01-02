@@ -376,6 +376,7 @@
     "GET /api/passouts/settings": ["passouts.slip.view"],
     "GET /api/payments/[reference]": ["@admin","comm.dispatch.send","comm.settings.manage"],
     "GET /api/payroll_definitions": ["payroll.salaries.view"],
+    "GET /api/relay-status": ["attendance.devices.manage"],
     "GET /api/reports/setup": ["cafe.manage","cafe.view"],
     "GET /api/result-deadlines": [],
     "GET /api/salary_payments": ["payroll.payments.view"],

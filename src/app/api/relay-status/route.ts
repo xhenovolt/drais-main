@@ -1,3 +1,5 @@
+import { relayKeyFor, relayMayIn } from '@/lib/biometric/relay-key';
+import { requirePermission, withErrorHandling } from '@/lib/rbac';
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
@@ -27,7 +29,7 @@ export const runtime = 'nodejs';
  * ?poll=1&device_sn=xxx&relay_key=xxx  → Relay agent polling for pending commands
  * ?device_sn=xxx                       → UI checking relay + command status
  */
-export async function GET(req: NextRequest) {
+export const GET = withErrorHandling(async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const poll = url.searchParams.get('poll');
   const deviceSn = url.searchParams.get('device_sn');
@@ -36,8 +38,7 @@ export async function GET(req: NextRequest) {
   // ── Relay Agent Poll Mode ───────────────────────────────────────────────
   if (poll === '1' && deviceSn && relayKey) {
     // Validate relay key
-    const validKey = process.env.RELAY_KEY || 'DRAIS-355DF9C35EB60899009C01DD948EAD14';
-    if (relayKey !== validKey) {
+    if (!relayMayIn(relayKey, deviceSn)) {
       return NextResponse.json({ error: 'Invalid relay key' }, { status: 403 });
     }
 
@@ -76,6 +77,21 @@ export async function GET(req: NextRequest) {
         params: typeof r.params === 'string' ? JSON.parse(r.params) : r.params,
       })),
     });
+  }
+
+  // ── Setup page: this school's machines, each with its own key ───────────
+  if (url.searchParams.get('setup') === '1') {
+    const session = await getSessionSchoolId(req);
+    if (!session) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    await requirePermission(session.userId, session.schoolId, 'attendance.devices.manage', session.isSuperAdmin);
+    const machines = (await query(
+      `SELECT d.sn, d.device_name, d.ip_address, TIMESTAMPDIFF(SECOND, ra.last_seen, NOW()) AS seconds_ago
+         FROM devices d LEFT JOIN relay_agents ra ON ra.device_sn = d.sn
+        WHERE d.school_id = ? AND d.deleted_at IS NULL ORDER BY d.device_name, d.sn`, [session.schoolId])) as any[];
+    return NextResponse.json({ machines: machines.map((m) => ({
+      sn: m.sn, name: m.device_name, ip: m.ip_address, key: relayKeyFor(m.sn),
+      seen: m.seconds_ago == null ? null : Number(m.seconds_ago), online: m.seconds_ago != null && Number(m.seconds_ago) < 15,
+    })) });
   }
 
   // ── UI Status Check ─────────────────────────────────────────────────────
@@ -117,7 +133,7 @@ export async function GET(req: NextRequest) {
     relayOnline: relayStatus && relayStatus.seconds_ago != null && relayStatus.seconds_ago < 15,
     recentResults,
   });
-}
+});
 
 /**
  * POST /api/relay-status
@@ -135,8 +151,9 @@ export async function POST(req: NextRequest) {
 
   // ── Relay Agent Reporting Results ───────────────────────────────────────
   if (body.relay_key && body.results) {
-    const validKey = process.env.RELAY_KEY || 'DRAIS-355DF9C35EB60899009C01DD948EAD14';
-    if (body.relay_key !== validKey) {
+    // Programs already installed send live events without naming their machine. Those carry no command to close.
+    if (Array.isArray(body.results) && body.results.every((r: any) => !Number(r?.id))) return NextResponse.json({ success: true, processed: 0 });
+    if (!relayMayIn(body.relay_key, body.device_sn)) {
       return NextResponse.json({ error: 'Invalid relay key' }, { status: 403 });
     }
 
@@ -144,12 +161,13 @@ export async function POST(req: NextRequest) {
       await query(
         `UPDATE relay_commands
          SET status = ?, result = ?, error_message = ?, completed_at = NOW()
-         WHERE id = ?`,
+         WHERE id = ?${body.device_sn ? ' AND device_sn = ?' : ''}`,
         [
           r.success ? 'completed' : 'failed',
           r.data ? JSON.stringify(r.data) : null,
           r.error || null,
           r.id,
+          ...(body.device_sn ? [body.device_sn] : []),
         ],
       ).catch(() => {});
     }
@@ -162,8 +180,7 @@ export async function POST(req: NextRequest) {
   // Any mapping for this device whose UID is no longer on the device is deleted.
   // Users with empty names are flagged as "unlinked" and returned so the agent can log them.
   if (body.relay_key && body.user_sync !== undefined) {
-    const validKey = process.env.RELAY_KEY || 'DRAIS-355DF9C35EB60899009C01DD948EAD14';
-    if (body.relay_key !== validKey) {
+    if (!relayMayIn(body.relay_key, body.device_sn)) {
       return NextResponse.json({ error: 'Invalid relay key' }, { status: 403 });
     }
 

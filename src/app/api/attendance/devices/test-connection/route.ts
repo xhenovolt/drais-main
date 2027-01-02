@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { fetchDevice } from '@/lib/security/device-address';
 
 /**
  * POST /api/attendance/devices/test-connection
@@ -48,25 +49,24 @@ export async function POST(req: NextRequest) {
       device_info: null as any
     };
 
+    const address = { protocol, ip_address, port };
     const startTime = Date.now();
 
     try {
       // Test connection based on device type
       if (device_type === 'dahua') {
         // Dahua specific test
-        const dahuaUrl = `${protocol}://${ip_address}:${port}${api_url || '/cgi-bin/attendanceRecord.cgi?action=getRecords'}`;
-        
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-        const response = await fetch(dahuaUrl, {
+        const response = await fetchDevice(address, {
           method: 'GET',
           headers: {
             'Authorization': `Basic ${Buffer.from(`${username || ''}:${password || ''}`).toString('base64')}`,
             'Content-Type': 'text/plain'
           },
           signal: controller.signal
-        });
+        }, api_url || '/cgi-bin/attendanceRecord.cgi?action=getRecords');
 
         clearTimeout(timeoutId);
 
@@ -92,15 +92,13 @@ export async function POST(req: NextRequest) {
         }
       } else if (device_type === 'zkteco') {
         // ZKTeco test - typically uses HTTP API
-        const zktecoUrl = `${protocol}://${ip_address}:${port}/cgi/attendance`;
-        
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-        const response = await fetch(zktecoUrl, {
+        const response = await fetchDevice(address, {
           method: 'GET',
           signal: controller.signal
-        });
+        }, '/cgi/attendance');
 
         clearTimeout(timeoutId);
         testResult.response_time = Date.now() - startTime;
@@ -113,15 +111,13 @@ export async function POST(req: NextRequest) {
         }
       } else {
         // Generic HTTP test for other devices
-        const testUrl = `${protocol}://${ip_address}:${port}`;
-        
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-        const response = await fetch(testUrl, {
+        const response = await fetchDevice(address, {
           method: 'GET',
           signal: controller.signal
-        });
+        }, '/');
 
         clearTimeout(timeoutId);
         testResult.response_time = Date.now() - startTime;

@@ -11427,6 +11427,8 @@
     }
   },
   "roleAccess": {
+    "careful": "Start carefully",
+    "carefulHelp": "Starts without changing money, marks, reports or machines, sending SMS, moving whole classes or deleting. You can allow any of these for the role under Pages and actions.",
     "edit": "Edit role",
     "off": "Off",
     "active": "Role is on",

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
+import { checkDeviceUrl, deviceUrl } from '@/lib/security/device-address';
 import { query } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -43,6 +44,9 @@ export async function POST(req: NextRequest) {
       { status: 422 },
     );
   }
+
+  try { await checkDeviceUrl(deviceUrl({ ip_address: deviceIp, port: devicePort }, '/')); }
+  catch (e: any) { return NextResponse.json({ error: e.message }, { status: 400 }); }
 
   // ── Connect to device via TCP ───────────────────────────────────────────
   const ZKLib = require('node-zklib');

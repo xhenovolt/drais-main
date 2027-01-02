@@ -8,6 +8,8 @@ import {
   NormalizedDahuaRecord
 } from '@/lib/dahua';
 import { getSessionSchoolId } from '@/lib/auth';
+import { fetchDevice } from '@/lib/security/device-address';
+import { openPassword } from '@/lib/services/EncryptionUtil';
 
 /**
  * KNOWN BROKEN (found during stability-roadmap deleted_at sweep, 2026-08-18):
@@ -67,10 +69,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     {
       // Try to fetch from actual device
       try {
-        const response = await fetch(`${device.protocol}://${device.ip_address}:${device.port}${device.api_url}`, {
+        const response = await fetchDevice(device, {
           method: 'GET',
           headers: {
-            'Authorization': `Basic ${Buffer.from(`${device.username || ''}:${device.password || ''}`).toString('base64')}`,
+            'Authorization': `Basic ${Buffer.from(`${device.username || ''}:${openPassword(device.password)}`).toString('base64')}`,
             'Content-Type': 'text/plain'
           },
           signal: AbortSignal.timeout(10000) // 10 second timeout

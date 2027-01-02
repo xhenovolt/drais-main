@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ ref:
   if (!rows.length) return NextResponse.json({ valid: false, reason: 'not_found' }, { status: 404 });
   const r = rows[0];
 
-  if (!verifyReceiptToken(r.receipt_no, r.payment_id, token)) {
+  if (!verifyReceiptToken(r.receipt_no, r.payment_id, token, r.paid_at)) {
     return NextResponse.json({ valid: false, reason: 'bad_token' }, { status: 403 });
   }
 

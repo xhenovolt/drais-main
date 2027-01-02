@@ -31,13 +31,13 @@ const KNOWN_KEYS = [
   // custom path.
   'DRAIS_SQLITE_PATH',
   'LOCAL_MYSQL_HOST', 'LOCAL_MYSQL_PORT', 'LOCAL_MYSQL_USER', 'LOCAL_MYSQL_PASSWORD', 'LOCAL_MYSQL_DATABASE',
-  'DEVICE_CLAIM_SECRET',
+  'DEVICE_CLAIM_SECRET', 'DEVICE_ENCRYPTION_KEY',
   'DATABASE_MODE', 'APP_MODE', 'DRAIS_PORT', 'NODE_ENV',
   // tolerated extras some routes read:
   'AFRICASTALKING_USERNAME', 'AFRICASTALKING_API_KEY',
   'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET',
 ];
-const SECRET_RE = /(PASSWORD|API_KEY|SECRET|TOKEN)/i;
+const SECRET_RE = /(PASSWORD|_KEY|SECRET|TOKEN)/i;
 
 function parseEnvFile(file) {
   const out = {};
@@ -82,6 +82,17 @@ function loadConfig(ctx) {
             : (user[k] != null ? user[k]
             : (bundled[k] != null ? bundled[k] : undefined));
     if (v !== undefined) { process.env[k] = v; applied[k] = v; }
+  }
+
+  // Each installation makes its own key for the machine passwords it keeps. Without one they would be as good as plain text.
+  if (!process.env.DEVICE_ENCRYPTION_KEY) {
+    const key = require('crypto').randomBytes(32).toString('hex');
+    try {
+      fs.mkdirSync(ctx.userDataDir, { recursive: true });
+      const old = fs.existsSync(userEnvPath) ? fs.readFileSync(userEnvPath, 'utf8') : '';
+      fs.appendFileSync(userEnvPath, `${old && !old.endsWith('\n') ? '\n' : ''}DEVICE_ENCRYPTION_KEY=${key}\n`, { mode: 0o600 });
+      process.env.DEVICE_ENCRYPTION_KEY = key; applied.DEVICE_ENCRYPTION_KEY = key;
+    } catch { /* read-only disk: saving a machine password then says what is missing */ }
   }
 
   const hasDbCreds = !!(process.env.TIDB_USER && process.env.TIDB_PASSWORD);

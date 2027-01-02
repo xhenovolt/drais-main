@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
 import { getSessionSchoolId } from '@/lib/auth';
+import { sealPassword } from '@/lib/services/EncryptionUtil';
 /**
  * GET /api/attendance/devices
  * List all devices (both biometric and dahua)
@@ -158,7 +159,7 @@ export async function POST(req: NextRequest) {
         `INSERT INTO dahua_devices 
          (schoolId, device_name, device_code, ip_address, port, username, password, device_type, protocol, api_url, auto_sync_enabled, sync_interval_minutes, poll_interval_seconds, late_threshold_minutes, status) 
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [schoolId, device_name, finalDeviceCode, ip_address, port, username, password, device_type, protocol, api_url, auto_sync_enabled ? 1 : 0, sync_interval_minutes, poll_interval_seconds, late_threshold_minutes, status]
+        [schoolId, device_name, finalDeviceCode, ip_address, port, username, sealPassword(password), device_type, protocol, api_url, auto_sync_enabled ? 1 : 0, sync_interval_minutes, poll_interval_seconds, late_threshold_minutes, status]
       );
     } else {
       // Insert into biometric_devices

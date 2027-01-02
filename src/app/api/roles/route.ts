@@ -5,6 +5,7 @@ import { createSuccessResponse, createErrorResponse, ApiErrorCode } from '@/lib/
 import { logAudit, AuditAction } from '@/lib/audit';
 import { logSystemError, logSystemEvent, LogLevel } from '@/lib/systemLogger';
 import { notifyRoleAssigned } from '@/lib/notificationTrigger';
+import { startRoleCarefully } from '@/lib/rbac/role-access-server';
 import { requireSuperAdmin } from '@/lib/rbac/role-guard';
 
 /**
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
 
     // Parse and validate input
     const body = await req.json();
-    const { name, description } = body;
+    const { name, description, start } = body;
 
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       return createErrorResponse(
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
       );
 
       const roleId = (result as any).insertId;
+      if (start !== 'open') await startRoleCarefully(Number(roleId), sessionUserId);
 
       // Log audit trail
       await logAudit({

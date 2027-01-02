@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
+import { checkDeviceUrl } from '@/lib/security/device-address';
 
 export async function POST(req: NextRequest) {
   // Require authentication
@@ -41,17 +42,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Invalid URL format' }, { status: 400 });
   }
 
-  // Block requests to loopback / metadata endpoints
-  const hostname = parsed.hostname;
-  if (
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === '::1' ||
-    hostname === '0.0.0.0' ||
-    hostname.startsWith('169.254.')
-  ) {
-    return NextResponse.json({ success: false, error: 'Loopback and link-local addresses are not allowed' }, { status: 400 });
-  }
+  // Never the server itself or the hosting company's inside addresses, by number or by name.
+  try { await checkDeviceUrl(parsed); } catch (e: any) { return NextResponse.json({ success: false, error: e.message }, { status: 400 }); }
 
   const effectiveTimeout = Math.min(Math.max(Number(timeoutMs) || 10000, 2000), 30000);
   const startTime = Date.now();
@@ -86,8 +78,9 @@ export async function POST(req: NextRequest) {
       headers['Authorization'] = `Basic ${Buffer.from(`${username}:${password || ''}`).toString('base64')}`;
     }
 
-    const response = await fetch(url, {
+    const response = await fetch(parsed, {
       method: 'GET',
+      redirect: 'manual',
       headers,
       signal: controller.signal,
     });

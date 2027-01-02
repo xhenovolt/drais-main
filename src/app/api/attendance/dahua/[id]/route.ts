@@ -2,6 +2,8 @@ import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { DeviceAddressError, deviceUrl } from '@/lib/security/device-address';
+import { sealPassword } from '@/lib/services/EncryptionUtil';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -92,7 +94,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
     // Check if device exists
     const [existing] = await connection.execute(
-      'SELECT id FROM dahua_devices WHERE id = ?',
+      'SELECT id, ip_address, port, api_url, protocol FROM dahua_devices WHERE id = ?',
       [id]
     );
 
@@ -101,6 +103,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         success: false,
         error: 'Device not found'
       }, { status: 404 });
+    }
+    if (ip_address || port || api_url || protocol) {
+      const was = existing[0] as any;
+      deviceUrl({ ip_address: ip_address || was.ip_address, port: port || was.port, api_url: api_url || was.api_url, protocol: protocol || was.protocol });
     }
 
     // Build update query
@@ -112,7 +118,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (port) { updates.push('port = ?'); values.push(port); }
     if (api_url) { updates.push('api_url = ?'); values.push(api_url); }
     if (username !== undefined) { updates.push('username = ?'); values.push(username); }
-    if (password !== undefined) { updates.push('password = ?'); values.push(password); }
+    if (password !== undefined) { updates.push('password = ?'); values.push(sealPassword(password)); }
     if (device_type) { updates.push('device_type = ?'); values.push(device_type); }
     if (protocol) { updates.push('protocol = ?'); values.push(protocol); }
     if (status) { updates.push('status = ?'); values.push(status); }
@@ -140,6 +146,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     });
 
   } catch (error: any) {
+    if (error instanceof DeviceAddressError) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('Dahua device update error:', error);
     return NextResponse.json({
       success: false,

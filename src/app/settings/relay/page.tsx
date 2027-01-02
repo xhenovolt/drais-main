@@ -6,15 +6,8 @@ import {
   Monitor, Terminal, AlertCircle, RefreshCw, ChevronDown, ChevronUp,
 } from 'lucide-react';
 
-const RELAY_KEY = 'DRAIS-355DF9C35EB60899009C01DD948EAD14';
-const DEVICE_SN = 'GED7254601154';
-
-interface RelayStatus {
-  online: boolean;
-  last_seen?: string;
-  device_sn?: string;
-  pending?: number;
-}
+/** This school's machines. Each has its own key; the server makes it, the code holds none. */
+interface Machine { sn: string; name: string | null; ip: string | null; key: string | null; seen: number | null; online: boolean }
 
 function CopyBlock({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -65,26 +58,23 @@ function Collapsible({ title, children }: { title: string; children: React.React
 }
 
 export default function RelaySetupPage() {
-  const [status, setStatus] = useState<RelayStatus | null>(null);
+  const [machines, setMachines] = useState<Machine[] | null>(null);
+  const [picked, setPicked] = useState('');
+  const [problem, setProblem] = useState('');
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'linux' | 'windows' | 'macos'>('linux');
   const [keyCopied, setKeyCopied] = useState(false);
 
   const fetchStatus = useCallback(async () => {
     try {
-      const res = await fetch(`/api/relay-status?poll=1&device_sn=${DEVICE_SN}&relay_key=${RELAY_KEY}`);
-      if (res.ok) {
-        const data = await res.json();
-        setStatus({ online: true, pending: data.commands?.length ?? 0 });
-      } else {
-        setStatus({ online: false });
-      }
-    } catch {
-      setStatus({ online: false });
-    } finally {
-      setLoading(false);
-    }
+      const res = await fetch('/api/relay-status?setup=1');
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(res.status === 403 ? 'You need the right to manage attendance machines to see this.' : data?.error || 'Could not load the machines.');
+      setMachines(data.machines); setProblem('');
+    } catch (e: any) { setProblem(e?.message || 'Could not load the machines.'); }
+    finally { setLoading(false); }
   }, []);
+  const machine = machines?.find((m) => m.sn === picked) ?? machines?.[0] ?? null;
 
   useEffect(() => {
     fetchStatus();
@@ -93,7 +83,8 @@ export default function RelaySetupPage() {
   }, [fetchStatus]);
 
   const copyKey = () => {
-    navigator.clipboard.writeText(RELAY_KEY);
+    if (!machine?.key) return;
+    navigator.clipboard.writeText(machine.key);
     setKeyCopied(true);
     setTimeout(() => setKeyCopied(false), 2000);
   };
@@ -143,16 +134,18 @@ export default function RelaySetupPage() {
               <div className="flex items-center gap-2 text-gray-400 text-sm">
                 <RefreshCw className="w-4 h-4 animate-spin" /> Checking…
               </div>
-            ) : status?.online ? (
+            ) : problem ? (
+              <p className="text-sm text-red-700 dark:text-red-400">{problem}</p>
+            ) : !machine ? (
+              <p className="text-sm text-gray-500 dark:text-gray-400">No attendance machine is registered for this school yet.</p>
+            ) : machine.online ? (
               <div className="flex items-center gap-3">
                 <div className="w-3 h-3 rounded-full bg-green-500 animate-pulse" />
                 <div>
                   <p className="font-medium text-green-700 dark:text-green-400 text-sm flex items-center gap-1.5">
                     <CheckCircle className="w-4 h-4" /> Relay is online
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    Polling active · {status.pending === 0 ? 'No pending commands' : `${status.pending} command(s) queued`}
-                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">It asked for work {machine.seen} seconds ago.</p>
                 </div>
               </div>
             ) : (
@@ -163,7 +156,7 @@ export default function RelaySetupPage() {
                     <XCircle className="w-4 h-4" /> Relay is offline
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    Start the relay agent on the school&apos;s LAN computer to enable remote enrollment.
+                    Start the relay agent on the school&apos;s LAN computer to enable remote enrollment. If it is running, check that it uses the relay key below.
                   </p>
                 </div>
               </div>
@@ -174,15 +167,26 @@ export default function RelaySetupPage() {
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 space-y-3">
             <h2 className="font-semibold text-gray-900 dark:text-white text-sm">Your Relay Key</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              This key authenticates the relay agent with the DRAIS server. Keep it private.
+              Each machine has its own key. The relay agent signs in to DRAIS with it, for this machine only. Keep it private.
+              Older relays used one key for everyone; enter this one in the relay&apos;s settings instead.
             </p>
-            <div className="flex items-center gap-2 bg-gray-900 dark:bg-gray-950 rounded-lg px-4 py-3 font-mono text-sm text-green-400 overflow-x-auto">
-              <span className="flex-1 select-all whitespace-nowrap">{RELAY_KEY}</span>
-              <button onClick={copyKey} title="Copy relay key"
-                className="flex-shrink-0 text-gray-400 hover:text-white transition-colors ml-2">
-                {keyCopied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
-              </button>
-            </div>
+            {machines && machines.length > 1 && (
+              <select value={machine?.sn} onChange={(e) => setPicked(e.target.value)} aria-label="Machine"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                {machines.map((m) => <option key={m.sn} value={m.sn}>{m.name ? `${m.name} (${m.sn})` : m.sn}</option>)}
+              </select>
+            )}
+            {machine?.key ? (
+              <div className="flex items-center gap-2 bg-gray-900 dark:bg-gray-950 rounded-lg px-4 py-3 font-mono text-sm text-green-400 overflow-x-auto">
+                <span className="flex-1 select-all whitespace-nowrap">{machine.key}</span>
+                <button onClick={copyKey} title="Copy relay key" aria-label="Copy relay key"
+                  className="flex-shrink-0 text-gray-400 hover:text-white transition-colors ml-2">
+                  {keyCopied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                </button>
+              </div>
+            ) : machine ? (
+              <p className="text-sm text-amber-700 dark:text-amber-400">This server has no secret to make keys from. Ask Xhenvolt to set DEVICE_ENCRYPTION_KEY on it.</p>
+            ) : null}
           </div>
 
           {/* OS tabs + setup instructions */}
@@ -227,7 +231,7 @@ export default function RelaySetupPage() {
                     <Collapsible title="Manual setup (without install.sh)">
                       <CopyBlock text="chmod +x drais-relay-linux && ./drais-relay-linux" label="manual run command" />
                       <p className="text-xs mt-2">Set these environment variables before running:</p>
-                      <CopyBlock text={`DRAIS_URL=https://sims.drais.pro\nDEVICE_IP=192.168.1.197\nDEVICE_SN=${DEVICE_SN}\nRELAY_KEY=${RELAY_KEY}`} label="env vars" />
+                      <CopyBlock text={`DRAIS_URL=https://sims.drais.pro\nDEVICE_IP=${machine?.ip || '<machine address>'}\nDEVICE_SN=${machine?.sn || '<serial number>'}\nRELAY_KEY=${machine?.key || '<relay key>'}`} label="env vars" />
                     </Collapsible>
                     <Collapsible title="Verify the relay is running">
                       <CopyBlock text="systemctl --user status drais-relay" label="status check" />
@@ -328,9 +332,9 @@ export default function RelaySetupPage() {
             <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
               {[
                 { label: 'DRAIS Server URL', value: 'https://sims.drais.pro' },
-                { label: 'Device IP', value: '192.168.1.197' },
+                { label: 'Device IP', value: machine?.ip || '—' },
                 { label: 'Device Port', value: '4370' },
-                { label: 'Device Serial', value: DEVICE_SN },
+                { label: 'Device Serial', value: machine?.sn || '—' },
                 { label: 'Poll Interval', value: 'every 2 seconds' },
               ].map(({ label, value }) => (
                 <div key={label}>

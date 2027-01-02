@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import { getSessionSchoolId } from '@/lib/auth';
 import { checkModule } from '@/lib/auth/requireModule';
 import { query } from '@/lib/db';
+import { fileKind } from '@/lib/security/uploads';
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,40 +33,41 @@ export async function POST(request: NextRequest) {
     let coverImagePath = null;
     let pdfFilePath = null;
 
+    // The content decides what a file is, and its ending follows from that.
+    const cover = coverImage && coverImage.size > 0 ? Buffer.from(await coverImage.arrayBuffer()) : null;
+    const pdf = pdfFile && pdfFile.size > 0 ? Buffer.from(await pdfFile.arrayBuffer()) : null;
+    const coverKind = cover && fileKind(cover);
+    if (cover && (!coverKind || coverKind === 'svg' || coverKind === 'pdf')) {
+      return NextResponse.json({ success: false, message: 'The cover must be a JPEG, PNG, WebP or GIF picture.' }, { status: 400 });
+    }
+    if (pdf && fileKind(pdf) !== 'pdf') {
+      return NextResponse.json({ success: false, message: 'The book file must be a PDF.' }, { status: 400 });
+    }
+
     // Handle file uploads
-    if (coverImage && coverImage.size > 0) {
-      const bytes = await coverImage.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      
+    if (cover) {
       // Create upload directory if it doesn't exist
       const uploadDir = path.join(process.cwd(), 'public/uploads/tahfiz/covers');
       await mkdir(uploadDir, { recursive: true });
       
       // Generate unique filename
-      const timestamp = Date.now();
-      const extension = path.extname(coverImage.name);
-      const filename = `cover_${timestamp}${extension}`;
+      const filename = `cover_${randomUUID()}.${coverKind}`;
       const filepath = path.join(uploadDir, filename);
       
-      await writeFile(filepath, buffer);
+      await writeFile(filepath, cover);
       coverImagePath = `/uploads/tahfiz/covers/${filename}`;
     }
 
-    if (pdfFile && pdfFile.size > 0) {
-      const bytes = await pdfFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      
+    if (pdf) {
       // Create upload directory if it doesn't exist
       const uploadDir = path.join(process.cwd(), 'public/uploads/tahfiz/pdfs');
       await mkdir(uploadDir, { recursive: true });
       
       // Generate unique filename
-      const timestamp = Date.now();
-      const extension = path.extname(pdfFile.name);
-      const filename = `pdf_${timestamp}${extension}`;
+      const filename = `pdf_${randomUUID()}.pdf`;
       const filepath = path.join(uploadDir, filename);
       
-      await writeFile(filepath, buffer);
+      await writeFile(filepath, pdf);
       pdfFilePath = `/uploads/tahfiz/pdfs/${filename}`;
     }
 

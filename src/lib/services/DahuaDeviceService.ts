@@ -14,6 +14,7 @@
 
 import https from 'https';
 import http from 'http';
+import { checkDeviceUrl, deviceUrl } from '@/lib/security/device-address';
 
 export interface DahuaDeviceConfig {
   ip: string;
@@ -64,6 +65,8 @@ class DahuaDeviceService {
     const endpoint = `/cgi-bin/magicBox.cgi?action=getSystemInfo`;
     const protocol = config.port === 443 ? https : http;
 
+    try { await checkDeviceUrl(deviceUrl({ ip_address: config.ip, port: config.port }, endpoint)); }
+    catch (e: any) { return { success: false, message: 'Connection test failed', error: e.message, responseTimeMs: Date.now() - startTime }; }
     console.log(`[Dahua] Testing connection to ${config.ip}:${config.port}${endpoint}`);
 
     return new Promise((resolve) => {
@@ -203,6 +206,8 @@ class DahuaDeviceService {
 
     const endpoint = `/cgi-bin/recordFinder.cgi?action=findRecord&StartTime=${timestamp}&maxResults=${maxRecords}`;
 
+    try { await checkDeviceUrl(deviceUrl({ ip_address: config.ip, port: config.port }, endpoint)); }
+    catch (e: any) { return { success: false, error: e.message }; }
     console.log(`[Dahua] Fetching access logs from ${config.ip}:${config.port}`);
 
     return new Promise((resolve) => {

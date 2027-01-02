@@ -58,7 +58,7 @@ DEFAULT_CONFIG = {
     "drais_url":   "https://sims.drais.pro",
     "device_ip":   "192.168.1.197",
     "device_sn":   "GED7254601154",
-    "relay_key":   "DRAIS-355DF9C35EB60899009C01DD948EAD14",
+    "relay_key":   "",
     "device_port": 4370,
     "poll_ms":     2000,
     "autorun":     False,

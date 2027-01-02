@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { DeviceAddressError, deviceUrl } from '@/lib/security/device-address';
+import { sealPassword } from '@/lib/services/EncryptionUtil';
 import { logAudit, AuditAction } from '@/lib/audit';
 import { 
   parseDahuaRawData, 
@@ -116,6 +118,7 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    deviceUrl({ protocol, ip_address, port, api_url });
     connection = await getConnection();
 
     // Check if device_code already exists
@@ -135,14 +138,14 @@ export async function POST(req: NextRequest) {
 
     const [result] = await connection.execute(
       `INSERT INTO dahua_devices (
-        schoolId, device_name, device_code, ip_address, port, api_url,
+        school_id, device_name, device_code, ip_address, port, api_url,
         username, password, device_type, protocol, status,
         auto_sync_enabled, sync_interval_minutes, late_threshold_minutes,
         created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, NOW())`,
       [
-        schoolId, device_name, device_code, ip_address, port, api_url,
-        username, password, device_type, protocol, auto_sync_enabled,
+        schoolId, device_name, device_code || null, ip_address, port, api_url,
+        username ?? null, sealPassword(password), device_type, protocol, auto_sync_enabled,
         sync_interval_minutes, late_threshold_minutes
       ]
     );
@@ -167,6 +170,7 @@ export async function POST(req: NextRequest) {
     }, { status: 201 });
 
   } catch (error: any) {
+    if (error instanceof DeviceAddressError) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('Dahua device registration error:', error);
     return NextResponse.json({
       success: false,

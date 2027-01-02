@@ -19,7 +19,7 @@ type Config struct {
 
 var Defaults = Config{
 	DRAISBaseURL:   "https://sims.drais.pro",
-	RelayKey:       "DRAIS-355DF9C35EB60899009C01DD948EAD14",
+	RelayKey:       "",
 	DeviceIP:       "192.168.1.197",
 	DevicePort:     4370,
 	DeviceSN:       "GED7254601154",

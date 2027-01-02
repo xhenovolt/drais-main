@@ -49,7 +49,7 @@ if not exist "%CFG_FILE%" (
     echo   "drais_url":   "https://sims.drais.pro",
     echo   "device_ip":   "192.168.1.197",
     echo   "device_sn":   "GED7254601154",
-    echo   "relay_key":   "DRAIS-355DF9C35EB60899009C01DD948EAD14",
+    echo   "relay_key":   "",
     echo   "device_port": 4370,
     echo   "poll_ms":     2000
     echo }

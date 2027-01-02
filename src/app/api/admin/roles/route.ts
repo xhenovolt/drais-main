@@ -1,12 +1,13 @@
 /**
  * GET  /api/admin/roles   — list roles for this school
- * POST /api/admin/roles   — create role
+ * POST /api/admin/roles   — create role; { start: 'open' } skips the careful start (role-access-server.ts)
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
 import { requirePermission, withErrorHandling } from '@/lib/rbac';
 import { requireSuperAdmin } from '@/lib/rbac/role-guard';
+import { startRoleCarefully } from '@/lib/rbac/role-access-server';
 import { logAudit, AuditAction } from '@/lib/audit';
 
 function getIp(r: NextRequest) {
@@ -50,7 +51,7 @@ export const POST = withErrorHandling(async function POST(req: NextRequest) {
   const denied = requireSuperAdmin(session);
   if (denied) return denied;
 
-  const { name, description = null, hierarchy_level = 10 } = await req.json();
+  const { name, description = null, hierarchy_level = 10, start } = await req.json();
   if (!name?.trim()) return NextResponse.json({ error: 'name is required' }, { status: 400 });
 
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
@@ -67,6 +68,8 @@ export const POST = withErrorHandling(async function POST(req: NextRequest) {
     [session.schoolId, name.trim(), slug, description, Number(hierarchy_level)],
   );
   const insertId = (result as any).insertId;
+  // Unless the super admin chose otherwise, it starts without money, marks, group changes and deleting.
+  const closed = start === 'open' ? 0 : await startRoleCarefully(Number(insertId), session.userId);
 
   await logAudit({
     schoolId: session.schoolId,
@@ -74,9 +77,9 @@ export const POST = withErrorHandling(async function POST(req: NextRequest) {
     action:   AuditAction.CREATED_ROLE,
     entityType: 'role',
     entityId:   insertId,
-    details: { name, slug, description },
+    details: { name, slug, description, start: start === 'open' ? 'open' : 'careful', blocked_at_start: closed },
     ip: getIp(req),
   });
 
-  return NextResponse.json({ success: true, id: insertId }, { status: 201 });
+  return NextResponse.json({ success: true, id: insertId, blocked_at_start: closed }, { status: 201 });
 });

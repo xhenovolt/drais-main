@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-02T15:59:49.653Z",
-  "last_commit": "c0b0e5806f1435605ef7b599ec8633f43bbe1f78",
+  "generated_at": "2027-01-02T16:41:33.531Z",
+  "last_commit": "5d369f819ab766b42614f1036a99d1600437a5a8",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11607,7 +11607,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.36",
+      "date": "2027-01-02",
+      "release_type": "patch",
+      "title": "Own key for every machine, safer uploads, careful start for new roles, updated packages",
+      "changes": [
+        {
+          "category": "SECURITY",
+          "description": "Own key for every machine, safer uploads, careful start for new roles, updated packages"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.35"
+  "app_version": "2.54.36"
 }

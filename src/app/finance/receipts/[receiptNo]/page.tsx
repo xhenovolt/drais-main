@@ -93,8 +93,9 @@ export default function ReceiptPage({ params }: { params: Promise<{ receiptNo: s
         {/* QR + verification + signatures */}
         <div className="mt-6 flex items-end justify-between gap-6">
           <div className="text-center">
-            {origin ? <QRCodeSVG value={verifyUrl} size={96} /> : <div className="w-24 h-24 bg-slate-100" />}
-            <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1 justify-center"><ShieldCheck className="w-3 h-3" /> Scan to verify</p>
+            {/* Without a code the check would answer that a genuine receipt is not. */}
+            {!r.verify_token ? null : <>{origin ? <QRCodeSVG value={verifyUrl} size={96} /> : <div className="w-24 h-24 bg-slate-100" />}
+            <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1 justify-center"><ShieldCheck className="w-3 h-3" /> Scan to verify</p></>}
           </div>
           <div className="flex-1 grid grid-cols-2 gap-6 text-center text-xs text-slate-500">
             <div><div className="h-10 border-b border-slate-400" /><p className="mt-1">Bursar signature</p></div>
@@ -103,7 +104,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ receiptNo: s
         </div>
 
         <p className="mt-6 text-center text-[10px] text-slate-400">
-          This is a computer-generated receipt from DRAIS. Verify authenticity by scanning the QR code or visiting the verification link. Receipt No {r.receipt_no}.
+          This is a computer-generated receipt from DRAIS. {r.verify_token ? 'Verify authenticity by scanning the QR code or visiting the verification link. ' : ''}Receipt No {r.receipt_no}.
         </p>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { notInSchool } from '@/lib/auth/school-scope';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { getSessionSchoolId } from '@/lib/auth';
+import { sealPassword } from '@/lib/services/EncryptionUtil';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -106,7 +107,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     for (const field of [...allowedFields, ...dahuaFields]) {
       if (body[field] !== undefined) {
         updateFields.push(`${field} = ?`);
-        updateValues.push(body[field]);
+        updateValues.push(field === 'password' ? sealPassword(body[field]) : body[field]);
       }
     }
 

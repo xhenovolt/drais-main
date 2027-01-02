@@ -34,6 +34,7 @@
  *     enrolled: boolean
  *   }
  */
+import { sameSecret } from '@/lib/security/server-secret';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 
@@ -73,8 +74,7 @@ export async function POST(req: NextRequest) {
   // Auth: accept either a valid browser session OR the RELAY_KEY header for CLI/terminal use
   const session = await getSessionSchoolId(req);
   const relayKey = req.headers.get('x-relay-key') || '';
-  const validKey = process.env.RELAY_KEY || 'DRAIS-355DF9C35EB60899009C01DD948EAD14';
-  if (!session && relayKey !== validKey) {
+  if (!session && !sameSecret(relayKey, process.env.RELAY_KEY)) {
     return NextResponse.json({ error: 'Not authenticated. Pass a valid session cookie or X-Relay-Key header.' }, { status: 401 });
   }
 

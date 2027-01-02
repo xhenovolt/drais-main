@@ -29,7 +29,7 @@
  *   DRAIS_URL=https://sims.drais.pro \
  *     DEVICE_IP=192.168.1.197 \
  *     DEVICE_SN=GED7254601154 \
- *     RELAY_KEY=drais-relay-default-key \
+ *     RELAY_KEY=<the machine's key from DRAIS, Settings, Relay> \
  *     node zk-relay-agent.js
  * ══════════════════════════════════════════════════════════════
  */
@@ -62,7 +62,7 @@ async function runSetupWizard() {
   const url  = await ask('  DRAIS server URL      [https://sims.drais.pro]  : ') || 'https://sims.drais.pro';
   const ip   = await ask('  Fingerprint device IP  [192.168.1.197]           : ') || '192.168.1.197';
   const sn   = await ask('  Device serial number   [GED7254601154]           : ') || 'GED7254601154';
-  const key  = await ask('  Relay key              [drais-relay-default-key] : ') || 'drais-relay-default-key';
+  const key  = await ask('  Relay key              (DRAIS: Settings, Relay) : ');
   rl.close();
 
   const cfg = { drais_url: url, device_ip: ip, device_sn: sn, relay_key: key, device_port: 4370, poll_ms: 2000 };
