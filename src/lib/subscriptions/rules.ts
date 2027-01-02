@@ -120,3 +120,18 @@ export function perMonth(r: { billed?: unknown; billed_from?: unknown; billed_to
   const months = CYCLE_MONTHS[String(r.billing_cycle)]; const price = Number(r.price);
   return months && price > 0 ? Math.round(price / months) : null;
 }
+
+export interface SchoolBilling { periods: Array<[string, string]>; paid: number; owes: Array<{ id: number; amount: number; due: string | null }> }
+/** For each school: the periods it paid for in full, all it has paid, and what is open on its invoices. Free invoices are no paid period. */
+export function billingBySchool(invoices: Array<{ id: unknown; school_id: unknown; period_start?: unknown; period_end?: unknown; amount: unknown; due_date?: unknown; paid_at?: unknown; paid: unknown }>): Map<number, SchoolBilling> {
+  const out = new Map<number, SchoolBilling>();
+  for (const i of invoices) {
+    const school = Number(i.school_id); const b = out.get(school) ?? { periods: [], paid: 0, owes: [] }; out.set(school, b);
+    const amount = Number(i.amount); const paid = Number(i.paid); const from = dayOf(i.period_start); const to = dayOf(i.period_end);
+    const done = amount > 0 && (!!i.paid_at || paid >= amount);
+    b.paid += paid;
+    if (done && from && to && to >= from) b.periods.push([from, to]);
+    if (!done && amount > paid) b.owes.push({ id: Number(i.id), amount: Math.round((amount - paid) * 100) / 100, due: dayOf(i.due_date) });
+  }
+  return out;
+}

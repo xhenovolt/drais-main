@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addDays, addMonths, blockedWhileExpired, dayOf, daysBetween, noticeStage, perMonth, planStartsNow, renewal, schoolState, today } from '../rules.ts';
+import { addDays, addMonths, billingBySchool, blockedWhileExpired, dayOf, daysBetween, noticeStage, perMonth, planStartsNow, renewal, schoolState, today } from '../rules.ts';
 import { classifyPlan } from '../../subscription.ts';
 import { onlinePriceError } from '../../control/subscriptions.ts';
 import { fit, noticeText } from '../service.ts';
@@ -105,4 +105,11 @@ describe('what a subscription brings in each month', () => {
     assert.equal(perMonth(inv(0, '2027-01-01', '2028-01-01')), 100000); assert.equal(perMonth(inv(900000, null, null)), 100000);
     assert.equal(perMonth({ price: 1000000, billing_cycle: 'one_time' }), null); assert.equal(perMonth({ price: null, billing_cycle: 'annual' }), null); assert.equal(perMonth({}), null);
   });
+});
+
+it('what each school paid for and owes', () => {
+  const i = (id, amount, paid, more = {}) => ({ id, school_id: '7', period_start: '2027-01-01', period_end: '2027-12-31', amount, paid, due_date: '2027-01-08', paid_at: null, ...more });
+  const b = billingBySchool([i(1, '900.00', '900.00'), i(2, 500, 200), i(3, 300, 0, { paid_at: '2027-01-02' }), i(4, 0, 0), i(5, 50, 50, { period_start: null, period_end: null }), { ...i(6, 10, 0, { due_date: null }), school_id: 8 }]);
+  assert.deepEqual(b.get(7), { periods: [['2027-01-01', '2027-12-31'], ['2027-01-01', '2027-12-31']], paid: 1150, owes: [{ id: 2, amount: 300, due: '2027-01-08' }] });
+  assert.deepEqual(b.get(8).owes, [{ id: 6, amount: 10, due: null }]);
 });

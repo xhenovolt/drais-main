@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T19:20:10.049Z",
-  "last_commit": "3081e2633d1c3294990208a13c0b8ed3a05672a0",
+  "generated_at": "2027-01-02T09:56:10.323Z",
+  "last_commit": "f6c67d9f44a3b8d4e125652d125daec0998050c8",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11542,7 +11542,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.31",
+      "date": "2027-01-02",
+      "release_type": "patch",
+      "title": "The subscription list for the control panel and Jeton now also has the periods each school paid for, what it has paid in all, and its open invoices. Jeton uses it for its company reports.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "The subscription list for the control panel and Jeton now also has the periods each school paid for, what it has paid in all, and its open invoices. Jeton uses it for its company reports."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.30"
+  "app_version": "2.54.31"
 }

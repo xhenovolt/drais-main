@@ -10,7 +10,7 @@ import { query } from '@/lib/control/db';
 import { denied, requireControl, schoolInScope } from '@/lib/control/guard';
 import { setSetting } from '@/lib/control/platform-settings';
 import { ensurePaymentSchema } from '@/lib/payments/schema';
-import { perMonth, schoolState, today, LONG_EXPIRED_DAYS } from '@/lib/subscriptions/rules';
+import { billingBySchool, perMonth, schoolState, today, LONG_EXPIRED_DAYS } from '@/lib/subscriptions/rules';
 import { ensureSubscriptionSchema } from '@/lib/subscriptions/schema';
 import { SWITCHES, switchOn, type Switch } from '@/lib/subscriptions/service';
 
@@ -29,6 +29,11 @@ export async function GET(req: NextRequest) {
        LEFT JOIN (SELECT i.school_id, i.plan_code, i.period_start, i.period_end, IF(i.subscription_amount > 0, i.subscription_amount, GREATEST(0, i.amount - COALESCE(i.installation_amount, 0))) AS billed
                     FROM platform_invoices i JOIN (SELECT school_id, MAX(id) AS id FROM platform_invoices WHERE voided = 0 AND currency = 'UGX' AND period_end IS NOT NULL GROUP BY school_id) n ON n.id = i.id) b ON b.school_id = s.id AND b.plan_code = s.subscription_plan
       WHERE s.deleted_at IS NULL AND (s.status IS NULL OR s.status <> 'archived') ORDER BY s.name`, []) as any[];
+  // What each school paid for and still owes, for the company reports in Jeton.
+  const billing = billingBySchool(await query(
+    `SELECT i.id, i.school_id, i.period_start, i.period_end, i.amount, i.due_date, i.paid_at, COALESCE(p.paid, 0) AS paid
+       FROM platform_invoices i LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid FROM platform_payments GROUP BY invoice_id) p ON p.invoice_id = i.id
+      WHERE i.voided = 0 AND i.currency = 'UGX' ORDER BY i.id`, []) as any[]);
   const day = today();
   const on = await Promise.all(SWITCHES.map(switchOn));
   return NextResponse.json({
@@ -36,7 +41,7 @@ export async function GET(req: NextRequest) {
     schools: rows.filter((r) => schoolInScope(g.user, r.id)).map((r) => {
       const s = schoolState(r, day);
       return {
-        id: Number(r.id), name: r.name, plan: r.plan_name ?? r.subscription_plan, nextPlan: r.next_plan && r.next_plan !== r.subscription_plan ? r.next_plan : null, lastPaid: r.last_paid, perMonth: perMonth(r), ...s,
+        id: Number(r.id), name: r.name, plan: r.plan_name ?? r.subscription_plan, nextPlan: r.next_plan && r.next_plan !== r.subscription_plan ? r.next_plan : null, lastPaid: r.last_paid, perMonth: perMonth(r), ...(billing.get(Number(r.id)) ?? { periods: [], paid: 0, owes: [] }), ...s,
         longExpired: s.state === 'expired' && s.daysLeft != null && -s.daysLeft >= LONG_EXPIRED_DAYS,
       };
     }),
