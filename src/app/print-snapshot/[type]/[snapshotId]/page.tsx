@@ -377,6 +377,8 @@ export default function PrintSnapshotPage({ params }: PageProps) {
         }
         @media print {
           .no-print { display: none !important; }
+          /* The app's own tinted background must not fill the rest of a sheet. */
+          html, body { background: #fff !important; }
         }
         /* Screen-only viewport — centre the page like the editor canvas
            so the operator's screen view matches what they'll see when

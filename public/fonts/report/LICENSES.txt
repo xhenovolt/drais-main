@@ -1,0 +1,15 @@
+== cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+== dancing-script: Copyright 2016 The Dancing Script Project Authors (https://github.com/googlefonts/DancingScript), with Reserved Font Name 'Dancing Script'.
+== eb-garamond: Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
+== great-vibes: Copyright 2015 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)
+== inter: Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+== lato: Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato"
+== merriweather: Copyright 2020 The Merriweather Project Authors (https://github.com/EbenSorkin/Merriweather4) with Reserved Font Name "Merriweather".
+== montserrat: Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)
+== nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+== oswald: Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+== playfair-display: Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display"
+== poppins: Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+== quicksand: Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily), with Reserved Font Name “Quicksand”.
+== roboto: Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)
+All of these fonts are licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).

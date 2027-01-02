@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-02T12:22:06.909Z",
-  "last_commit": "442cfb43b49e535ea15ef26e46c99f8785280387",
+  "generated_at": "2027-01-02T13:10:19.402Z",
+  "last_commit": "e016c8eaee810a26bae022f3bc50246344ecc02e",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11568,7 +11568,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.33",
+      "date": "2027-01-02",
+      "release_type": "patch",
+      "title": "Report designer: drag, resize and place anything; side by side; ready looks, colour sets, fonts, page frames, charts, cards, drawings, colour by mark",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Report designer: drag, resize and place anything; side by side; ready looks, colour sets, fonts, page frames, charts, cards, drawings, colour by mark"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.32"
+  "app_version": "2.54.33"
 }

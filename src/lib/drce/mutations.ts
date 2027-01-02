@@ -10,6 +10,7 @@ import {
   enableMultiPage, addPage, deletePage, reorderPages, setPageProp, addSectionToPage,
 } from './pages';
 import { arabizeDocumentText } from './arabic';
+import { placeSection, freeSection, releaseSection, insertSection, findInTree, parentOf, takeOut } from './layout';
 
 /**
  * Recursive helpers — needed for Phase C containers so mutations work uniformly
@@ -63,7 +64,22 @@ function patchSections(
   return {
     ...doc,
     sections: top,
-    pages: doc.pages.map(p => ({ ...p, sections: fn(p.sections ?? []) })),
+    pages: doc.pages.map(p => ({
+      ...p,
+      sections: fn(p.sections ?? []),
+      // A page's own header and footer are sections too — edits must reach them.
+      ...(p.pageHeader ? { pageHeader: fn([p.pageHeader])[0] } : {}),
+      ...(p.pageFooter ? { pageFooter: fn([p.pageFooter])[0] } : {}),
+    })),
+  };
+}
+
+/** Apply a change to every list of drawings; lists without a change keep their identity. */
+function patchShapes(doc: DRCEDocument, fn: (arr: DRCEShape[]) => DRCEShape[]): DRCEDocument {
+  return {
+    ...doc,
+    shapes: fn(doc.shapes ?? []),
+    ...(doc.pages ? { pages: doc.pages.map(p => (p.shapes?.length ? { ...p, shapes: fn(p.shapes) } : p)) } : {}),
   };
 }
 
@@ -73,6 +89,31 @@ function patchSections(
  */
 export function applyMutation(doc: DRCEDocument, mutation: DRCEMutation): DRCEDocument {
   switch (mutation.type) {
+    case 'BATCH':
+      return mutation.mutations.reduce(applyMutation, doc);
+
+    case 'PLACE_SECTION':
+      return placeSection(doc, mutation.sectionId, mutation.targetId, mutation.side);
+
+    case 'FREE_SECTION':
+      return freeSection(doc, mutation.sectionId, mutation.x, mutation.y, mutation.w);
+
+    case 'RELEASE_SECTION':
+      return releaseSection(doc, mutation.sectionId);
+
+    case 'INSERT_SECTION':
+      return insertSection(doc, mutation.section, mutation.targetId, mutation.side);
+
+    case 'SET_FRAME': {
+      return patchSections(doc, arr => mapSectionsDeep(arr, s => {
+        if (s.id !== mutation.sectionId) return s;
+        if (mutation.frame === null) { const { frame: _f, ...rest } = s; return rest as typeof s; }
+        const next = { ...(s.frame ?? {}), ...mutation.frame } as Record<string, unknown>;
+        for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === '') delete next[k];
+        return { ...s, frame: Object.keys(next).length ? next : undefined } as typeof s;
+      }));
+    }
+
     case 'SET_META': {
       return {
         ...doc,
@@ -158,6 +199,10 @@ export function applyMutation(doc: DRCEDocument, mutation: DRCEMutation): DRCEDo
     }
 
     case 'DELETE_SECTION': {
+      // A row made by dropping sections side by side ends when one is left.
+      for (const list of [doc.sections ?? [], ...(doc.pages ?? []).map(p => p.sections ?? [])]) {
+        if (parentOf(list, mutation.sectionId)?.parent?.auto) return patchSections(doc, arr => (arr === list ? takeOut(arr, mutation.sectionId) : arr));
+      }
       // P5 — search-and-remove across top-level AND every page; renumber per array.
       return patchSections(doc, arr => filterSectionsDeep(arr, s => s.id !== mutation.sectionId));
     }
@@ -199,8 +244,14 @@ export function applyMutation(doc: DRCEDocument, mutation: DRCEMutation): DRCEDo
       const stripped = patchSections(doc, arr =>
         filterSectionsDeep(arr, s => s.id !== mutation.sectionId));
 
-      // Re-insert. targetContainerId === null → top level of the current doc.
+      // Re-insert. targetContainerId === null → top level of the page it came
+      // from. (It used to go to doc.sections even for a multi-page document,
+      // which no page shows, so the section disappeared.)
       if (mutation.targetContainerId === null) {
+        const home = (doc.pages ?? []).find(p => findInTree(p.sections ?? [], mutation.sectionId));
+        if (home) {
+          return { ...stripped, pages: stripped.pages!.map(p => (p.id === home.id ? { ...p, sections: insertInto(p.sections ?? []) } : p)) };
+        }
         return { ...stripped, sections: insertInto(stripped.sections ?? []) };
       }
       // Otherwise insert under the matched container, wherever it lives.
@@ -379,21 +430,35 @@ export function applyMutation(doc: DRCEDocument, mutation: DRCEMutation): DRCEDo
       }));
     }
 
+    // Drawings live on the document (page 1, as always) or on a later page's own list.
     case 'ADD_SHAPE': {
+      const at = (doc.pages ?? []).findIndex(p => p.id === mutation.pageId);
+      if (at > 0) {
+        return { ...doc, pages: doc.pages!.map((p, i) => (i === at ? { ...p, shapes: [...(p.shapes ?? []), mutation.shape] } : p)) };
+      }
       return { ...doc, shapes: [...(doc.shapes ?? []), mutation.shape] };
     }
 
     case 'UPDATE_SHAPE': {
-      return {
-        ...doc,
-        shapes: (doc.shapes ?? []).map(s =>
-          s.id === mutation.id ? { ...s, ...mutation.updates } as DRCEShape : s
-        ),
-      };
+      return patchShapes(doc, arr => arr.map(s =>
+        s.id === mutation.id ? { ...s, ...mutation.updates } as DRCEShape : s));
     }
 
     case 'DELETE_SHAPE': {
-      return { ...doc, shapes: (doc.shapes ?? []).filter(s => s.id !== mutation.id) };
+      return patchShapes(doc, arr => arr.filter(s => s.id !== mutation.id));
+    }
+
+    case 'ORDER_SHAPE': {
+      return patchShapes(doc, arr => {
+        const i = arr.findIndex(s => s.id === mutation.id);
+        if (i < 0) return arr;
+        const out = arr.slice();
+        const [it] = out.splice(i, 1);
+        const at = mutation.to === 'front' ? out.length : mutation.to === 'back' ? 0
+          : mutation.to === 'up' ? Math.min(out.length, i + 1) : Math.max(0, i - 1);
+        out.splice(at, 0, it);
+        return out;
+      });
     }
 
     case 'SET_COMMENT_RULES': {

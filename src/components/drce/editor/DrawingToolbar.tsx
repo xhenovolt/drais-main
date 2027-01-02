@@ -7,16 +7,17 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type { DrawTool } from '../canvas/ShapeCanvas';
+import { uploadPicture } from './upload';
 import {
   MousePointer2, MoveUpRight, Minus, Square, Circle, Type, Trash2,
   Triangle, Diamond, Star, Pentagon, Hexagon, Shapes, ChevronDown,
-  Search, PenTool, Spline, Sparkles, Image as ImageIcon, Loader2,
+  Search, PenTool, Spline, Image as ImageIcon, Loader2,
   QrCode, Barcode,
 } from 'lucide-react';
 
 // ── Categorized shape catalogue ────────────────────────────────────────────
 
-type Group = 'basic' | 'polygon_star' | 'banner_badge' | 'custom_vector' | 'codes';
+type Group = 'basic' | 'polygon_star' | 'custom_vector' | 'codes';
 
 interface ShapeEntry {
   id:        DrawTool;
@@ -25,8 +26,6 @@ interface ShapeEntry {
   icon:      React.ReactNode;
   group:     Group;
   keywords?: string[];
-  /** Marked when the tool is registered but its drawing UX hasn't landed yet. */
-  preview?:  boolean;
 }
 
 const ENTRIES: ShapeEntry[] = [
@@ -43,12 +42,11 @@ const ENTRIES: ShapeEntry[] = [
   { id: 'hexagon',  label: 'Hexagon',   shortcut: '6', icon: <Hexagon  size={16} />, group: 'polygon_star' },
   { id: 'star',     label: 'Star',      shortcut: '*', icon: <Star     size={16} />, group: 'polygon_star', keywords: ['rating'] },
 
-  // Banners & badges (real ribbon/badge/wave primitives land alongside the path engine).
-  { id: 'rect',     label: 'Ribbon',    icon: <Sparkles size={16} />, group: 'banner_badge', preview: true, keywords: ['banner', 'header'] },
+  // Ribbons, badges, hearts and the rest are ready-made in the Add panel.
 
-  // Custom vectors (drawing UX lands in commit 2)
-  { id: 'pen',      label: 'Pen Tool',          icon: <PenTool size={16} />, group: 'custom_vector', preview: true, keywords: ['bezier', 'path', 'vector'] },
-  { id: 'polygon',  label: 'Custom Polygon',    icon: <Spline  size={16} />, group: 'custom_vector', preview: true, keywords: ['path', 'lasso'] },
+  // Free drawing
+  { id: 'pen',      label: 'Pen Tool',          icon: <PenTool size={16} />, group: 'custom_vector', keywords: ['bezier', 'path', 'vector'] },
+  { id: 'polygon',  label: 'Custom Polygon',    icon: <Spline  size={16} />, group: 'custom_vector', keywords: ['path', 'lasso'] },
 
   // Codes — anti-forgery + scannable elements.
   { id: 'qrcode',   label: 'QR code',           icon: <QrCode  size={16} />, group: 'codes', keywords: ['qr', 'scan', 'verification', 'anti-forge'] },
@@ -58,7 +56,6 @@ const ENTRIES: ShapeEntry[] = [
 const GROUPS: { id: Group; label: string }[] = [
   { id: 'basic',          label: 'Basic geometrics' },
   { id: 'polygon_star',   label: 'Polygons & stars' },
-  { id: 'banner_badge',   label: 'Banners & badges' },
   { id: 'custom_vector',  label: 'Custom vectors' },
   { id: 'codes',          label: 'Codes (QR / Barcode)' },
 ];
@@ -71,9 +68,11 @@ interface Props {
   selectedShapeId:  string | null;
   onToolChange:     (t: DrawTool) => void;
   onDeleteShape:    () => void;
+  /** More controls shown at the right end. */
+  children?:        React.ReactNode;
 }
 
-export function DrawingToolbar({ activeTool, selectedShapeId, onToolChange, onDeleteShape, onAddImage }: Props) {
+export function DrawingToolbar({ activeTool, selectedShapeId, onToolChange, onDeleteShape, onAddImage, children }: Props) {
   const [shapesOpen, setShapesOpen] = useState(false);
   const [filter, setFilter]         = useState('');
   const panelRef = useRef<HTMLDivElement>(null);
@@ -84,12 +83,8 @@ export function DrawingToolbar({ activeTool, selectedShapeId, onToolChange, onDe
     if (!onAddImage) return;
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('folder', 'drais/drce-images');
-      const res = await fetch('/api/upload', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (data?.success && data.url) onAddImage(data.url);
+      const url = await uploadPicture(file);
+      if (url) onAddImage(url);
     } finally {
       setUploading(false);
     }
@@ -179,19 +174,16 @@ export function DrawingToolbar({ activeTool, selectedShapeId, onToolChange, onDe
                           key={`${e.group}-${e.id}-${i}`}
                           type="button"
                           onClick={() => { onToolChange(e.id); setShapesOpen(false); setFilter(''); }}
-                          title={e.preview ? `${e.label} — preview` : e.label + (e.shortcut ? ` (${e.shortcut})` : '')}
+                          title={e.label + (e.shortcut ? ` (${e.shortcut})` : '')}
                           className={[
                             'relative flex flex-col items-center justify-center gap-1 py-2 rounded-lg border text-[11px] font-medium transition-colors',
-                            activeTool === e.id && !e.preview
+                            activeTool === e.id
                               ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
                               : 'border-transparent hover:border-gray-200 dark:hover:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-600 dark:text-gray-300',
                           ].join(' ')}
                         >
                           {e.icon}
                           <span className="truncate w-full text-center px-1">{e.label}</span>
-                          {e.preview && (
-                            <span className="absolute top-0.5 right-0.5 text-[8px] uppercase font-bold bg-amber-400 text-amber-900 rounded-sm px-1 py-px leading-none">soon</span>
-                          )}
                         </button>
                       ))}
                     </div>
@@ -248,13 +240,14 @@ export function DrawingToolbar({ activeTool, selectedShapeId, onToolChange, onDe
 
       <div className="flex-1" />
 
-      <span className="text-[10px] text-gray-400 hidden md:inline-flex items-center gap-1">
+      <span className="text-[10px] text-gray-400 hidden xl:inline-flex items-center gap-1">
         {activeTool === 'select'
-          ? 'Click to select · Double-click text to edit'
+          ? 'Drag to move · Shift-click to pick several · Double-click words to change them'
           : (activeTool === 'pen' || activeTool === 'polygon')
-            ? <><Sparkles size={11} className="text-amber-500" /> {activeTool === 'pen' ? 'Pen Tool — drawing lands in the next update.' : 'Custom Polygon — drawing lands in the next update.'}</>
+            ? (activeTool === 'pen' ? 'Click to add points, hold and drag for a curve · Enter to finish · Esc to stop' : 'Click each corner · click the first one to close · Esc to stop')
             : `Click and drag to draw · ${activeTool}`}
       </span>
+      {children}
     </div>
   );
 }

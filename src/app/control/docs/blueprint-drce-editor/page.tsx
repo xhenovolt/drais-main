@@ -63,8 +63,8 @@ export default function Page() {
 
       <Source path="src/components/drce/editor/useDRCEEditor.ts">126 lines. Read this one in full — it is the core of the editor.</Source>
 
-      <pre><code>{`const MAX_HISTORY = 30;
-const COALESCE_MS = 250;
+      <pre><code>{`const MAX_HISTORY = 100;
+const COALESCE_MS = 500;
 
 interface EditorState {
   history:    DRCEDocument[];   // snapshots, newest at index
@@ -87,21 +87,19 @@ interface EditorState {
       <Box kind="warning" title="Without it, a one-second drag erases your entire undo history">
         <p>
           A free-drag commits roughly <strong>60 mutations per second</strong> (one per animation frame). With
-          a 30-step window, one second of dragging fills history completely and pushes out every prior edit.
+          a 100-step window, two seconds of dragging fill history completely and push out every prior edit.
         </p>
         <p>
-          So successive <code>SET_SECTION_STYLE</code> mutations on the <em>same</em> section within 250ms{' '}
-          <strong>overwrite the head of history</strong> instead of appending. The coalesced entry holds the
-          final position, so a single undo rewinds the whole drag — which is what a user expects anyway.
+          Dragging on the page therefore never touches history until the mouse is let go: <code>Stage</code>{' '}
+          draws the change from a live copy and sends <strong>one</strong> mutation at the end. Sliders, colour
+          pickers and arrow keys still send many; successive changes of the <em>same value</em> within 500ms{' '}
+          <strong>overwrite the head of history</strong>, so a single undo takes back the whole movement.
         </p>
       </Box>
 
-      <pre><code>{`function coalesceKey(m: DRCEMutation) {
-  // Only the high-frequency drag/resize mutations coalesce. Add, delete,
-  // reorder and typing each deserve their own undo step.
-  if (m.type !== 'SET_SECTION_STYLE') return null;
-  return { type: m.type, targetId: m.sectionId };
-}`}</code></pre>
+      <pre><code>{`mutate(mutation);              // joins only with the same value of the same thing
+mutate(mutation, 'nudge/' + id) // the caller names what may join, e.g. arrow keys
+// Add, delete, reorder and place each keep their own undo step.`}</code></pre>
 
       <p>
         Note what is <em>not</em> coalesced. Coalescing everything would merge unrelated edits into one undo
@@ -158,13 +156,16 @@ clipboard    // JSON snapshot for cut/copy/paste`}</code></pre>
       <Diagram>
 {`  DRCEEditor                     shell, keyboard, save
     ├ PageNavigator              multi-page documents
-    ├ SectionListPanel           tree — add, reorder, nest
-    ├ canvas + SelectionLayer    render + selection handles
-    ├ ContextualToolbar          anchored to primaryId
+    ├ AddPanel                   everything that can be dragged onto the page
+    ├ SectionListPanel           "On this page": tree, order, nest, hide
+    ├ stage/Stage                the page: pick, drag, resize, turn, type
+    │   └ stage/StageToolbar     small bar above what is picked
     ├ PropertiesPanel            per-type; the 2,468-line one
     │   ├ ShapePropertiesPanel
     │   ├ TablePropertiesPanel
-    │   ├ TypographyPopover
+    │   ├ DesignPanel            looks, colours, fonts, page frame
+    │   ├ FramePanel             box, letters, size — same for every section
+    │   ├ MorePanels             picture, chart, cards, table looks, colour rules
     │   ├ VariablePicker         {student.fullName | upper}
     │   └ VisibilityRuleEditor   the shared rule tree
     ├ VersionHistoryDrawer       server-side versions
@@ -174,7 +175,9 @@ clipboard    // JSON snapshot for cut/copy/paste`}</code></pre>
       <Table
         head={['Piece', 'Why it is separate']}
         rows={[
-          [<code>SectionListPanel</code>, <>Structure and canvas are different mental tasks. Reordering by dragging a tree is far easier than dragging on a canvas.</>],
+          [<code>Stage</code>, <>Reads every position off the drawn page (<code>getBoundingClientRect</code> divided by the zoom), so handles are right at any zoom and for nested sections. It never draws report content itself: that is always <code>DRCEDocumentRenderer</code>.</>],
+          [<code>section.frame</code>, <>Place, size and look of any section live in one optional object (<code>lib/drce/frame.ts</code>). A section without it prints exactly as it did before frames existed.</>],
+          [<code>SectionListPanel</code>, <>Structure and canvas are different mental tasks. Some people find the list easier than the page, and a hidden section can only be found there.</>],
           [<code>PropertiesPanel</code>, <>Splits by selected type. At 2,468 lines it is the file most in need of further decomposition — treat it as a warning, not a model.</>],
           [<code>VariablePicker</code>, <>Nobody memorises the binding syntax. The picker <em>is</em> the documentation for the expression language.</>],
           [<code>VisibilityRuleEditor</code>, <>Builds the same <code>VisibilityRule</code> tree used by comment rules, CAFE promotion and issuance eligibility. <strong>One rule language in DRAIS, not four.</strong></>],

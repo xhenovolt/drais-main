@@ -38,7 +38,7 @@ export function NarrativeBlockSection({ section, ctx }: Props) {
 export function defaultNarrativeBlock(): Omit<DRCESection, 'id' | 'order'> {
   return {
     type: 'narrative_block', visible: true,
-    content: { text: 'Narrative summary — bind to any path, e.g. {comments.headTeacher} or {student.fullName} has demonstrated …' },
+    content: { text: 'Write here. For example: {student.firstName} has worked hard this term.' },
     style: {
       background: '#f9fafb', color: '#1f2937', fontSize: 12, fontStyle: 'italic',
       textAlign: 'left', padding: '10px 14px', borderLeft: '3px solid #6366f1',

@@ -28,7 +28,13 @@ export function nodesToPathD(nodes: DRCEPathNode[], closed: boolean): string {
       parts.push(`L ${n.x.toFixed(2)} ${n.y.toFixed(2)}`);
     }
   }
-  if (closed && nodes.length > 1) parts.push('Z');
+  if (closed && nodes.length > 1) {
+    // The side that closes the drawing bends like every other side.
+    const last = nodes[nodes.length - 1], first = nodes[0];
+    const out = last.cpOutX != null && last.cpOutY != null, into = first.cpInX != null && first.cpInY != null;
+    if (out || into) parts.push(`C ${(out ? last.cpOutX! : last.x).toFixed(2)} ${(out ? last.cpOutY! : last.y).toFixed(2)}, ${(into ? first.cpInX! : first.x).toFixed(2)} ${(into ? first.cpInY! : first.y).toFixed(2)}, ${first.x.toFixed(2)} ${first.y.toFixed(2)}`);
+    parts.push('Z');
+  }
   return parts.join(' ');
 }
 

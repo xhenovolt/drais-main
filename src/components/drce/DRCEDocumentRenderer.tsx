@@ -19,6 +19,11 @@ import { resolveAssessmentForSection } from '@/lib/drce/assessmentUtils';
 import { isNurseryClassName } from '@/lib/reports/canonical-report-engine';
 import { inferDocumentDirection, inferDocumentLanguage } from '@/lib/drce/arabic';
 import { MediaImg } from '@/components/media/MediaImg';
+import { frameCss } from '@/lib/drce/frame';
+import { fontFacesFor } from '@/lib/drce/fonts';
+import { resolveExpression } from '@/lib/drce/computed/resolveExpression';
+import { PageBackdrop } from './PageBackdrop';
+import { FrameBody } from './FrameBody';
 
 interface Props {
   document: DRCEDocument;
@@ -74,7 +79,8 @@ function renderSection(
 
   const node = plugin.Render({
     section,
-    theme,
+    // Some sections write the page font on themselves, so a section's own font goes through the theme too.
+    theme: section.frame?.font ? { ...theme, fontFamily: section.frame.font } : theme,
     dataCtx: sectionDataCtx,
     renderCtx: renderCtx as unknown as { language?: 'en' | 'ar'; [k: string]: unknown },
     onCellChange,
@@ -83,6 +89,9 @@ function renderSection(
   // The registry's Render returns `unknown` to keep /lib React-free; cast at the call site.
   return <React.Fragment key={section.id}>{node as React.ReactNode}</React.Fragment>;
 }
+
+/** Leave out what is not set, so a border drawn side by side never mixes with one drawn whole. */
+const setOnly = (css: React.CSSProperties) => Object.fromEntries(Object.entries(css).filter(([, v]) => v !== undefined)) as React.CSSProperties;
 
 function getSectionWrapperStyle(section: DRCESection, isSelected: boolean, isInteractive: boolean): React.CSSProperties {
   const sectionStyle = (section as { style?: Record<string, unknown> }).style ?? {};
@@ -171,6 +180,9 @@ function DRCEDocumentRendererInner({
   if (!renderCtx) { console.error('[DRCEDocumentRenderer] renderCtx is missing'); return null; }
 
   const { theme, watermark, sections, pages } = document;
+  const editor = renderCtx.editor === true;
+  // Only for documents that use one of the fonts DRAIS serves itself; '' otherwise.
+  const fontCss = React.useMemo(() => fontFacesFor(JSON.stringify(document)), [document]);
   const effectiveLanguage = renderCtx.language ?? inferDocumentLanguage(document);
   const effectiveDirection = renderCtx.isRTL === true ? 'rtl' : inferDocumentDirection(document, effectiveLanguage);
   const effectiveRenderCtx = React.useMemo(() => ({
@@ -190,9 +202,10 @@ function DRCEDocumentRendererInner({
   if (pages && pages.length) {
     return (
       <div className={className}>
+        {fontCss && <style dangerouslySetInnerHTML={{ __html: fontCss }} />}
         {pages.map((p, idx) => {
           // P2 — per-page visibility rule, evaluated against the same dataCtx.
-          if (!evaluateRule(p.visibilityRule, effectiveDataCtx) && !onSectionClick) return null;
+          if (!evaluateRule(p.visibilityRule, effectiveDataCtx) && !onSectionClick && !editor) return null;
           // Theme override: shallow merge so unset fields fall back to the
           // document-level theme. Most templates only override page size /
           // orientation per page.
@@ -230,8 +243,11 @@ function DRCEDocumentRendererInner({
                 overflow: 'hidden', // prevent absolute content from spilling
               }}
             >
+              <PageBackdrop theme={pageTheme} />
               {pageWM?.enabled && <WatermarkLayer watermark={pageWM} />}
-              <div style={{ position: 'relative', zIndex: 1 }}>
+              <StaticShapeLayer shapes={p.shapes ?? []} dataCtx={effectiveDataCtx} behind editor={editor} />
+              {idx === 0 && <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} behind editor={editor} />}
+              <div {...(editor ? { 'data-drce-flow': '1' } : {})} style={{ position: 'relative', zIndex: 1 }}>
                 {/* Phase L3 — per-page header section. Renders ABOVE the
                     page's regular sections. Operator authors any
                     DRCESection (header, banner, container, …) and it
@@ -285,8 +301,8 @@ function DRCEDocumentRendererInner({
                   previous code emitted document.shapes on every page,
                   causing decorative shapes to repeat). Watermarks are
                   intentionally per-page already. */}
-              <StaticShapeLayer shapes={p.shapes ?? []} dataCtx={effectiveDataCtx} />
-              {idx === 0 && <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} />}
+              <StaticShapeLayer shapes={p.shapes ?? []} dataCtx={effectiveDataCtx} editor={editor} />
+              {idx === 0 && <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} editor={editor} />}
             </div>
           );
         })}
@@ -306,58 +322,17 @@ function DRCEDocumentRendererInner({
       dir={effectiveDirection}
       lang={effectiveLanguage}
       className={className}
+      {...(editor ? { 'data-drce-page-id': '' } : {})}
     >
+      {fontCss && <style dangerouslySetInnerHTML={{ __html: fontCss }} />}
+      <PageBackdrop theme={theme} />
       {/* Watermark */}
-      {watermark?.enabled && (
-        <div
-          aria-hidden
-          style={{
-            position:  'absolute',
-            inset:     0,
-            display:   'flex',
-            alignItems:    watermark.position === 'center' ? 'center' : 'flex-start',
-            justifyContent: watermark.position === 'center' ? 'center' : 'flex-start',
-            pointerEvents: 'none',
-            zIndex: 0,
-            overflow: 'hidden',
-          }}
-        >
-          {watermark.type === 'text' ? (
-            <span style={{
-              color:       watermark.color,
-              fontSize:    watermark.fontSize,
-              opacity:     watermark.opacity,
-              transform:   `rotate(${watermark.rotation}deg)`,
-              fontWeight:  'bold',
-              userSelect:  'none',
-              whiteSpace:  'nowrap',
-            }}>
-              {watermark.content}
-            </span>
-          ) : watermark.type === 'qrcode' ? (
-            <div style={{ opacity: watermark.opacity, transform: `rotate(${watermark.rotation}deg)` }}>
-              <QRCodeSVG
-                value={watermark.content || 'https://drais.app'}
-                size={watermark.fontSize ?? 120}
-              />
-            </div>
-          ) : watermark.imageUrl ? (
-            <MediaImg
-              src={watermark.imageUrl}
-              alt={watermark.content}
-              style={{
-                opacity:   watermark.opacity,
-                transform: `rotate(${watermark.rotation}deg)`,
-                maxWidth:  '60%',
-                maxHeight: '60%',
-              }}
-            />
-          ) : null}
-        </div>
-      )}
+      {watermark?.enabled && <WatermarkLayer watermark={watermark} />}
+
+      <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} behind editor={editor} />
 
       {/* Sections — memoised per-section so untouched ones skip re-render. */}
-      <div style={{ position: 'relative', zIndex: 1 }}>
+      <div {...(editor ? { 'data-drce-flow': '1' } : {})} style={{ position: 'relative', zIndex: 1 }}>
         {sorted.map(section => (
           <MemoSection
             key={section.id}
@@ -378,7 +353,7 @@ function DRCEDocumentRendererInner({
           We render them as a passive SVG layer above the sections so they
           appear identically in editor preview AND in renderToStaticMarkup
           output for /print. Interactive shape editing remains in ShapeCanvas. */}
-      <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} />
+      <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} editor={editor} />
     </div>
   );
 }
@@ -387,65 +362,128 @@ function DRCEDocumentRendererInner({
 // StaticShapeLayer — read-only SVG for legacy `document.shapes[]`.
 // Pure: no listeners, no state. Works under renderToStaticMarkup.
 // ─────────────────────────────────────────────────────────────────────────────
-/**
- * P5 — extracted so per-page watermark overrides reuse the same JSX as the
- * single-page watermark. Pure, deterministic, no React state.
- */
-function WatermarkLayer({ watermark }: { watermark: { enabled?: boolean; type?: string; content?: string; color?: string; fontSize?: number; opacity?: number; rotation?: number; position?: string; imageUrl?: string } }) {
+/** One watermark for both the single-page and the per-page path. Pure. */
+function WatermarkLayer({ watermark }: { watermark: { enabled?: boolean; type?: string; content?: string; color?: string; fontSize?: number; opacity?: number; rotation?: number; position?: string; imageUrl?: string | null } }) {
   if (!watermark?.enabled) return null;
   const rot = watermark.rotation ?? 0;
+  const pos = watermark.position ?? 'center';
+  const mark = watermark.type === 'text' ? (
+    <span style={{
+      color: watermark.color, fontSize: watermark.fontSize,
+      opacity: watermark.opacity, transform: `rotate(${rot}deg)`,
+      fontWeight: 'bold', userSelect: 'none', whiteSpace: 'nowrap',
+    }}>
+      {watermark.content}
+    </span>
+  ) : watermark.type === 'qrcode' ? (
+    <div style={{ opacity: watermark.opacity, transform: `rotate(${rot}deg)` }}>
+      <QRCodeSVG value={watermark.content || 'https://drais.app'} size={watermark.fontSize ?? 120} />
+    </div>
+  ) : watermark.imageUrl ? (
+    <MediaImg src={watermark.imageUrl} alt={watermark.content}
+      style={pos === 'tile'
+        ? { opacity: watermark.opacity, transform: `rotate(${rot}deg)`, width: 90, height: 90, objectFit: 'contain' }
+        : { opacity: watermark.opacity, transform: `rotate(${rot}deg)`, maxWidth: '60%', maxHeight: '60%' }} />
+  ) : null;
+
+  if (pos === 'tile') {
+    const size = watermark.type === 'text' ? Math.min(watermark.fontSize ?? 28, 40) : 90;
+    return (
+      <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignContent: 'space-around', justifyContent: 'space-around', gap: size }}>
+        {Array.from({ length: 24 }, (_, i) => (
+          <div key={i} style={{ flex: '0 0 auto' }}>
+            {watermark.type === 'text'
+              ? <div style={{ color: watermark.color, fontSize: size, opacity: watermark.opacity, transform: `rotate(${rot}deg)`, fontWeight: 'bold', whiteSpace: 'nowrap' }}>{watermark.content}</div>
+              : watermark.type === 'qrcode'
+                ? <div style={{ opacity: watermark.opacity, transform: `rotate(${rot}deg)` }}><QRCodeSVG value={watermark.content || 'https://drais.app'} size={size} /></div>
+                : mark}
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div
       aria-hidden
       style={{
         position: 'absolute', inset: 0, display: 'flex',
-        alignItems:     watermark.position === 'center' ? 'center' : 'flex-start',
-        justifyContent: watermark.position === 'center' ? 'center' : 'flex-start',
+        alignItems:     pos === 'center' ? 'center' : pos.startsWith('bottom') ? 'flex-end' : 'flex-start',
+        justifyContent: pos === 'center' ? 'center' : pos.endsWith('right') ? 'flex-end' : 'flex-start',
         pointerEvents: 'none', zIndex: 0, overflow: 'hidden',
       }}
     >
-      {watermark.type === 'text' ? (
-        <span style={{
-          color: watermark.color, fontSize: watermark.fontSize,
-          opacity: watermark.opacity, transform: `rotate(${rot}deg)`,
-          fontWeight: 'bold', userSelect: 'none', whiteSpace: 'nowrap',
-        }}>
-          {watermark.content}
-        </span>
-      ) : watermark.type === 'qrcode' ? (
-        <div style={{ opacity: watermark.opacity, transform: `rotate(${rot}deg)` }}>
-          <QRCodeSVG value={watermark.content || 'https://drais.app'} size={watermark.fontSize ?? 120} />
-        </div>
-      ) : watermark.imageUrl ? (
-        <MediaImg src={watermark.imageUrl} alt={watermark.content}
-          style={{ opacity: watermark.opacity, transform: `rotate(${rot}deg)`, maxWidth: '60%', maxHeight: '60%' }} />
-      ) : null}
+      {mark}
     </div>
   );
 }
 
-function StaticShapeLayer({ shapes, dataCtx }: { shapes: DRCEShape[]; dataCtx: DRCEDataContext }) {
+/**
+ * Draws the shapes. `behind` picks the ones meant to sit under the content.
+ * In the designer every shape also carries its id and takes the mouse, so what
+ * you click is exactly what prints.
+ */
+function StaticShapeLayer({ shapes: all, dataCtx, behind = false, editor = false }: { shapes: DRCEShape[]; dataCtx: DRCEDataContext; behind?: boolean; editor?: boolean }) {
+  const shapes = all.filter(s => Boolean(s.behind) === behind && !s.hidden);
   if (!shapes.length) return null;
   return (
     <svg
       aria-hidden
       style={{
         position: 'absolute', inset: 0, width: '100%', height: '100%',
-        pointerEvents: 'none', overflow: 'visible', zIndex: 5,
+        pointerEvents: 'none', overflow: 'visible', zIndex: behind ? 0 : 5,
       }}
     >
-      {shapes.map(s => <StaticShape key={s.id} shape={s} dataCtx={dataCtx} />)}
+      {shapes.map(s => editor
+        ? (
+          <g key={s.id} data-drce-shape-id={s.id} style={{ pointerEvents: 'auto', cursor: 'move' }}>
+            {(s.type === 'line' || s.type === 'arrow') && (
+              <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke="transparent" strokeWidth={Math.max(14, s.strokeWidth + 10)} />
+            )}
+            {s.type === 'image' && !resolveImageSrc(s, dataCtx) && (
+              <g>
+                <rect x={s.x} y={s.y} width={s.w} height={s.h} fill="rgba(99,102,241,0.08)" stroke="#a5b4fc" strokeDasharray="4 3" />
+                <text x={s.x + s.w / 2} y={s.y + s.h / 2} textAnchor="middle" dominantBaseline="middle" fontSize={10} fill="#6366f1">Picture</text>
+              </g>
+            )}
+            {s.type === 'text' && <rect x={s.x} y={s.y} width={s.w} height={s.h} fill="transparent" transform={s.rotation ? `rotate(${s.rotation} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined} />}
+            <StaticShape shape={s} dataCtx={dataCtx} />
+          </g>
+        )
+        : <StaticShape key={s.id} shape={s} dataCtx={dataCtx} />)}
     </svg>
   );
 }
 
+/** Wraps a shape with its optional shadow and gradient; returns it untouched when it has neither. */
 function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDataContext }) {
+  const grad = s.fill2 && 'fill' in s;
+  const shape = grad ? { ...s, fill: `url(#drce-fill-${s.id})` } as DRCEShape : s;
+  const body = <PlainShape shape={shape} dataCtx={dataCtx} />;
+  if (!grad && !s.shadow) return body;
+  const a = ((s.fillAngle ?? 90) * Math.PI) / 180;
+  const dx = Math.sin(a) / 2, dy = -Math.cos(a) / 2;
+  return (
+    <g style={s.shadow ? { filter: 'drop-shadow(0 3px 5px rgba(15,23,42,0.3))' } : undefined}>
+      {grad && (
+        <defs>
+          <linearGradient id={`drce-fill-${s.id}`} x1={0.5 - dx} y1={0.5 - dy} x2={0.5 + dx} y2={0.5 + dy}>
+            <stop offset="0" stopColor={(s as { fill: string }).fill} /><stop offset="1" stopColor={s.fill2} />
+          </linearGradient>
+        </defs>
+      )}
+      {body}
+    </g>
+  );
+}
+
+function PlainShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDataContext }) {
   switch (s.type) {
     case 'rect': {
       const tx = s.rotation ? `rotate(${s.rotation} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined;
       return (
         <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.radius} ry={s.radius}
           fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth}
+          strokeDasharray={s.dashed ? '6 4' : undefined}
           opacity={s.opacity} transform={tx} />
       );
     }
@@ -455,6 +493,7 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
       return (
         <ellipse cx={cx} cy={cy} rx={s.w / 2} ry={s.h / 2}
           fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth}
+          strokeDasharray={s.dashed ? '6 4' : undefined}
           opacity={s.opacity} transform={tx} />
       );
     }
@@ -489,7 +528,7 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
     }
     case 'text': {
       const tx = s.rotation ? `rotate(${s.rotation} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined;
-      const font = (s as unknown as { fontFamily?: string }).fontFamily ?? 'system-ui, sans-serif';
+      const font = s.fontFamily ?? 'system-ui, sans-serif';
       return (
         <g transform={tx}>
           {s.background && s.background !== 'transparent' && (
@@ -502,14 +541,15 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
               {...({ xmlns: 'http://www.w3.org/1999/xhtml' } as Record<string, string>)}
               style={{
                 width: '100%', height: '100%',
-                display: 'flex', alignItems: 'center',
+                display: 'flex', alignItems: s.vAlign === 'top' ? 'flex-start' : s.vAlign === 'bottom' ? 'flex-end' : 'center',
                 justifyContent: s.align === 'right' ? 'flex-end' : s.align === 'center' ? 'center' : 'flex-start',
                 fontSize: s.fontSize, color: s.color, fontFamily: font,
                 fontWeight: s.bold ? 700 : 400, fontStyle: s.italic ? 'italic' : 'normal',
-                textAlign: s.align, lineHeight: 1.2, padding: 2, whiteSpace: 'pre-wrap', overflow: 'hidden',
+                textAlign: s.align, lineHeight: s.lineHeight ?? 1.2, padding: 2, whiteSpace: 'pre-wrap', overflow: 'hidden',
+                letterSpacing: s.letterSpacing, textDecoration: s.underline ? 'underline' : undefined,
               }}
             >
-              {s.content}
+              {resolveExpression(s.content, dataCtx)}
             </div>
           </foreignObject>
         </g>
@@ -525,6 +565,7 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
       const tx = s.rotation ? `rotate(${s.rotation} ${cx} ${cy})` : undefined;
       return (
         <polygon points={pts} fill={s.fill} stroke={s.stroke}
+          strokeDasharray={s.dashed ? '6 4' : undefined}
           strokeWidth={s.strokeWidth} opacity={s.opacity} transform={tx} />
       );
     }
@@ -534,6 +575,7 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
       const tx = s.rotation ? `rotate(${s.rotation} ${cx} ${cy})` : undefined;
       return (
         <path d={d} fill={s.closed ? s.fill : 'none'} stroke={s.stroke}
+          strokeDasharray={s.dashed ? '6 4' : undefined}
           strokeWidth={s.strokeWidth} opacity={s.opacity} transform={tx} />
       );
     }
@@ -548,7 +590,8 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
                      : 'xMidYMid meet';
       const cl = s.cropLeft ?? 0, ct = s.cropTop ?? 0;
       const cr = s.cropRight ?? 0, cb = s.cropBottom ?? 0;
-      const hasCrop = cl + ct + cr + cb > 0;
+      const masked = s.mask === 'circle' || s.mask === 'rounded';
+      const hasCrop = cl + ct + cr + cb > 0 || masked;
       const clipId = `imgprint_clip_${s.id}`;
       const resolvedSrc = resolveImageSrc(s, dataCtx);
       if (!resolvedSrc) return null;
@@ -557,7 +600,9 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
           {hasCrop && (
             <defs>
               <clipPath id={clipId}>
-                <rect x={s.x} y={s.y} width={s.w} height={s.h} />
+                {s.mask === 'circle'
+                  ? <ellipse cx={cx} cy={cy} rx={s.w / 2} ry={s.h / 2} />
+                  : <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={masked ? Math.min(s.w, s.h) * 0.14 : undefined} />}
               </clipPath>
             </defs>
           )}
@@ -569,6 +614,9 @@ function StaticShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEDat
             preserveAspectRatio={preserve}
             clipPath={hasCrop ? `url(#${clipId})` : undefined}
           />
+          {!!s.borderWidth && (s.mask === 'circle'
+            ? <ellipse cx={cx} cy={cy} rx={s.w / 2} ry={s.h / 2} fill="none" stroke={s.borderColor ?? '#111827'} strokeWidth={s.borderWidth} />
+            : <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={masked ? Math.min(s.w, s.h) * 0.14 : undefined} fill="none" stroke={s.borderColor ?? '#111827'} strokeWidth={s.borderWidth} />)}
         </g>
       );
     }
@@ -846,7 +894,7 @@ function MemoSectionInner(p: MemoProps) {
   // hides for everyone; the rule layer narrows further per-learner.
   // Editor mode (onClick present) keeps the section visible so the author
   // can still select & edit a rule-hidden section.
-  const editorMode = Boolean(p.onClick);
+  const editorMode = Boolean(p.onClick) || p.renderCtx.editor === true;
   const ruleOk = editorMode
     ? true
     : evaluateRule(p.section.visibilityRule, p.dataCtx);
@@ -857,9 +905,9 @@ function MemoSectionInner(p: MemoProps) {
     <div
       data-drce-section-id={p.section.id}
       onClick={p.onClick ? () => p.onClick!(p.section.id) : undefined}
-      style={getSectionWrapperStyle(p.section, p.isSelected, Boolean(p.onClick))}
+      style={setOnly({ ...getSectionWrapperStyle(p.section, p.isSelected, Boolean(p.onClick)), ...(p.section.frame ? frameCss(p.section.frame) : {}) })}
     >
-      {rendered}
+      <FrameBody frame={p.section.frame}>{rendered}</FrameBody>
     </div>
   );
 }

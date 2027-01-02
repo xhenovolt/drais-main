@@ -30,6 +30,11 @@ import type { VisibilityRule } from '@/lib/drce/visibility';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { inferDocumentDirection, inferDocumentLanguage } from '@/lib/drce/arabic';
 import { createDefaultPromotionDirective } from '@/lib/drce/promotionDirective';
+import { FramePanel } from './FramePanel';
+import { DesignPanel } from './DesignPanel';
+import { ChartPanel, NarrativePanel, PicturePanel, StatCardsPanel, TableLookPanel } from './MorePanels';
+import { FontPick, PicturePick } from './controls';
+import { SECTION_LABELS } from './sectionFactory';
 
 // ─── i18n label map ───────────────────────────────────────────────────────────
 // Maps every recurring English label in this panel onto a dictionary key.
@@ -159,7 +164,7 @@ function NumberInput({ value, onChange, min, max, step }: {
     }
   };
   return (
-    <input type="number" value={value ?? ''} onChange={handleChange}
+    <input type="number" value={Number.isNaN(value) ? '' : value ?? ''} onChange={handleChange}
       min={min} max={max} step={step ?? 1}
       className="w-full text-xs border border-gray-200 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800" />
   );
@@ -262,7 +267,7 @@ function MoveToPicker({ section, doc, onMutate }: {
       }
     }
   };
-  walk(doc.sections, 1);
+  walk(doc.pages?.length ? doc.pages.flatMap(p => p.sections ?? []) : doc.sections, 1);
 
   if (targets.length <= 1) return null;  // no eligible containers
 
@@ -2078,7 +2083,7 @@ function ContainerPanel({ section, onMutate }: { section: DRCESection & { type: 
   return (
     <div className="p-3 space-y-3 text-xs">
       <div className="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Container</div>
-      <p className="text-[11px] text-gray-500">{childCount} child{childCount === 1 ? '' : 'ren'}. Add sections inside by selecting this container, then opening the section picker.</p>
+      <p className="text-[11px] text-gray-500">Holds {childCount} section{childCount === 1 ? '' : 's'}. Drag more sections into it on the page.</p>
 
       <label className="block">
         <span className="text-[10px] uppercase tracking-wide text-gray-500">Layout</span>
@@ -2333,7 +2338,7 @@ function ThemePanel({ doc, onMutate }: { doc: DRCEDocument; onMutate: (m: DRCEMu
         <Row label="Accent"><ColorInput value={t.accentColor} onChange={v => set('accentColor', v)} /></Row>
       </PanelSection>
       <PanelSection title="Typography">
-        <Row label="Font family"><TextInput value={t.fontFamily} onChange={v => set('fontFamily', v)} /></Row>
+        <FontPick label="Font family" value={t.fontFamily} onChange={v => v && set('fontFamily', v)} />
         <Row label="Base size (px)"><NumberInput value={t.baseFontSize} onChange={v => set('baseFontSize', v)} min={8} max={24} /></Row>
       </PanelSection>
       <PanelSection title="Page Border" defaultOpen={false}>
@@ -2376,8 +2381,18 @@ function WatermarkPanel({ doc, onMutate }: { doc: DRCEDocument; onMutate: (m: DR
         <Row label="Text"><TextInput value={w.content} onChange={v => set('content', v)} /></Row>
       )}
       {w.type === 'image' && (
-        <Row label="Image URL"><TextInput value={w.imageUrl ?? ''} onChange={v => set('imageUrl', v)} placeholder="https://..." /></Row>
+        <>
+          <div className="mb-2"><PicturePick label="Picture" value={w.imageUrl} onChange={v => set('imageUrl', v ?? '')} /></div>
+          <Row label="Image URL"><TextInput value={w.imageUrl ?? ''} onChange={v => set('imageUrl', v)} placeholder="https://..." /></Row>
+        </>
       )}
+      <Row label="Position">
+        <SelectInput value={w.position ?? 'center'} onChange={v => set('position', v)} options={[
+          { label: 'Middle of the page', value: 'center' }, { label: 'All over the page', value: 'tile' },
+          { label: 'Top left', value: 'top-left' }, { label: 'Top right', value: 'top-right' },
+          { label: 'Bottom left', value: 'bottom-left' }, { label: 'Bottom right', value: 'bottom-right' },
+        ]} />
+      </Row>
       {w.type === 'qrcode' && (
         <Row label="QR data"><TextInput value={w.content} onChange={v => set('content', v)} placeholder="URL or text to encode" /></Row>
       )}
@@ -2628,7 +2643,7 @@ export function PropertiesPanel({ doc, selectedSectionId, onMutate, activeTab, o
 
   const tabs = [
     { id: 'section' as const,   icon: <Layers size={14} />,  label: 'Section' },
-    { id: 'theme' as const,     icon: <Palette size={14} />, label: 'Theme' },
+    { id: 'theme' as const,     icon: <Palette size={14} />, label: 'Design' },
     { id: 'watermark' as const, icon: <Type size={14} />,    label: 'Mark' },
     { id: 'page' as const,      icon: <FileText size={14} />,label: 'Page' },
     { id: 'rules' as const,     icon: <Plus size={14} />,    label: 'Rules' },
@@ -2648,7 +2663,11 @@ export function PropertiesPanel({ doc, selectedSectionId, onMutate, activeTab, o
       case 'ribbon':        return <RibbonPanel        section={selectedSection as DRCESection & { type: 'ribbon' }}        onMutate={onMutate} />;
       case 'student_info':  return <StudentInfoPanel   section={selectedSection as DRCEStudentInfoSection}                  onMutate={onMutate} />;
       case 'assessment':    return <AssessmentPanel    section={selectedSection as DRCEAssessmentSection}                   onMutate={onMutate} />;
-      case 'results_table': return <ResultsTablePanel  section={selectedSection as DRCEResultsTableSection}                 onMutate={onMutate} />;
+      case 'results_table': return <><TableLookPanel section={selectedSection as DRCEResultsTableSection} onMutate={onMutate} /><ResultsTablePanel  section={selectedSection as DRCEResultsTableSection}                 onMutate={onMutate} /></>;
+      case 'picture':       return <PicturePanel       section={selectedSection}                                            onMutate={onMutate} />;
+      case 'chart':         return <ChartPanel         section={selectedSection}                                            onMutate={onMutate} />;
+      case 'stat_cards':    return <StatCardsPanel     section={selectedSection}                                            onMutate={onMutate} />;
+      case 'narrative_block': return <NarrativePanel   section={selectedSection}                                            onMutate={onMutate} />;
       case 'comments':      return <CommentsPanel      section={selectedSection as DRCECommentsSection}                     onMutate={onMutate} />;
       case 'promotion_directive': return <PromotionDirectivePanel section={selectedSection as DRCEPromotionDirectiveSection} onMutate={onMutate} />;
       case 'grade_table':   return <GradeTablePanel    section={selectedSection as DRCEGradeTableSection}                   onMutate={onMutate} />;
@@ -2663,9 +2682,8 @@ export function PropertiesPanel({ doc, selectedSectionId, onMutate, activeTab, o
       case 'signature_block': return <SignaturePanel    section={selectedSection as DRCESection & { type: 'signature_block' }} onMutate={onMutate} />;
       default:              return (
         <div className="p-4 text-center text-xs text-gray-400">
-          <p>No properties for</p>
-          <p className="font-semibold mt-1">{(selectedSection as DRCESection).type}</p>
-          <DeleteSectionBtn section={selectedSection} onMutate={onMutate} />
+          <p className="font-semibold">{SECTION_LABELS[(selectedSection as DRCESection).type] ?? (selectedSection as DRCESection).type}</p>
+          <p className="mt-1">This section fills itself from the learner&apos;s results. Change how it looks below.</p>
         </div>
       );
     }
@@ -2688,13 +2706,14 @@ export function PropertiesPanel({ doc, selectedSectionId, onMutate, activeTab, o
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        {activeTab === 'theme'     && <><ThemePanel     doc={doc} onMutate={onMutate} /><InheritancePanel doc={doc} /></>}
+        {activeTab === 'theme'     && <><DesignPanel doc={doc} onMutate={onMutate} /><ThemePanel     doc={doc} onMutate={onMutate} /><InheritancePanel doc={doc} /></>}
         {activeTab === 'watermark' && <WatermarkPanel doc={doc} onMutate={onMutate} />}
         {activeTab === 'page'      && <RunningPagePanel doc={doc} onMutate={onMutate} />}
         {activeTab === 'rules'     && <RulesPanel     doc={doc} onMutate={onMutate} />}
         {activeTab === 'section'   && (
           <>
             {renderSectionPanel()}
+            {selectedSection && <FramePanel section={selectedSection} onMutate={onMutate} />}
             {selectedSection && (
               <VisibilitySection
                 section={selectedSection}

@@ -19,6 +19,8 @@ export interface DRCERenderContext {
   isPrint?: boolean;
   /** When true, the document is being rendered in editable print mode */
   editMode?: boolean;
+  /** Set by the report designer only: adds the ids it needs to pick things on the page. */
+  editor?: boolean;
   /** Current language for rendering: 'en' | 'ar' */
   language?: Language;
   /** Whether to apply RTL layout */

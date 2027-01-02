@@ -54,16 +54,19 @@ export default function DRCEEditorPage() {
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ ...payload, document_type: updated.meta.report_type }),
       });
-      const data = await res.json();
-      if (data.id) {
-        router.replace(`/reports/kitchen/drce/${data.id}`);
-      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.id) throw new Error(data?.error ?? 'The design was not saved.');
+      router.replace(`/reports/kitchen/drce/${data.id}`);
     } else {
-      await fetch(`/api/dvcf/documents/${docId}`, {
+      const res = await fetch(`/api/dvcf/documents/${docId}`, {
         method:  'PUT',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? 'The design was not saved.');
+      }
     }
   }
 

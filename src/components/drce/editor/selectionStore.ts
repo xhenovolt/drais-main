@@ -5,7 +5,7 @@
  *   sectionIds  — multi-select set of section ids
  *   shapeIds    — multi-select set of shape ids
  *   primaryId   — the focused element (last clicked); drives properties
- *                 panel + ContextualToolbar anchoring.
+ *                 panel + StageToolbar anchoring.
  *   clipboard   — JSON snapshot of cut/copied elements for paste.
  *
  * Backed by useSyncExternalStore so consumers can subscribe individually
@@ -92,7 +92,18 @@ export const selection = {
     if (!state.primary) state.primary = { kind, id };
     bumpSnapshot();
   },
+  /** Make one of several selected things the main one; the others stay selected. */
+  focus(kind: SelectedKind, id: string) { state.primary = { kind, id }; bumpSnapshot(); },
+  /** Replace the whole selection. */
+  set(sections: string[], shapes: string[] = []) {
+    state.sectionIds = new Set(sections);
+    state.shapeIds = new Set(shapes);
+    state.primary = shapes.length ? { kind: 'shape', id: shapes[shapes.length - 1] }
+      : sections.length ? { kind: 'section', id: sections[sections.length - 1] } : null;
+    bumpSnapshot();
+  },
   clear() {
+    if (!state.primary && !state.sectionIds.size && !state.shapeIds.size) return;
     state.sectionIds.clear();
     state.shapeIds.clear();
     state.primary = null;

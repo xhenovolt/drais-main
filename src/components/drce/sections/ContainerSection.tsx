@@ -18,6 +18,9 @@ import type {
   DRCETheme,
   DRCEDataContext,
 } from '@/lib/drce/schema';
+import { frameCss } from '@/lib/drce/frame';
+import { evaluateRule } from '@/lib/drce/visibility';
+import { FrameBody } from '../FrameBody';
 import { getSectionPlugin, type SectionRenderProps } from '@/lib/drce/section-registry';
 
 interface Props {
@@ -71,14 +74,19 @@ function containerStyle(section: Section): React.CSSProperties {
 }
 
 export function ContainerSection({ section, theme, dataCtx, renderCtx, onCellChange, onColumnHide }: Props) {
+  const editor = renderCtx.editor === true;
+  const inRow = section.style?.layout === 'row';
   // Deterministic order — children render by their `order` field, like top-level sections.
   const children = (section.children ?? [])
     .filter(c => c.visible !== false)
+    // A "show only when…" rule works inside a container too. The designer keeps it visible to edit.
+    .filter(c => editor || evaluateRule(c.visibilityRule, dataCtx))
     .slice()
     .sort((a, b) => a.order - b.order);
 
   return (
     <div style={containerStyle(section)} data-drce-container={section.id}>
+      {editor && children.length === 0 && <div style={{ padding: 14, border: '1.5px dashed #a5b4fc', borderRadius: 6, color: '#6366f1', fontSize: 11, textAlign: 'center', flex: 1 }}>Drag sections here</div>}
       {children.map(child => {
         const plugin = getSectionPlugin(child.type);
         if (!plugin) {
@@ -86,8 +94,19 @@ export function ContainerSection({ section, theme, dataCtx, renderCtx, onCellCha
           return null;
         }
         const node = plugin.Render({
-          section: child, theme, dataCtx, renderCtx, onCellChange, onColumnHide,
+          section: child, dataCtx,
+          theme: child.frame?.font ? { ...theme, fontFamily: child.frame.font } : theme, renderCtx, onCellChange, onColumnHide,
         });
+        if (child.frame) {
+          return (
+            <div key={child.id} {...(editor ? { 'data-drce-section-id': child.id } : {})}
+              style={{ position: 'relative', boxSizing: 'border-box', ...frameCss(child.frame, inRow) }}>
+              <FrameBody frame={child.frame}>{node as React.ReactNode}</FrameBody>
+            </div>
+          );
+        }
+        // `display: contents` lets the designer find the child without changing its layout.
+        if (editor) return <div key={child.id} data-drce-section-id={child.id} style={{ display: 'contents' }}>{node as React.ReactNode}</div>;
         return <React.Fragment key={child.id}>{node as React.ReactNode}</React.Fragment>;
       })}
     </div>

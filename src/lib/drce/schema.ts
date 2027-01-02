@@ -31,9 +31,70 @@ export type DRCESectionType =
   | 'skills_block'       // Student-level generic skills (Communication, ICT, …)
   | 'project_outcomes'   // Student-level project portfolio outcomes
   | 'narrative_block'    // Free-form narrative paragraph bindable to any path
+  | 'picture'            // An uploaded picture, or the learner photo / school logo
+  | 'chart'              // Marks drawn as bars, a line, a web or progress bars
+  | 'stat_cards'         // Small cards, each with one figure (average, position, …)
   | 'signature_block';   // Signed-by panel with one or more signatories
 
 // ─── Theme ───────────────────────────────────────────────────────────────────
+
+/**
+ * Decorative frame drawn just inside the paper edge. Optional everywhere:
+ * documents saved before it existed have none and render exactly as before.
+ */
+export type DRCEPageDecorKind =
+  | 'none' | 'line' | 'double' | 'thick-thin' | 'corners' | 'ornate'
+  | 'bands' | 'side' | 'wave' | 'triangles' | 'dots';
+
+export interface DRCEPageDecor {
+  kind:    DRCEPageDecorKind;
+  color:   string;
+  color2?: string;
+  /** Distance from the paper edge, px. */
+  inset?:  number;
+  /** Line width, band height or corner size, px — depends on `kind`. */
+  size?:   number;
+}
+
+/**
+ * Optional look + placement layered over ANY section. Kept apart from each
+ * section's own `style` on purpose: several section types use `style.width`,
+ * `style.padding` … with their own meaning. A section without `frame`
+ * renders byte-for-byte as it did before this field existed.
+ */
+export interface DRCEFrame {
+  // placement
+  /** 'free' = fixed place on the page; otherwise the section keeps its turn. */
+  place?:   'flow' | 'free';
+  x?: number; y?: number;
+  w?: number | string;
+  h?: number;
+  /** Share of the row when the section sits beside others. */
+  grow?:    number;
+  /** Where a narrower-than-page section sits. */
+  side?:    'left' | 'center' | 'right';
+  rotate?:  number;
+  z?:       number;
+  locked?:  boolean;
+  // box
+  bg?: string; bg2?: string; bgAngle?: number;
+  bgImage?: string; bgFit?: 'cover' | 'contain' | 'repeat';
+  borderWidth?: number;
+  borderStyle?: 'solid' | 'dashed' | 'dotted' | 'double';
+  borderColor?: string;
+  borderSides?: Array<'top' | 'right' | 'bottom' | 'left'>;
+  radius?:  number;
+  shadow?:  'none' | 'soft' | 'medium' | 'strong';
+  padX?: number; padY?: number;
+  spaceTop?: number; spaceBottom?: number;
+  opacity?: number;
+  // text
+  font?:          string;
+  /** Size of everything inside, 1 = as designed. */
+  scale?:         number;
+  letterSpacing?: number;
+  lineHeight?:    number;
+}
 
 export interface DRCEPageBorder {
   enabled: boolean;
@@ -57,12 +118,20 @@ export interface DRCETheme {
   pageBorder: DRCEPageBorder;
   pageSize: DRCEPageSize;
   orientation: DRCEOrientation;
+  /** Optional extras — absent on every document saved before they existed. */
+  pageDecor?: DRCEPageDecor;
+  /** Second page colour: the page becomes a gradient from pageBackground. */
+  pageBackground2?: string;
+  pageBackgroundAngle?: number;
+  pageImage?: string;
+  pageImageOpacity?: number;
 }
 
 // ─── Watermark ───────────────────────────────────────────────────────────────
 
 export type DRCEWatermarkType = 'text' | 'image' | 'qrcode';
-export type DRCEWatermarkPosition = 'center' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+/** 'tile' repeats the mark over the whole page. */
+export type DRCEWatermarkPosition = 'tile' | 'center' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type DRCEWatermarkScope = 'page' | 'results_area';
 
 export interface DRCEWatermark {
@@ -80,7 +149,23 @@ export interface DRCEWatermark {
 
 // ─── Shapes ─────────────────────────────────────────────────────────────────────────────
 
-export interface DRCERectShape {
+/** Optional on every drawing. Absent = exactly the old behaviour. */
+export interface DRCEShapeExtras {
+  /** Draw behind the report content instead of over it. */
+  behind?: boolean;
+  locked?: boolean;
+  hidden?: boolean;
+  /** Drawings sharing a group id are selected and moved together. */
+  group?:  string;
+  name?:   string;
+  /** Second fill colour → gradient from `fill`. */
+  fill2?:  string;
+  fillAngle?: number;
+  shadow?: boolean;
+  dashed?: boolean;
+}
+
+export interface DRCERectShape extends DRCEShapeExtras {
   id: string;
   type: 'rect';
   x: number; y: number; w: number; h: number;
@@ -92,7 +177,7 @@ export interface DRCERectShape {
   rotation: number;
 }
 
-export interface DRCEEllipseShape {
+export interface DRCEEllipseShape extends DRCEShapeExtras {
   id: string;
   type: 'ellipse';
   x: number; y: number; w: number; h: number;
@@ -104,7 +189,7 @@ export interface DRCEEllipseShape {
 }
 
 /** Covers both plain lines and arrows (endArrow / startArrow flags). */
-export interface DRCELineShape {
+export interface DRCELineShape extends DRCEShapeExtras {
   id: string;
   type: 'line' | 'arrow';
   x1: number; y1: number;
@@ -118,7 +203,7 @@ export interface DRCELineShape {
   arrowSize: number;
 }
 
-export interface DRCETextShape {
+export interface DRCETextShape extends DRCEShapeExtras {
   id: string;
   type: 'text';
   x: number; y: number; w: number; h: number;
@@ -130,9 +215,14 @@ export interface DRCETextShape {
   italic: boolean;
   align: 'left' | 'center' | 'right';
   rotation: number;
+  fontFamily?: string;
+  underline?: boolean;
+  letterSpacing?: number;
+  lineHeight?: number;
+  vAlign?: 'top' | 'middle' | 'bottom';
 }
 
-export interface DRCEPolygonShape {
+export interface DRCEPolygonShape extends DRCEShapeExtras {
   id: string; type: 'triangle' | 'diamond' | 'pentagon' | 'hexagon' | 'star';
   x: number; y: number; w: number; h: number;
   fill: string; stroke: string; strokeWidth: number; opacity: number; rotation: number;
@@ -159,7 +249,7 @@ export interface DRCEPathNode {
   cpOutX?: number; cpOutY?: number;
 }
 
-export interface DRCEPathShape {
+export interface DRCEPathShape extends DRCEShapeExtras {
   id: string;
   type: 'path';
   nodes: DRCEPathNode[];
@@ -181,7 +271,7 @@ export interface DRCEPathShape {
  * peer of rect / ellipse / path so it inherits drag, resize, rotate,
  * opacity, z-order from the existing interaction layer.
  */
-export interface DRCEImageShape {
+export interface DRCEImageShape extends DRCEShapeExtras {
   id: string;
   type: 'image';
   x: number; y: number; w: number; h: number;
@@ -207,6 +297,10 @@ export interface DRCEImageShape {
   alt?: string;
   opacity:  number;
   rotation: number;
+  /** Cut the picture to a round or rounded outline. */
+  mask?: 'none' | 'circle' | 'rounded';
+  borderColor?: string;
+  borderWidth?: number;
 }
 
 /**
@@ -219,7 +313,7 @@ export interface DRCEImageShape {
  * Use case: anti-forgery — encode a signed report-card URL so a
  * verifier can scan and reach an authoritative read-only view.
  */
-export interface DRCEQRCodeShape {
+export interface DRCEQRCodeShape extends DRCEShapeExtras {
   id: string;
   type: 'qrcode';
   x: number; y: number; w: number; h: number;
@@ -252,7 +346,7 @@ export interface DRCEQRCodeShape {
  * label below the bars for unambiguous human read-out. For
  * scanner-grade barcodes, integrate a real Code128/EAN library.
  */
-export interface DRCEBarcodeShape {
+export interface DRCEBarcodeShape extends DRCEShapeExtras {
   id: string;
   type: 'barcode';
   x: number; y: number; w: number; h: number;
@@ -458,6 +552,22 @@ export interface DRCEStudentInfoStyle {
   barcodeLabelFontSize?: number;
 }
 
+export interface DRCEColorRule {
+  id: string;
+  /** Column to colour; '*' = every marks or grade column that matches. */
+  columnId: string;
+  /** Marks range (inclusive). Ignored when `grades` is set. */
+  from?: number;
+  to?: number;
+  /** Comma separated grades, e.g. "D1, D2". */
+  grades?: string;
+  color?: string;
+  background?: string;
+  bold?: boolean;
+  /** Draw the value inside a rounded pill instead of filling the cell. */
+  pill?: boolean;
+}
+
 export interface DRCEResultsTableStyle {
   headerBackground: string;
   headerBorder: string;
@@ -466,6 +576,19 @@ export interface DRCEResultsTableStyle {
   rowFontSize: number;
   headerTextTransform: 'uppercase' | 'none' | 'capitalize';
   padding: number;
+  // Optional extras (absent = the original look)
+  headerColor?: string;
+  rowColor?: string;
+  stripe?: string;
+  /** Which inner lines to draw. Absent = the original full grid. */
+  lines?: 'grid' | 'rows' | 'columns' | 'none';
+  lineColor?: string;
+  rowPadding?: number;
+  firstColumnBold?: boolean;
+  totalsBackground?: string;
+  totalsColor?: string;
+  /** Colour cells by mark or grade. First matching rule wins. */
+  colorRules?: DRCEColorRule[];
 }
 
 export interface DRCECommentsStyle {
@@ -537,6 +660,8 @@ interface DRCESectionBase {
    * over the dynamic rule. See src/lib/drce/visibility.ts.
    */
   visibilityRule?: import('./visibility').VisibilityRule | null;
+  /** Optional look + placement, available on every section type. */
+  frame?: DRCEFrame;
 }
 
 export interface DRCEHeaderSection extends DRCESectionBase {
@@ -863,6 +988,9 @@ export interface DRCEContainerSection extends DRCESectionBase {
   type:     'container';
   children: DRCESection[];
   style:    DRCEContainerStyle;
+  /** Made by dropping one section beside another; removed again when only
+   *  one section is left in it. */
+  auto?: boolean;
 }
 
 /**
@@ -1135,7 +1263,52 @@ export interface DRCENarrativeBlockSection extends DRCESectionBase {
   };
 }
 
+export interface DRCEPictureSection extends DRCESectionBase {
+  type: 'picture';
+  src: string;
+  /** e.g. student.photoUrl or meta.logoUrl — wins over `src` when it has a value. */
+  binding?: string;
+  alt?: string;
+  style: {
+    width?: number; height?: number;
+    fit?: 'contain' | 'cover' | 'stretch';
+    align?: 'left' | 'center' | 'right';
+    mask?: 'none' | 'circle' | 'rounded';
+    borderColor?: string; borderWidth?: number;
+  };
+}
+
+export interface DRCEChartSection extends DRCESectionBase {
+  type: 'chart';
+  title?: string;
+  kind: 'bars' | 'columns' | 'line' | 'web' | 'rings';
+  /** Path into a subject's result: total, endTermScore or midTermScore. */
+  metric: 'total' | 'endTermScore' | 'midTermScore';
+  /** Second series, drawn lighter. */
+  compare?: 'total' | 'endTermScore' | 'midTermScore' | '';
+  style: {
+    height?: number; color?: string; compareColor?: string; trackColor?: string;
+    textColor?: string; fontSize?: number; showValues?: boolean; max?: number;
+  };
+}
+
+export interface DRCEStatCard { id: string; label: string; value: string }
+export interface DRCEStatCardsSection extends DRCESectionBase {
+  type: 'stat_cards';
+  /** `value` is text that may hold {tokens}, e.g. "{assessment.division}". */
+  items: DRCEStatCard[];
+  style: {
+    perRow?: number; gap?: number; background?: string; labelColor?: string; valueColor?: string;
+    valueFontSize?: number; labelFontSize?: number; radius?: number; borderColor?: string;
+    align?: 'left' | 'center' | 'right'; look?: 'plain' | 'line-top' | 'line-left' | 'filled';
+    accent?: string;
+  };
+}
+
 export type DRCESection =
+  | DRCEPictureSection
+  | DRCEChartSection
+  | DRCEStatCardsSection
   | DRCEHeaderSection
   | DRCEBannerSection
   | DRCEStudentInfoSection
@@ -1385,7 +1558,20 @@ export type DRCEMutation =
   | { type: 'SET_PAGE_HEADER';     pageId: string; section: DRCESection | null }
   | { type: 'SET_PAGE_FOOTER';     pageId: string; section: DRCESection | null }
   | { type: 'SET_GRADE_ROWS';      sectionId: string; grades: DRCEGradeRow[] }
-  | { type: 'ADD_SHAPE';           shape: DRCEShape }
+  /** Several changes as ONE undo step. */
+  | { type: 'BATCH';               mutations: DRCEMutation[] }
+  /** Put a section above, below, left or right of another, or inside a container.
+   *  Left/right make (or reuse) a row, so two sections share one line. */
+  | { type: 'PLACE_SECTION';       sectionId: string; targetId: string; side: 'top' | 'bottom' | 'left' | 'right' | 'inside' }
+  /** Take a section out of the normal order and fix it at a place on its page. */
+  | { type: 'FREE_SECTION';        sectionId: string; x: number; y: number; w: number }
+  /** The reverse: the section takes its turn on the page again. */
+  | { type: 'RELEASE_SECTION';     sectionId: string }
+  /** Insert a new section on a side of an existing one. */
+  | { type: 'INSERT_SECTION';      section: DRCESection; targetId: string; side: 'top' | 'bottom' | 'left' | 'right' | 'inside' }
+  | { type: 'SET_FRAME';           sectionId: string; frame: Partial<DRCEFrame> | null }
+  | { type: 'ORDER_SHAPE';         id: string; to: 'front' | 'back' | 'up' | 'down' }
+  | { type: 'ADD_SHAPE';           shape: DRCEShape; pageId?: string | null }
   | { type: 'UPDATE_SHAPE';        id: string; updates: Partial<DRCEShape> }
   | { type: 'DELETE_SHAPE';        id: string }
   | { type: 'SET_COMMENT_RULES';   rules: DRCECommentRule[] }

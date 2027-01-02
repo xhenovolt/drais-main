@@ -44,6 +44,9 @@ import { SkillsBlockSection, defaultSkillsBlock }         from './SkillsBlockSec
 import { ProjectOutcomesSection, defaultProjectOutcomes } from './ProjectOutcomesSection';
 import { NarrativeBlockSection, defaultNarrativeBlock }   from './NarrativeBlockSection';
 import { SignatureSection }                                from './SignatureSection';
+import { PictureSection, defaultPicture } from './PictureSection';
+import { ChartSection, defaultChart } from './ChartSection';
+import { StatCardsSection, defaultStatCards } from './StatCardsSection';
 import { PromotionDirectiveSection }                       from './PromotionDirectiveSection';
 import { createDefaultPromotionDirective }                 from '@/lib/drce/promotionDirective';
 
@@ -408,4 +411,36 @@ registerSection({
   defaultProps: defaultNarrativeBlock,
   Render: ((p: SectionRenderProps) =>
     <NarrativeBlockSection section={p.section as any} theme={p.theme} ctx={p.dataCtx} />) as any,
+});
+
+// ─── Designer additions ─────────────────────────────────────────────────────
+
+registerSection({
+  type:  'picture',
+  label: 'Picture',
+  icon:  '🖼️',
+  description: 'An uploaded picture, the learner photo or the school logo.',
+  defaultProps: defaultPicture,
+  Render: ((p: SectionRenderProps) =>
+    <PictureSection section={p.section as any} ctx={p.dataCtx} editor={p.renderCtx.editor === true} />) as any,
+});
+
+registerSection({
+  type:  'chart',
+  label: 'Marks chart',
+  icon:  '📊',
+  description: 'The learner\'s marks as bars, columns, a line, a web or rings.',
+  defaultProps: defaultChart,
+  Render: ((p: SectionRenderProps) =>
+    <ChartSection section={p.section as any} theme={p.theme} ctx={p.dataCtx} />) as any,
+});
+
+registerSection({
+  type:  'stat_cards',
+  label: 'Figure cards',
+  icon:  '🔢',
+  description: 'Small cards showing figures such as position, aggregates and division.',
+  defaultProps: defaultStatCards,
+  Render: ((p: SectionRenderProps) =>
+    <StatCardsSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} />) as any,
 });

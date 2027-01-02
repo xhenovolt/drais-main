@@ -18,7 +18,8 @@ export function resolveToken(text: string, ctx: DRCEDataContext): string {
       meta:       ctx.meta,
     };
 
-    const val = getByPath(root, path);
+    // The built-in designs write {reportTitle} for {meta.reportTitle}.
+    const val = getByPath(root, path) ?? (/^\w+$/.test(path) && !(path in root) ? getByPath(root, `meta.${path}`) : undefined);
     return val !== undefined && val !== null ? String(val) : match;
   });
 }

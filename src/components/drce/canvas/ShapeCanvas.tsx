@@ -390,6 +390,9 @@ function makeDraft(tool: DrawTool, x1: number, y1: number, x2: number, y2: numbe
       // P3 — ghost rectangle while drawing the placement box.
       return { id: '__d', type: 'image', x: mx, y: my, w, h, src: '', fit: 'contain', opacity: 0.7, rotation: 0 };
     default:
+      if (tool === 'qrcode' || tool === 'barcode') {
+        return { id: '__d', type: 'rect', x: mx, y: my, w, h, fill: 'rgba(79,70,229,0.08)', stroke: '#4f46e5', strokeWidth: 2, opacity: 1, radius: 0, rotation: 0 };
+      }
       if (isPolygonTool(tool)) {
         return { id: '__d', type: tool, x: mx, y: my, w, h, fill: 'rgba(79,70,229,0.08)', stroke: '#4f46e5', strokeWidth: 2, opacity: 1, rotation: 0 } as DRCEShape;
       }
@@ -574,6 +577,14 @@ function renderShapeEl(
             fill="none" stroke={selStroke} strokeWidth={1.5} strokeDasharray="5 3"
             style={{ pointerEvents: 'none' }} />
         )}
+      </g>
+    );
+  }
+  // A drawing being edited point by point; the page itself shows its colours.
+  if (s.type === 'path') {
+    return (
+      <g style={{ cursor: moveCursor }} onMouseDown={onMouseDown}>
+        <path d={nodesToPathD(s.nodes, s.closed)} fill="rgba(79,70,229,0.06)" stroke={selStroke} strokeWidth={1.5} strokeDasharray="5 3" style={{ pointerEvents: 'all' }} />
       </g>
     );
   }

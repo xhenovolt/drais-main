@@ -12,6 +12,7 @@ import { isElectiveResultRow, groupResultRowsByCategory } from '@/lib/drce/subje
 import { resolveBinding } from '@/lib/drce/bindingResolver';
 import { buildTotalsRowCellContent, detectNumericColumnIds, buildAcademicSummaryItems } from '@/lib/drce/totalsCalculator';
 import { resolveLocalizedLabel } from '@/lib/drce/arabic';
+import { extraCellCss, matchColorRule } from '@/lib/drce/tableLook';
 
 function calculateTotals(
   results: Array<Record<string, any>>,
@@ -210,11 +211,14 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
           || (!!onCellChange && col.binding === 'result.initials')
           || (renderCtx?.editMode === true && col.binding === 'result.initials');
 
+        const rule = style.colorRules?.length ? matchColorRule(style.colorRules, col, cellValue) : null;
         return (
           <td
             key={col.id}
             style={{
               ...resolveTableDataCellStyle(style, col.align, col.style),
+              ...extraCellCss(style, 'body', { first: col === visibleCols[0], row: i }),
+              ...(rule && !rule.pill ? { background: rule.background, color: rule.color, fontWeight: rule.bold ? 700 : undefined } : {}),
               cursor: isEditable ? 'text' : 'default',
             }}
             contentEditable={isEditable}
@@ -222,7 +226,9 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
             onBlur={isEditable ? (e) => handleCellBlur(e, col.id, i, { binding: col.binding, subjectId: row.subject?.id ?? row.subjectId ?? null }) : undefined}
             onFocus={() => isEditable && setEditingCell({ col: col.id, row: i })}
           >
-            {cellValue}
+            {rule?.pill
+              ? <span style={{ display: 'inline-block', minWidth: 26, padding: '1px 8px', borderRadius: 999, background: rule.background, color: rule.color, fontWeight: 700 }}>{cellValue}</span>
+              : cellValue}
           </td>
         );
       })}
@@ -262,7 +268,8 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
           {visibleCols.map(col => (
             <th
               key={col.id}
-              style={resolveTableHeaderCellStyle(style, col.align, col.style)}
+              {...(renderCtx?.editor ? { 'data-drce-col': col.id } : {})}
+              style={{ ...resolveTableHeaderCellStyle(style, col.align, col.style), ...extraCellCss(style, 'head', { first: col === visibleCols[0], row: 0 }) }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: col.align === 'right' ? 'flex-end' : col.align === 'center' ? 'center' : 'flex-start', gap: '4px' }}>
                 <span>{resolveLocalizedLabel(ctx.language, col.header, col.headerAr)}</span>
@@ -318,7 +325,8 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
             fontWeight: 'bold',
             backgroundColor: 'rgba(0, 0, 0, 0.08)',
             borderTop: '2px solid #000',
-            pageBreakInside: 'avoid'
+            pageBreakInside: 'avoid',
+            ...(style.totalsBackground ? { backgroundColor: 'transparent' } : {}),
           }}>
             {visibleCols.map((col, idx) => {
               const isFirstCol = idx === 0;
@@ -345,6 +353,7 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
                     backgroundColor: 'rgba(0, 0, 0, 0.08)',
                     borderTop: '2px solid #000',
                     padding: '8px',
+                    ...extraCellCss(style, 'total', { first: isFirstCol, row: 0 }),
                   }}
                 >
                   {cellContent}

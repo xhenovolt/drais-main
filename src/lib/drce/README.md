@@ -31,7 +31,7 @@ Every design constraint in this folder follows from that sentence. It is why `co
 
 | File | Purpose |
 |---|---|
-| `schema.ts` | Every type. 24 section types, shapes, themes, watermarks, columns, bindings. Schema version `drce/v1`. The largest file here and the one to read first. |
+| `schema.ts` | Every type. 27 section types, shapes, themes, watermarks, columns, bindings. Schema version `drce/v1`. The largest file here and the one to read first. |
 | `ids.ts` | `newId()` — UUID-backed, collision-free. Replaced a `Date.now()` scheme that collided on rapid clicks. |
 | `defaults.ts` | Built-in documents as typed constants (`DRAIS_DEFAULT_DOCUMENT`, `ARABIC_CLONE_DOCUMENT`) plus the UCE grade scale. Fallback when the DB is unavailable. |
 | `starters.ts` | Seed documents for the "+ New Document" gallery. Pure values — IDs are minted at pick time so two simultaneous opens never collide. |
@@ -43,6 +43,9 @@ Every design constraint in this folder follows from that sentence. It is why `co
 | File | Purpose |
 |---|---|
 | `mutations.ts` | `applyMutation()` — the single funnel every editor edit passes through, which is what makes undo/redo sound. Recurses into containers at any depth. |
+| `layout.ts` | Where a section sits: before/after/beside another (makes and undoes rows), fixed anywhere, or back in order. Pure tree work used by `mutations.ts`. |
+| `geometry.ts` | Boxes for the editor: resize with turning, snapping, lining up, fitting a shape into a box. |
+| `editText.ts` | Which words a double-click on a section edits, in the report's language. |
 | `inheritance.ts` | Template inheritance (child section ids replace parent ones; new ids append) + `block_ref` inlining. Runs at **load** time so the renderer still sees one flat document. |
 | `blocks.ts` | Shared block library (`drce_blocks`). School-owned blocks are school-scoped; `NULL` school = global. The only file here that touches the DB. |
 | `overrides.ts` | Per-student, snapshot-bound render overrides. Transforms the **document**, never the snapshot or academic data. See RENDER_LAYERS layer 4. |
@@ -85,6 +88,11 @@ No ranges are enabled by default, so existing templates render unchanged.
 | File | Purpose |
 |---|---|
 | `styleResolver.ts` | Style cascade: theme defaults → section style → node style, most specific wins. |
+| `frame.ts` | `section.frame` → CSS: place, size, background, border, shadow, letters, turn. **Returns nothing for a section without a frame, so older designs print byte for byte the same.** |
+| `kits.ts` | Ready looks and colour sets. `applyLook()` gives one `BATCH` mutation, so one undo takes it back. Touches colours, letters and lines, never words, columns or order. |
+| `readyShapes.ts` | Ribbons, badges, hearts, seals… as path nodes. |
+| `tableLook.ts` | Stripes, lines and colour-by-mark rules of the results table. |
+| `fonts.ts` | Report fonts. Files are in `public/fonts/report/` (open licences beside them), so print and PDF never depend on the computer's fonts. Only fonts a document uses are loaded. |
 | `section-registry.ts` | Section-type plugin descriptors. **Imports no React** (`Render` is typed `unknown` and cast at the call site) so `/lib` stays safe to import from route handlers. |
 | `print-renderer.ts` | Server-side HTML via `renderToStaticMarkup`. Lives in `/lib`, not `/components`, to stay out of the client bundle. |
 | `registry.ts` | Template catalog. Two orthogonal axes: **category** (what the user picks) and **renderer** (`drce` vs `emergency_html`). Both renderers are permanent, not transitional. |
@@ -103,7 +111,7 @@ No ranges are enabled by default, so existing templates render unchanged.
 
 ## Tests
 
-`npm run test:drce` — see [`__tests__/README.md`](__tests__/README.md). Covers formula evaluation (including CAFE), visibility rules, mutations, comment resolution, ranking, totals/averages, subject classification, and an i18n hash invariant.
+`npm run test:drce` — see [`__tests__/README.md`](__tests__/README.md). Covers formula evaluation (including CAFE), visibility rules, mutations, comment resolution, the designer (placing, snapping, looks, drawings), ranking, totals/averages, subject classification, and an i18n hash invariant.
 
 ## Known constraints
 

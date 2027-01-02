@@ -10,6 +10,9 @@ import type {
 } from '@/lib/drce/schema';
 import { useAvailableBindings } from '@/components/drce/hooks/useAvailableBindings';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { Check, Color, Fold, FontPick, Pick, Slide, Words } from './controls';
+import { uploadPicture } from './upload';
+import { selection } from './selectionStore';
 
 interface Props {
   shape: DRCEShape | null;
@@ -51,18 +54,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function ColorInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="relative flex items-center gap-1">
-      <div
-        style={{ width: 20, height: 20, borderRadius: 3, background: value === 'transparent' ? 'transparent' : value, border: '1.5px solid rgba(0,0,0,0.15)' }}
-        className="flex-shrink-0"
-      />
-      <input
-        type="color"
-        value={value === 'transparent' ? '#ffffff' : value}
-        onChange={e => onChange(e.target.value)}
-        className="w-full h-6 cursor-pointer border rounded text-xs"
-        title={value}
-      />
+    <div className="flex-1 min-w-0 flex items-center gap-1.5">
+      <label className="relative w-7 h-7 rounded-md border border-gray-300 dark:border-slate-500 flex-shrink-0 cursor-pointer overflow-hidden"
+        style={{ background: !value || value === 'transparent' ? 'repeating-conic-gradient(#d1d5db 0 25%, #fff 0 50%) 0 0/10px 10px' : value }}>
+        <input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} onChange={e => onChange(e.target.value)} title={value} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+      </label>
+      <input type="text" value={value} onChange={e => onChange(e.target.value)} className="w-full min-w-0 border border-gray-200 dark:border-slate-600 rounded-md px-1.5 py-1 text-xs font-mono bg-white dark:bg-slate-800" />
     </div>
   );
 }
@@ -71,7 +68,7 @@ function NumberInput({ value, min, max, step, onChange }: { value: number; min?:
   return (
     <input
       type="number"
-      value={value}
+      value={Number.isFinite(value) ? value : ''}
       min={min} max={max} step={step ?? 1}
       onChange={e => onChange(Number(e.target.value))}
       className="w-full border rounded px-1.5 py-0.5 text-xs dark:bg-slate-800 dark:border-slate-600"
@@ -177,10 +174,6 @@ function LinePanel({ shape, onUpdate }: { shape: DRCELineShape; onUpdate: (u: Pa
         <input type="checkbox" checked={shape.dashed}
           onChange={e => onUpdate({ dashed: e.target.checked } as Partial<DRCEShape>)} />
         <span className="text-xs text-gray-500">Dashed line</span>
-      </Row>
-      <Row label="Rotation">
-        <NumberInput value={Math.round(shape.rotation)} min={0} max={360} onChange={v => onUpdate({ rotation: v } as Partial<DRCEShape>)} />
-        <span className="text-xs text-gray-400 flex-shrink-0">°</span>
       </Row>
     </>
   );
@@ -296,12 +289,8 @@ function ImagePanel({ shape, onUpdate }: {
   );
 
   async function pickReplacementFile(file: File) {
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('folder', 'drais/drce-images');
-    const res = await fetch('/api/upload', { method: 'POST', body: fd });
-    const data = await res.json();
-    if (data?.success && data.url) onUpdate({ src: data.url } as Partial<DRCEShape>);
+    const url = await uploadPicture(file);
+    if (url) onUpdate({ src: url } as Partial<DRCEShape>);
   }
 
   return (
@@ -416,6 +405,71 @@ function ImagePanel({ shape, onUpdate }: {
   );
 }
 
+// ─── Every drawing ────────────────────────────────────────────────────────────
+
+const CODE_VALUES: [string, string][] = [
+  ['', 'My own words'], ['meta.verificationUrl', 'Page that proves the report is real'],
+  ['student.admissionNo', 'Admission number'], ['student.fullName', 'Learner name'],
+];
+
+function MorePanel({ shape: s, onUpdate }: { shape: DRCEShape; onUpdate: (u: Partial<DRCEShape>) => void }) {
+  const set = (u: Record<string, unknown>) => onUpdate(u as Partial<DRCEShape>);
+  const filled = s.type === 'rect' || s.type === 'ellipse' || s.type === 'path' || ['triangle', 'diamond', 'pentagon', 'hexagon', 'star'].includes(s.type);
+  return (
+    <div className="-mx-3 border-t border-gray-100 dark:border-slate-700">
+      {s.type === 'path' && (
+        <Fold title="Drawing">
+          <Color label="Fill" value={s.fill} none="None" onChange={v => set({ fill: v ?? 'transparent', ...(v ? { closed: true } : {}) })} />
+          <Color label="Line" value={s.stroke} onChange={v => set({ stroke: v ?? '#111827' })} />
+          <Slide label="Line width" value={s.strokeWidth} rest={2} min={0} max={20} onChange={v => set({ strokeWidth: v ?? 0 })} />
+          <Slide label="See-through" value={Math.round((1 - s.opacity) * 100)} rest={0} min={0} max={95} unit="%" onChange={v => set({ opacity: 1 - (v ?? 0) / 100 })} />
+          <Slide label="Turn" value={s.rotation} rest={0} min={-180} max={180} unit="°" onChange={v => set({ rotation: v ?? 0 })} />
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">Double-click the drawing to move its points.</p>
+        </Fold>
+      )}
+      {(s.type === 'qrcode' || s.type === 'barcode') && (
+        <Fold title={s.type === 'qrcode' ? 'QR code' : 'Barcode'}>
+          <Pick label="Holds" value={CODE_VALUES.some(c => c[0] === (s.binding ?? '')) ? s.binding ?? '' : ''} options={CODE_VALUES} onChange={v => set({ binding: v || undefined })} />
+          {!s.binding && <Words label="Words" value={s.value ?? ''} onChange={v => set({ value: v })} />}
+          <Color label="Colour" value={s.fg} onChange={v => set({ fg: v ?? '#000000' })} />
+          <Color label="Behind" value={s.bg} onChange={v => set({ bg: v ?? '#ffffff' })} />
+          {s.type === 'barcode' && <Check label="Show the number under it" value={s.showLabel !== false} onChange={v => set({ showLabel: v })} />}
+          <Slide label="Turn" value={s.rotation} rest={0} min={-180} max={180} unit="°" onChange={v => set({ rotation: v ?? 0 })} />
+        </Fold>
+      )}
+      {s.type === 'text' && (
+        <Fold title="Letters">
+          <FontPick value={s.fontFamily} onChange={v => set({ fontFamily: v })} inherit="Computer default" />
+          <Slide label="Letter gap" value={s.letterSpacing} rest={0} min={-1} max={20} step={0.5} onChange={v => set({ letterSpacing: v })} />
+          <Slide label="Line height" value={s.lineHeight} rest={1.2} min={0.9} max={2.5} step={0.1} onChange={v => set({ lineHeight: v })} />
+          <Pick label="In the box" value={s.vAlign ?? 'middle'} options={[['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']]} onChange={v => set({ vAlign: v })} />
+          <Check label="Underline" value={Boolean(s.underline)} onChange={v => set({ underline: v || undefined })} />
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">Words like {'{student.fullName}'} are filled in for each learner.</p>
+        </Fold>
+      )}
+      {s.type === 'image' && (
+        <Fold title="Shape and border">
+          <Pick label="Shape" value={s.mask ?? 'none'} options={[['none', 'Square'], ['rounded', 'Rounded'], ['circle', 'Round']]} onChange={v => set({ mask: v, ...(v !== 'none' && (s.fit ?? 'contain') === 'contain' ? { fit: 'cover' } : {}) })} />
+          <Slide label="Border" value={s.borderWidth} rest={0} min={0} max={14} onChange={v => set({ borderWidth: v || undefined })} />
+          {!!s.borderWidth && <Color label="Border colour" value={s.borderColor} onChange={v => set({ borderColor: v })} />}
+        </Fold>
+      )}
+      {filled && (
+        <Fold title="More looks">
+          <Color label="Fades into" value={s.fill2} none="One colour only" onChange={v => set({ fill2: v })} />
+          {s.fill2 && <Slide label="Direction" value={s.fillAngle} rest={90} min={0} max={360} step={15} unit="°" onChange={v => set({ fillAngle: v })} />}
+          <Check label="Dashed edge" value={Boolean(s.dashed)} onChange={v => set({ dashed: v || undefined })} />
+        </Fold>
+      )}
+      <Fold title="On the page">
+        <Check label="Shadow" value={Boolean(s.shadow)} onChange={v => set({ shadow: v || undefined })} />
+        <Check label="Behind the report text" value={Boolean(s.behind)} onChange={v => set({ behind: v || undefined })} />
+        <Check label="Locked in place" value={Boolean(s.locked)} onChange={v => set({ locked: v || undefined })} />
+      </Fold>
+    </div>
+  );
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 export function ShapePropertiesPanel({ shape, onUpdate, onDelete }: Props) {
@@ -438,13 +492,16 @@ export function ShapePropertiesPanel({ shape, onUpdate, onDelete }: Props) {
     shape.type === 'pentagon' ? 'Pentagon' :
     shape.type === 'hexagon' ? 'Hexagon' :
     shape.type === 'star' ? 'Star' :
-    shape.type === 'image' ? 'Image' : 'Shape';
+    shape.type === 'image' ? 'Image' :
+    shape.type === 'qrcode' ? 'QR code' :
+    shape.type === 'barcode' ? 'Barcode' : shape.name ?? 'Drawing';
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b bg-gray-50 dark:bg-slate-800 flex-shrink-0">
-        <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">{typeLabel} Properties</span>
+        <button type="button" onClick={() => selection.clear()} title="Back to the page design" className="text-[11px] text-indigo-600 dark:text-indigo-300 hover:underline">Back</button>
+        <span className="flex-1 px-2 text-xs font-semibold text-gray-700 dark:text-gray-200">{typeLabel}</span>
         <button
           type="button"
           onClick={onDelete}
@@ -471,6 +528,7 @@ export function ShapePropertiesPanel({ shape, onUpdate, onDelete }: Props) {
         {shape.type === 'image' && (
           <ImagePanel shape={shape as DRCEImageShape} onUpdate={onUpdate} />
         )}
+        <MorePanel shape={shape} onUpdate={onUpdate} />
       </div>
     </div>
   );
