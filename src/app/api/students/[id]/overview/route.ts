@@ -48,11 +48,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // Latest few graded results for the trend + recent activity.
     safe(query(
-      `SELECT r.score, r.grade, e.name AS exam_name, e.term_id, e.created_at
+      `SELECT r.score, r.grade, e.name AS exam_name, e.term_id, e.date AS created_at
          FROM results r
          JOIN exams e ON e.id = r.exam_id AND e.school_id = ?
         WHERE r.student_id = ? AND r.score IS NOT NULL
-        ORDER BY e.created_at DESC LIMIT 8`,
+        ORDER BY e.date DESC, e.id DESC LIMIT 8`,
       [schoolId, studentId],
     ) as Promise<any[]>, []),
 

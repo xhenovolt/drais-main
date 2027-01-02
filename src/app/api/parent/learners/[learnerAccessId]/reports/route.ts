@@ -1,18 +1,23 @@
 /**
  * GET /api/parent/learners/[learnerAccessId]/reports
- * Gated. PUBLISHED report snapshots (status='ready') that include this learner.
+ * Gated. Finished report snapshots that include this learner and that the school lets parents see now (lib/portal/release.ts).
  * Never exposes drafts/unpublished. Filtered server-side against the snapshot
  * JSON so only snapshots actually containing this learner are listed.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { requireLearnerAccess } from '@/lib/parent/context';
 import { query } from '@/lib/db';
+import { learnerView, releaseCheck } from '@/lib/portal/release-server';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ learnerAccessId: string }> }) {
   const { learnerAccessId } = await params;
   const res = await requireLearnerAccess(req, learnerAccessId);
   if ('error' in res) return res.error;
   const { student_id, school_id } = res.access;
+
+  const held = (await learnerView(school_id, student_id)).reports;
+  if (held) return NextResponse.json({ success: true, published_only: true, reports: [], held });
+  const isOut = await releaseCheck(school_id);
 
   const rows = (await query(
     `SELECT rs.snapshot_id, rs.type, rs.snapshot_json,
@@ -27,6 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lear
 
   const reports: Array<{ id: string; type: string; term: string | null; year: string | null; createdAt: string }> = [];
   for (const r of rows) {
+    if (!isOut(r)) continue;
     try {
       const data = JSON.parse(r.snapshot_json);
       const classes = Array.isArray(data?.classes) ? data.classes : [];

@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-02T16:41:33.531Z",
-  "last_commit": "5d369f819ab766b42614f1036a99d1600437a5a8",
+  "generated_at": "2027-01-02T17:00:19.695Z",
+  "last_commit": "be958e1c2984a8b37012d752ecc740e00af97da7",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11620,7 +11620,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.37",
+      "date": "2027-01-02",
+      "release_type": "patch",
+      "title": "Academics, Release to Parents: a school can keep report cards back until someone publishes them, publish on a date, hide a set, switch attendance, results or report cards off for parents, hold them while fees above an amount are owed, and give one learner their own rule. Nothing changes for schools that do not use it. Parents' Results tab and recent marks on the learner page work again.",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Academics, Release to Parents: a school can keep report cards back until someone publishes them, publish on a date, hide a set, switch attendance, results or report cards off for parents, hold them while fees above an amount are owed, and give one learner their own rule. Nothing changes for schools that do not use it. Parents' Results tab and recent marks on the learner page work again."
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.36"
+  "app_version": "2.54.37"
 }

@@ -4,6 +4,7 @@
  * Lists report snapshots that:
  *   - belong to this parent's active school
  *   - are status = 'ready'
+ *   - the school lets parents see now (lib/portal/release.ts)
  *   - include this learner in their classes/students payload
  *
  * Parent isolation is enforced via requireLinkedLearner BEFORE any data
@@ -17,6 +18,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireLinkedLearner } from '@/lib/portal/context';
 import { query } from '@/lib/db';
+import { learnerView, releaseCheck } from '@/lib/portal/release-server';
 
 interface SnapshotRow {
   snapshot_id:   string;
@@ -34,6 +36,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
   const ctxRes = await requireLinkedLearner(req, studentId);
   if ('error' in ctxRes) return ctxRes.error;
   const { schoolId } = ctxRes.ctx;
+
+  const held = (await learnerView(schoolId, studentId)).reports;
+  if (held) return NextResponse.json({ success: true, snapshots: [], held });
+  const isOut = await releaseCheck(schoolId);
 
   const rows = (await query(
     `SELECT rs.snapshot_id,
@@ -58,6 +64,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
   // add a (snapshot_id, student_db_id) join table populated at save.
   const out: Array<{ id: string; type: string; term: string | null; year: string | null; createdAt: string }> = [];
   for (const r of rows) {
+    if (!isOut(r)) continue;
     try {
       const data = JSON.parse(r.snapshot_json);
       const classes = Array.isArray(data?.classes) ? data.classes : [];

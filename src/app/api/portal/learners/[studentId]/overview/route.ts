@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireLinkedLearner } from '@/lib/portal/context';
 import { financeVisibleToParents } from '@/lib/portal/visibility';
 import { query } from '@/lib/db';
+import { learnerView } from '@/lib/portal/release-server';
 import { learnerFeePosition } from '@/lib/finance/fee-position';
 
 async function safe<T>(p: Promise<T>, fb: T): Promise<T> { try { return await p; } catch { return fb; } }
@@ -21,14 +22,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
   if ('error' in res) return res.error;
   const { schoolId } = res.ctx;
 
+  const view = await learnerView(schoolId, studentId);
   const [perf, attendance, fees, subjects] = await Promise.all([
-    safe(query(
+    view.results ? [{ avg_score: null, graded: 0 }] : safe(query(
       `SELECT AVG(r.score) AS avg_score, COUNT(*) AS graded
          FROM results r JOIN exams e ON e.id = r.exam_id AND e.school_id = ?
-        WHERE r.student_id = ? AND r.score IS NOT NULL`,
+        WHERE r.student_id = ? AND r.score IS NOT NULL
+          AND LOWER(e.status) IN ('published','released','completed','graded')`,
       [schoolId, studentId],
     ) as Promise<any[]>, [{ avg_score: null, graded: 0 }]),
-    safe(query(
+    view.attendance ? [{ total: 0, present: 0 }] : safe(query(
       `SELECT COUNT(*) AS total, SUM(ar.status IN ('present','late')) AS present
          FROM attendance_records ar
          JOIN students s ON s.person_id = ar.person_id AND s.school_id = ar.school_id AND s.deleted_at IS NULL
@@ -58,8 +61,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
       performance: {
         average: perf[0]?.avg_score == null ? null : Math.round(Number(perf[0].avg_score) * 10) / 10,
         graded_count: Number(perf[0]?.graded ?? 0),
+        held: view.results,
       },
-      attendance: { rate: total > 0 ? Math.round((present / total) * 1000) / 10 : null, total_days: total, present },
+      attendance: { rate: total > 0 ? Math.round((present / total) * 1000) / 10 : null, total_days: total, present, held: view.attendance },
       fees: { visible: financeVisible, expected, paid, balance: expected != null && paid != null ? expected - paid : null },
       subjects: { active: Number(subjects[0]?.subject_count ?? 0) },
     },

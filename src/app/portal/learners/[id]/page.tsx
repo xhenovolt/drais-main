@@ -9,6 +9,12 @@ import {
 } from 'lucide-react';
 
 const fetcher = (url: string) => fetch(url).then(r => r.json());
+/** Why the school shows nothing here (lib/portal/release.ts). */
+const HELD: Record<string, string> = {
+  off: 'Your school does not share this here.',
+  held: 'Please contact the school about this.',
+  fees: 'Please contact the school about fees. Results open again once this is settled.',
+};
 type Tab = 'overview' | 'attendance' | 'results' | 'fees' | 'reports';
 
 function Stat({ icon: Icon, label, value, sub, tone }: any) {
@@ -90,9 +96,9 @@ export default function PortalLearnerPage() {
         !o ? <Loading /> : (
           <div className="grid grid-cols-2 gap-3">
             <Stat icon={TrendingUp} label="Performance" value={fmt(o.performance.average, '%')}
-              sub={o.performance.graded_count ? `${o.performance.graded_count} graded` : 'No marks'} tone="bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40" />
+              sub={o.performance.held ? (o.performance.held === 'off' ? 'Hidden by school' : 'Contact the school') : o.performance.graded_count ? `${o.performance.graded_count} graded` : 'No marks'} tone="bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40" />
             <Stat icon={CalendarCheck} label="Attendance" value={fmt(o.attendance.rate, '%')}
-              sub={o.attendance.total_days ? `${o.attendance.present}/${o.attendance.total_days} days` : 'No records'} tone="bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40" />
+              sub={o.attendance.held ? 'Hidden by school' : o.attendance.total_days ? `${o.attendance.present}/${o.attendance.total_days} days` : 'No records'} tone="bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40" />
             <Stat icon={Wallet} label="Fee Balance" value={o.fees.visible === false ? '—' : money(o.fees.balance)}
               sub={o.fees.visible === false ? 'Hidden by school' : (o.fees.paid != null ? `Paid ${money(o.fees.paid)}` : 'n/a')}
               tone={o.fees.balance && o.fees.balance > 0 ? 'bg-rose-100 text-rose-600 dark:bg-rose-900/40' : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40'} />
@@ -102,7 +108,7 @@ export default function PortalLearnerPage() {
       )}
 
       {tab === 'attendance' && (
-        !att ? <Loading /> : (
+        !att ? <Loading /> : att.held ? <Empty text={HELD[att.held]} /> : (
           <div className="space-y-3">
             <div className="grid grid-cols-4 gap-2">
               <MiniStat label="Rate" value={fmt(att.summary?.rate, '%')} />
@@ -126,7 +132,7 @@ export default function PortalLearnerPage() {
       )}
 
       {tab === 'results' && (
-        !rez ? <Loading /> : (
+        !rez ? <Loading /> : rez.held ? <Empty text={HELD[rez.held]} /> : (
           <div className="space-y-3">
             <p className="text-[10px] text-slate-400 flex items-center gap-1"><FileText className="w-3 h-3" /> Released results only</p>
             {(rez.subjects ?? []).length === 0 ? <Empty text="No released results yet." /> : (
@@ -149,13 +155,13 @@ export default function PortalLearnerPage() {
       )}
 
       {tab === 'reports' && (
-        !reps ? <Loading /> : (
+        !reps ? <Loading /> : reps.held ? <Empty text={HELD[reps.held]} /> : (
           <div className="space-y-3">
             <p className="text-[10px] text-slate-400 flex items-center gap-1">
-              <FileText className="w-3 h-3" /> Ready report snapshots — tap to download
+              <FileText className="w-3 h-3" /> Report cards: tap to download
             </p>
             {((reps.snapshots ?? []) as Array<{ id: string; type: string; term: string | null; year: string | null; createdAt: string }>).length === 0 ? (
-              <Empty text="No report snapshots have been published yet." />
+              <Empty text="No report cards have been published yet." />
             ) : (
               ((reps.snapshots ?? []) as Array<{ id: string; type: string; term: string | null; year: string | null; createdAt: string }>).map(s => {
                 const label = `${s.term ?? 'Term'} ${s.year ?? ''}`.trim() || 'Report';

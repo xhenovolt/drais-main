@@ -17,6 +17,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePortalContext } from '@/lib/portal/context';
 import { query } from '@/lib/db';
+import { openLearners } from '@/lib/portal/release-server';
 import { loadActiveReportDocument, loadSetupDocuments } from '@/lib/snapshots/active-document.server';
 import { pruneToLearners } from '@/lib/snapshots/prune';
 
@@ -57,7 +58,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ snap
       WHERE parent_account_id = ? AND school_id = ? AND status = 'active'`,
     [session.parentAccountId, schoolId],
   )) as Array<{ student_id: number }>;
-  const linked = new Set(linkedRows.map(r => Number(r.student_id)));
+  // Only children whose report the school lets this parent see now.
+  const linked = await openLearners(schoolId, { snapshot_id: snapshotId }, linkedRows.map(r => Number(r.student_id)));
 
   // Prune BEFORE the overlap check so a parent with zero overlap gets a
   // 404 rather than an empty-classes payload.

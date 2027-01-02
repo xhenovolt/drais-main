@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireParent } from '@/lib/parent/context';
 import { resolveLearnersForParent, type LearnerAccess } from '@/lib/parent/parent-access-resolver';
 import { query } from '@/lib/db';
+import { learnerView } from '@/lib/portal/release-server';
 import { learnerFeePosition } from '@/lib/finance/fee-position';
 
 async function safe<T>(p: Promise<T>, fb: T): Promise<T> { try { return await p; } catch { return fb; } }
@@ -16,8 +17,9 @@ const RELEASED = ['published', 'released', 'completed', 'graded'];
 
 async function cardSummary(l: LearnerAccess) {
   const financeVisible = l.data_scopes.includes('fees');
+  const view = await learnerView(l.school_id, l.student_id);
   const [today, fees, perf] = await Promise.all([
-    safe(query(
+    view.attendance ? [] : safe(query(
       `SELECT ar.status, ar.first_in_at, ar.late_minutes
          FROM attendance_records ar
          JOIN students s ON s.person_id = ar.person_id AND s.school_id = ar.school_id AND s.deleted_at IS NULL
@@ -26,7 +28,7 @@ async function cardSummary(l: LearnerAccess) {
       [l.school_id, l.student_id],
     ) as Promise<any[]>, []),
     financeVisible ? learnerFeePosition(l.student_id, l.school_id) : Promise.resolve({ expected: null, paid: null, balance: null }),
-    safe(query(
+    view.results ? [{ avg_score: null }] : safe(query(
       `SELECT AVG(r.score) AS avg_score
          FROM results r JOIN exams e ON e.id = r.exam_id AND e.school_id = ?
         WHERE r.student_id = ? AND r.score IS NOT NULL

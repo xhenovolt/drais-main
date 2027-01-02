@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requirePortalContext } from '@/lib/portal/context';
 import { listOverrides } from '@/lib/snapshots/overrides';
 import { query } from '@/lib/db';
+import { openLearners } from '@/lib/portal/release-server';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ snapshotId: string }> }) {
   const { snapshotId } = await params;
@@ -38,7 +39,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ snap
       WHERE parent_account_id = ? AND school_id = ? AND status = 'active'`,
     [session.parentAccountId, schoolId],
   )) as Array<{ student_id: number }>;
-  const linked = new Set(linkedRows.map(r => Number(r.student_id)));
+  // Only children whose report the school lets this parent see now.
+  const linked = await openLearners(schoolId, { snapshot_id: snapshotId }, linkedRows.map(r => Number(r.student_id)));
   const classes = Array.isArray(snapshot?.classes) ? snapshot.classes : [];
   const hasOverlap = classes.some((c: { students?: Array<{ studentDbId?: number }> }) =>
     Array.isArray(c.students) && c.students.some(s => linked.has(Number(s.studentDbId))),

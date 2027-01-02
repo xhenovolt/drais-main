@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireParent } from '@/lib/parent/context';
 import { resolveLearnersForParent, type LearnerAccess } from '@/lib/parent/parent-access-resolver';
 import { query } from '@/lib/db';
+import { learnerView } from '@/lib/portal/release-server';
 import { learnerFeePosition } from '@/lib/finance/fee-position';
 
 async function safe<T>(p: Promise<T>, fb: T): Promise<T> { try { return await p; } catch { return fb; } }
@@ -17,8 +18,9 @@ const WINDOW_DAYS = 120;
 
 async function metrics(l: LearnerAccess) {
   const financeVisible = l.data_scopes.includes('fees');
+  const view = await learnerView(l.school_id, l.student_id);
   const [att, perf, fees] = await Promise.all([
-    safe(query(
+    view.attendance ? [{ total: 0, present: 0, late: 0 }] : safe(query(
       `SELECT COUNT(*) AS total,
               SUM(ar.status IN ('present','late')) AS present,
               SUM(ar.status = 'late') AS late
@@ -29,7 +31,7 @@ async function metrics(l: LearnerAccess) {
           AND ar.attendance_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)`,
       [l.school_id, l.student_id, WINDOW_DAYS],
     ) as Promise<any[]>, [{ total: 0, present: 0, late: 0 }]),
-    safe(query(
+    view.results ? [{ avg_score: null }] : safe(query(
       `SELECT AVG(r.score) AS avg_score
          FROM results r JOIN exams e ON e.id = r.exam_id AND e.school_id = ?
         WHERE r.student_id = ? AND r.score IS NOT NULL
@@ -47,7 +49,7 @@ async function metrics(l: LearnerAccess) {
     school_name: l.school_name,
     class_name: l.class_name,
     attendance_rate: total > 0 ? Math.round((present / total) * 1000) / 10 : null,
-    late_days: Number(att[0]?.late ?? 0),
+    late_days: view.attendance ? null : Number(att[0]?.late ?? 0),
     academic_average: perf[0]?.avg_score == null ? null : Math.round(Number(perf[0].avg_score) * 10) / 10,
     fee_balance: fees.balance,
     fees_visible: financeVisible,

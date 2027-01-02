@@ -62,7 +62,9 @@ export default function LearnerDetail({ params }: { params: Promise<{ learnerAcc
         ))}
       </div>
 
-      {!data ? <LoadingBlock /> : (
+      {!data ? <LoadingBlock /> : data.held ? (
+        <Card><EmptyState icon={Info} title={t(`parent.held.${data.held}`)} hint={t(`parent.held.${data.held}Hint`)} /></Card>
+      ) : (
         <>
           {tab === 'attendance'   && <Attendance data={data} />}
           {tab === 'academics'    && <Academics data={data} />}

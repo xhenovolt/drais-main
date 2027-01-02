@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireLearnerAccess } from '@/lib/parent/context';
 import { query } from '@/lib/db';
+import { learnerView } from '@/lib/portal/release-server';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ learnerAccessId: string }> }) {
   const { learnerAccessId } = await params;
@@ -14,6 +15,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lear
   const { student_id, school_id } = res.access;
 
   const days = Math.min(180, Math.max(7, parseInt(new URL(req.url).searchParams.get('days') ?? '60', 10) || 60));
+
+  const held = (await learnerView(school_id, student_id)).attendance;
+  if (held) return NextResponse.json({ success: true, window_days: days, summary: { total: 0, present: 0, absent: 0, late: 0, partial: 0, rate: null }, days: [], held });
 
   const [summary, recent] = await Promise.all([
     query(

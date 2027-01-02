@@ -310,6 +310,7 @@ const LABEL_AR: Record<string, string> = {
 
   // Added — labels previously falling through to English
   'Parents & Guardians':       'أولياء الأمور',
+  'Release to Parents':        'النشر لأولياء الأمور',
   'Notification Policies':     'سياسات الإشعارات',
   'Notification Outbox':       'صندوق الإشعارات الصادرة',
   'Secular Report Cards':      'بطاقات تقارير المواد العامة',
@@ -591,6 +592,7 @@ export function getNavigationItems(
         { key: 'report-cards',           label: 'Report Cards',           icon: <FileText className="w-4 h-4" />,     href: '/academics/report-cards' },
         { key: 'report-cards-secular',   label: 'Secular Report Cards',   icon: <FileText className="w-4 h-4" />,     href: '/academics/report-cards/secular' },
         { key: 'report-cards-theology',  label: 'Theology Report Cards',  icon: <FileText className="w-4 h-4" />,     href: '/academics/report-cards/theology' },
+        { key: 'report-release',         label: 'Release to Parents',     icon: <UserCheck className="w-4 h-4" />,    href: '/academics/report-cards/release', roles: ['admin', 'super_admin'] },
         { key: 'report-cards-legacy',    label: 'Reports (Legacy)',       icon: <FileText className="w-4 h-4" />,     href: '/academics/reports',          roles: ['super_admin'] },
         { key: 'cafe-entry-inline', label: 'CAFE Result Entry', icon: <ClipboardList className="w-4 h-4" />, href: '/academics/results-cafe', roles: ['admin', 'super_admin', 'teacher'] },
         { key: 'deadlines',       label: 'Deadlines',        icon: <AlarmClock className="w-4 h-4" />,   href: '/examinations/deadlines' },

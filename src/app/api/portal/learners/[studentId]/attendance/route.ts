@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireLinkedLearner } from '@/lib/portal/context';
 import { query } from '@/lib/db';
+import { learnerView } from '@/lib/portal/release-server';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ studentId: string }> }) {
   const studentId = Number((await params).studentId);
@@ -20,6 +21,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ stud
   // students.person_id, NOT students.id — so we join through students and filter
   // by the gate-authorized students.id. weekend/holiday are excluded from the
   // rate denominator so it reflects actual school days.
+  const held = (await learnerView(schoolId, studentId)).attendance;
+  if (held) return NextResponse.json({ success: true, window_days: days, summary: { total: 0, present: 0, absent: 0, late: 0, partial: 0, rate: null }, days: [], held });
+
   const [summary, recent] = await Promise.all([
     query(
       `SELECT COUNT(*) AS total,

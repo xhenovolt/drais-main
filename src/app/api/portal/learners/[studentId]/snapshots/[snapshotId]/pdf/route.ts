@@ -31,6 +31,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireLinkedLearner } from '@/lib/portal/context';
 import { query } from '@/lib/db';
+import { openLearners } from '@/lib/portal/release-server';
 import { launchPdfBrowser } from '@/lib/pdf/browser';
 import { reportPagePdf } from '@/lib/pdf/report-pdf';
 
@@ -62,6 +63,9 @@ export async function GET(
   )) as Array<{ snapshot_id: string; type: string; snapshot_json: string }>;
   if (rows.length === 0) {
     return NextResponse.json({ error: 'Snapshot not found' }, { status: 404 });
+  }
+  if (!(await openLearners(schoolId, rows[0], [studentId])).has(studentId)) {
+    return NextResponse.json({ error: 'The school has not released this report yet.' }, { status: 403 });
   }
   const snapshot = JSON.parse(rows[0].snapshot_json);
   let classIdx = -1;

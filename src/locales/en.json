@@ -4873,6 +4873,14 @@
       "none": "No reports have been published yet",
       "noneHint": "Reports appear here once the school publishes them.",
       "typeReport": "{{type}} report"
+    },
+    "held": {
+      "off": "Your school does not share this here.",
+      "offHint": "Please ask the school if you need it.",
+      "held": "Please contact the school about this.",
+      "heldHint": "The school is holding this learner's results for now.",
+      "fees": "Please contact the school about fees.",
+      "feesHint": "Results open again once the school has settled this with you."
     }
   },
   "biometric": {
@@ -11696,5 +11704,78 @@
     "card": "Card",
     "cardHelp": "You will go to MarzPay's secure page to enter your card, then come back here. DRAIS never sees your card number.",
     "payCard": "Continue to card page"
+  },
+  "parentRelease": {
+    "title": "Release to Parents",
+    "intro": "Decide what parents see, and when a set of report cards reaches them. Staff always see everything.",
+    "whatTitle": "What parents see",
+    "show": {
+      "attendance": "Attendance",
+      "results": "Exam results",
+      "reports": "Report cards"
+    },
+    "whenTitle": "When report cards reach parents",
+    "mode": {
+      "auto": "As soon as they are made",
+      "autoHelp": "How it has worked until now.",
+      "manual": "After someone publishes them",
+      "manualHelp": "Sets that are visible today stay visible. New ones wait below."
+    },
+    "fee": "Hold results and report cards while more than this is owed",
+    "feeHelp": "Leave empty and fees play no part. 0 holds them for any balance. Parents are asked to contact the school.",
+    "feeOff": "Off",
+    "save": "Save",
+    "saved": "Saved",
+    "retry": "Try again",
+    "loading": "Loading",
+    "failed": "Could not load this page.",
+    "setsTitle": "Report card sets",
+    "pickWaiting": {
+      "one": "Choose the one waiting",
+      "other": "Choose all {{count}} waiting"
+    },
+    "reportsOff": "Report cards are switched off above, so parents see none of these.",
+    "noSets": "No finished report cards yet. Make them under Report Cards first.",
+    "set": "Report cards",
+    "type": {
+      "secular": "Secular",
+      "theology": "Theology",
+      "mixed": "Mixed"
+    },
+    "learners": {
+      "one": "{{count}} learner",
+      "other": "{{count}} learners"
+    },
+    "made": "made {{when}}",
+    "status": {
+      "visible": "Parents see it",
+      "waiting": "Not published",
+      "scheduled": "Scheduled",
+      "from": "From {{when}}",
+      "hidden": "Hidden"
+    },
+    "picked": {
+      "one": "{{count}} set chosen",
+      "other": "{{count}} sets chosen"
+    },
+    "publishNow": "Publish now",
+    "publishAt": "Publish on this date",
+    "dateLabel": "Date and time",
+    "hide": "Hide from parents",
+    "publishedDone": "Parents can see them now",
+    "scheduledDone": "Scheduled",
+    "hiddenDone": "Hidden from parents",
+    "whoTitle": "Learners with their own rule",
+    "whoHelp": "Hold one learner's results and report cards, or always show them even when fees are owed.",
+    "find": "Find a learner by name or number",
+    "note": "Note for staff (optional)",
+    "noneFound": "No learner found.",
+    "rule": {
+      "hold": "Held",
+      "allow": "Always shown",
+      "holdDo": "Hold",
+      "allowDo": "Always show",
+      "remove": "Remove rule"
+    }
   }
 }

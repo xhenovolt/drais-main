@@ -78,7 +78,7 @@ export default function ComparePage() {
             />
             <Measure
               icon={Clock} title={t('parent.compare.lateDays')} hint={t('parent.compare.lowerBetter')}
-              learners={learners} value={(l) => l.late_days ?? 0} better="low"
+              learners={learners} value={(l) => l.late_days} better="low"
               show={(v) => formatNumber(v)}
               bar={(v, max) => (max > 0 ? (v / max) * 100 : 0)}
             />
