@@ -607,6 +607,7 @@ export function getNavigationItems(
       children: [
         { key: 'cafe-top',        label: 'CAFE (Assessment Engine)', icon: <Sliders className="w-4 h-4" />,    href: '/admin/cafe',             roles: ['admin', 'super_admin'] },
         { key: 'cafe-entry-top',  label: 'CAFE Result Entry',        icon: <ClipboardList className="w-4 h-4" />, href: '/academics/results-cafe', roles: ['admin', 'super_admin', 'teacher'] },
+        { key: 'report-setup',    label: t('nav.documents.reportSetup', 'Report Setup'), icon: <BookOpen className="w-4 h-4" />,   href: '/reports/setup',          roles: ['admin', 'super_admin'] },
         { key: 'drce-kitchen',    label: 'Template Kitchen',         icon: <Palette className="w-4 h-4" />,    href: '/reports/kitchen',        roles: ['admin', 'super_admin'] },
         { key: 'drce-new-doc',    label: 'New Document',             icon: <FileText className="w-4 h-4" />,   href: '/drce/new',               roles: ['admin', 'super_admin'] },
         { key: 'drce-blocks-top', label: 'Block Library',            icon: <Library className="w-4 h-4" />,    href: '/admin/drce/blocks',      roles: ['admin', 'super_admin'] },

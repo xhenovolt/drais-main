@@ -103,6 +103,21 @@ const MORE_SUBJECTS: DRCEDataContext['results'] = ([
   subject: { id: 6 + i, name, totalMarks: 100, subjectType: i < 4 ? 'primary' as const : 'secondary' as const },
 }));
 
+/** Example values for everything else a report can show, so that no field looks broken while designing. */
+const EXAMPLE_MORE = {
+  student: {
+    programme: 'Example programme', attendance: { present: 58, absent: 2, late: 1, recorded: 61 },
+    fees: { thisTerm: '450,000', before: '50,000', charged: '500,000', paid: '350,000', balance: '150,000', lastReceipt: 'RC-0001' },
+  },
+  meta: { termEnds: '4 December 2026', nextTermBegins: '1 February 2027', nextTermEnds: '30 April 2027' },
+};
+const MEANING: Record<string, [string, number]> = { D: ['Distinction', 5], C: ['Credit', 3], P: ['Pass', 2], F: ['Fail', 0] };
+/** As on a real report: the mark is the end of term mark, and each exam column has a mark of its own. */
+const exampleRow = (r: DRCEDataContext['results'][number], keys: string[]) => {
+  const [gradeLabel, points] = MEANING[String(r.grade)[0]] ?? ['', 0], end = Number(r.endTermScore), mid = Number(r.midTermScore);
+  return { ...r, total: end, gradeLabel, gradeDescriptor: gradeLabel, points, exam: Object.fromEntries(keys.map((k, i) => [k, { score: i === keys.length - 1 ? end : Math.max(0, mid - i * 3) }])) };
+};
+
 const DEMO_RENDER_CTX: DRCERenderContext = {
   school: {
     name:            'DRAIS Model School',
@@ -200,20 +215,24 @@ const read = () => {
   const previewLanguage = inferDocumentLanguage(document);
   const previewDirection = inferDocumentDirection(document, previewLanguage);
   const [exampleSize, setExampleSize] = useState(5);
-  const [school, setSchool] = useState<Partial<DRCEDataContext['meta']> | null>(null);
+  const [school, setSchool] = useState<(Partial<DRCEDataContext['meta']> & { arabicName?: string; centerNo?: string; regNo?: string }) | null>(null);
   // The example learner is made up; the school on the page is the real one.
   useEffect(() => {
     let on = true;
     fetch('/api/school-info').then(r => (r.ok ? r.json() : null)).then(j => {
       const d = j?.data; if (!on || !d?.school_name) return;
-      setSchool({ schoolName: d.school_name, schoolAddress: d.school_address ?? '', schoolContact: d.school_contact ?? '', schoolEmail: d.school_email ?? '', logoUrl: d.school_logo || null });
+      setSchool({ schoolName: d.school_name, schoolAddress: d.school_address ?? '', schoolContact: d.school_contact ?? '', schoolEmail: d.school_email ?? '', logoUrl: d.school_logo || null, arabicName: d.arabic_name ?? '', centerNo: d.center_no ?? '', regNo: d.registration_number ?? '' });
     }).catch(() => { /* the example school stays */ });
     return () => { on = false; };
   }, []);
+  const examKeys = React.useMemo(() => [...new Set([...JSON.stringify(document).matchAll(/result\.exam\.([\w-]+)\.score/g)].map(m => m[1]))].join(' '), [document]);
   const previewDataCtx = React.useMemo<DRCEDataContext>(() => {
     const extra = previewLanguage === 'ar' ? [] : MORE_SUBJECTS.slice(0, exampleSize - DEMO_DATA_CTX.subjects.length);
-    return {
+    const keys = examKeys ? examKeys.split(' ') : [];
+    const rows = [...DEMO_DATA_CTX.results, ...extra].map(x => exampleRow(x, keys)), sum = rows.reduce((n, x) => n + Number(x.total), 0);
+    const base: DRCEDataContext = {
     ...DEMO_DATA_CTX,
+    assessment: { ...DEMO_DATA_CTX.assessment, position: '3 / 42', total: sum, average: Math.round((sum / rows.length) * 10) / 10 } as DRCEDataContext['assessment'],
     student: previewLanguage === 'ar'
       ? {
         ...DEMO_DATA_CTX.student,
@@ -235,12 +254,12 @@ const read = () => {
       ]
       : [...DEMO_DATA_CTX.subjects, ...extra.map(x => x.subject)],
     results: previewLanguage === 'ar'
-      ? DEMO_DATA_CTX.results.map((r, idx) => ({
+      ? rows.map((r, idx) => ({
         ...r,
         subjectName: ['الرياضيات', 'اللغة الإنجليزية', 'العلوم', 'الدراسات الاجتماعية', 'السواحيلية'][idx] ?? r.subjectName,
         comment: ['ممتاز', 'جيد جداً', 'جيد', 'متميز', 'مقبول'][idx] ?? r.comment,
       }))
-      : [...DEMO_DATA_CTX.results, ...extra],
+      : rows,
     comments: previewLanguage === 'ar'
       ? {
         classTeacher: 'طالبة مجتهدة وتظهر تقدماً واضحاً.',
@@ -255,13 +274,16 @@ const read = () => {
       reportTitle: previewLanguage === 'ar' ? 'تقرير نهاية الفصل الأول 2026' : DEMO_DATA_CTX.meta.reportTitle,
     },
     language: previewLanguage,
-  };
-  }, [previewLanguage, exampleSize, school]);
+    };
+    return { ...base, student: { ...base.student, ...EXAMPLE_MORE.student, total: String(sum), average: String(Math.round((sum / rows.length) * 10) / 10) }, meta: { ...base.meta, ...EXAMPLE_MORE.meta } } as DRCEDataContext;
+  }, [previewLanguage, exampleSize, school, examKeys]);
   const previewRenderCtx = React.useMemo<DRCERenderContext>(() => ({
     ...DEMO_RENDER_CTX,
     school: school ? {
       ...DEMO_RENDER_CTX.school,
       name: school.schoolName || DEMO_RENDER_CTX.school.name, address: school.schoolAddress || '', contact: school.schoolContact || '',
+      // What the school has not filled in will not print, so it is not shown here either.
+      arabic_name: school.arabicName || '', center_no: school.centerNo || '', registration_no: school.regNo || '',
       logo_url: school.logoUrl || DEMO_RENDER_CTX.school.logo_url,
     } : DEMO_RENDER_CTX.school,
     language: previewLanguage,

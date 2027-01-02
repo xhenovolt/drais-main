@@ -17,60 +17,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePortalContext } from '@/lib/portal/context';
 import { query } from '@/lib/db';
+import { loadActiveReportDocument, loadSetupDocuments } from '@/lib/snapshots/active-document.server';
+import { pruneToLearners } from '@/lib/snapshots/prune';
 
 interface SnapshotShape {
+  setup?:         unknown;
   classes?:        Array<{ students?: Array<{ studentDbId?: number }> }>;
   customValues?:   Record<string, unknown>;
   genericSkills?:  Record<string, unknown>;
   projects?:       Record<string, unknown>;
   [k: string]:     unknown;
-}
-
-/**
- * Remove every peer-learner row from the snapshot so the JSON contains
- * only the parent's own linked children. Mutates in place — caller has
- * already JSON.parsed a private copy.
- *
- * What gets pruned:
- *   - classes[].students[] → only entries whose studentDbId is linked
- *   - classes[] entirely removed when no linked students remain in it
- *     (a parent should not even learn that a peer class exists)
- *   - customValues / genericSkills / projects — top-level maps keyed
- *     by studentDbId; non-linked keys are deleted
- *
- * What is NOT pruned (intentionally):
- *   - classes[].subjects — subjects taught in a class aren't private
- *     and are needed to render columns for the linked learner
- *   - meta.* — school + term + year + branding are the same for the
- *     whole snapshot and don't leak peer info
- *   - meta.dataHash — left as-is; consumers that recompute should
- *     understand this is a parent-pruned view (we DON'T pretend it
- *     re-hashes to match)
- */
-function pruneSnapshotForParent(snapshot: SnapshotShape, linked: ReadonlySet<number>): void {
-  if (Array.isArray(snapshot.classes)) {
-    const keptClasses: typeof snapshot.classes = [];
-    for (const cls of snapshot.classes) {
-      const allStudents = Array.isArray(cls.students) ? cls.students : [];
-      const keptStudents = allStudents.filter(s => linked.has(Number(s.studentDbId)));
-      if (keptStudents.length === 0) continue;
-      // Drop peers; keep everything else on the class (className, stream,
-      // subjects, classTeacher, etc.). Re-assign students after filter.
-      keptClasses.push({ ...cls, students: keptStudents });
-    }
-    snapshot.classes = keptClasses;
-  }
-
-  for (const key of ['customValues', 'genericSkills', 'projects'] as const) {
-    const m = snapshot[key];
-    if (m && typeof m === 'object') {
-      const pruned: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(m)) {
-        if (linked.has(Number(k))) pruned[k] = v;
-      }
-      snapshot[key] = pruned;
-    }
-  }
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ snapshotId: string }> }) {
@@ -105,11 +61,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ snap
 
   // Prune BEFORE the overlap check so a parent with zero overlap gets a
   // 404 rather than an empty-classes payload.
-  pruneSnapshotForParent(snapshot, linked);
+  // Fees stay: a parent already sees their own learner's fees in the portal.
+  pruneToLearners(snapshot, linked, { fees: true });
   const survivingClasses = Array.isArray(snapshot.classes) ? snapshot.classes : [];
   if (survivingClasses.length === 0) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  return NextResponse.json({ snapshot });
+  return NextResponse.json({ snapshot, document: await loadActiveReportDocument(schoolId), documents: await loadSetupDocuments(schoolId, snapshot) });
 }

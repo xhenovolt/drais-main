@@ -234,7 +234,7 @@ export async function POST(req: NextRequest) {
     if (!studentRows || studentRows.length === 0) {
       return NextResponse.json({ success: false, error: 'Student not found' }, { status: 404 });
     }
-    if (studentRows[0].school_id !== schoolId) {
+    if (Number(studentRows[0].school_id) !== Number(schoolId)) {
       return NextResponse.json({ success: false, error: 'Student not found in your school' }, { status: 404 });
     }
 

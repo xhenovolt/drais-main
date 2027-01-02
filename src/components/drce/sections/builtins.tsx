@@ -99,7 +99,7 @@ registerSection({
       valueFontWeight: 'bold', valueFontSize: 13 },
   } as Omit<DRCESection, 'id' | 'order'>),
   Render: ((p: SectionRenderProps) =>
-    <StudentInfoSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} />) as any,
+    <StudentInfoSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} editor={p.renderCtx.editor === true} />) as any,
 });
 
 registerSection({
@@ -162,7 +162,7 @@ registerSection({
     } as Record<string, unknown>,
   } as Omit<DRCESection, 'id' | 'order'>),
   Render: ((p: SectionRenderProps) =>
-    <AssessmentSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} />) as any,
+    <AssessmentSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} editor={p.renderCtx.editor === true} />) as any,
 });
 
 registerSection({
@@ -176,7 +176,7 @@ registerSection({
     style: { ribbonBackground: '#6b7280', ribbonColor: '#fff', textColor: '#333', textFontStyle: 'italic' },
   } as Omit<DRCESection, 'id' | 'order'>),
   Render: ((p: SectionRenderProps) =>
-    <CommentsSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} />) as any,
+    <CommentsSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} editor={p.renderCtx.editor === true} />) as any,
 });
 
 registerSection({
@@ -215,7 +215,7 @@ registerSection({
     style: { headerBackground: '#e5e7eb', border: '1px solid #ccc' },
   } as Omit<DRCESection, 'id' | 'order'>),
   Render: ((p: SectionRenderProps) =>
-    <GradeTableSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} />) as any,
+    <GradeTableSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} editor={p.renderCtx.editor === true} />) as any,
 });
 
 registerSection({
@@ -275,7 +275,7 @@ registerSection({
     },
   } as Omit<DRCESection, 'id' | 'order'>),
   Render: ((p: SectionRenderProps) =>
-    <SignatureSection section={p.section as any} ctx={enhanced(p) as any} />) as any,
+    <SignatureSection section={p.section as any} ctx={enhanced(p) as any} editor={p.renderCtx.editor === true} />) as any,
 });
 
 registerSection({
@@ -442,5 +442,5 @@ registerSection({
   description: 'Small cards showing figures such as position, aggregates and division.',
   defaultProps: defaultStatCards,
   Render: ((p: SectionRenderProps) =>
-    <StatCardsSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} />) as any,
+    <StatCardsSection section={p.section as any} theme={p.theme} ctx={enhanced(p) as any} editor={p.renderCtx.editor === true} />) as any,
 });

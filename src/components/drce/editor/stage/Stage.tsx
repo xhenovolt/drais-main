@@ -25,6 +25,7 @@ import { textTarget, type TextTarget } from '@/lib/drce/editText';
 import { newId } from '@/lib/drce/ids';
 import { HANDLES, fitShape, inside, outer, r1, resizeBox, shapeBox, shapeTurn, snapBox, touches, union, type Box, type Handle } from '@/lib/drce/geometry';
 import { StageToolbar } from './StageToolbar';
+import { partMutation, parts, usePickedPart } from '../partStore';
 
 export type MoveMode = 'order' | 'free';
 export type Adding =
@@ -55,6 +56,9 @@ interface Drop { id: string; side: DropSide; line: Box }
 type Live = { ms: DRCEMutation[]; guides?: { v: number | null; h: number | null }; drop?: Drop | null; ghost?: Box & { label: string }; note?: string } | null;
 
 const GRID = 10;
+const pct = (v: number) => Math.round(v * 10000) / 100;
+/** Pieces that carry their own width and height. */
+const SIZED = /^(school:logo|photo|code)$/;
 const layoutOf = (s: DRCESection) => (s.type === 'container' ? (s as DRCEContainerSection).style?.layout ?? 'stack' : null);
 const kidsOf = (s: DRCESection) => (s.type === 'container' ? [...((s as DRCEContainerSection).children ?? [])].sort((a, b) => a.order - b.order) : []);
 const isFree = (s: DRCESection) => s.frame?.place === 'free' || (s as { style?: { position?: string } }).style?.position === 'absolute';
@@ -71,7 +75,7 @@ export function Stage(p: Props) {
   const [hover, setHover] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ box: Box; target: TextTarget; key: string } | null>(null);
   const [nodesOf, setNodesOf] = useState<string | null>(null);
-  const [view, setView] = useState<{ h: number; off: number; boxes: Record<string, { b: Box; turn: number }>; cols: { id: string; x: number; y: number; h: number }[] }>({ h: 1123, off: 0, boxes: {}, cols: [] });
+  const [view, setView] = useState<{ h: number; off: number; boxes: Record<string, { b: Box; turn: number }>; cols: { id: string; x: number; y: number; h: number }[]; piece: Box | null }>({ h: 1123, off: 0, boxes: {}, cols: [], piece: null });
 
   // ── what is on this page ──────────────────────────────────────────────────
   const pageIndex = (doc.pages ?? []).findIndex(x => x.id === pageId);
@@ -88,6 +92,7 @@ export function Stage(p: Props) {
     return { ...d, pages: [{ ...d.pages[at], pageBreakBefore: 'auto' as const }], shapes: at === 0 ? d.shapes : [] };
   }, [doc, live, pageId]);
   const renderCtx = useMemo(() => ({ ...p.renderCtx, editor: true }), [p.renderCtx]);
+  const bitNow = usePickedPart();
 
   const find = useCallback((id: string) => findInTree(sections, id) ?? (page?.pageHeader?.id === id ? page.pageHeader : page?.pageFooter?.id === id ? page.pageFooter : null), [sections, page]);
   const shapeOf = useCallback((id: string) => shapes.find(s => s.id === id) ?? null, [shapes]);
@@ -144,7 +149,8 @@ export function Stage(p: Props) {
     const cols = one && find(one)?.type === 'results_table'
       ? [...(sectionEl(one)?.querySelectorAll<HTMLElement>('th[data-drce-col]') ?? [])].map(th => { const b = toBox(th.getBoundingClientRect(), o); return { id: th.dataset.drceCol!, x: b.x + b.w, y: b.y, h: b.h }; })
       : [];
-    const next = { h: o.el.offsetHeight, off: o.el.clientLeft, boxes, cols };
+    const pk = parts.get(), pel = pk?.piece && sel.sectionIds.has(pk.sectionId) ? sectionEl(pk.sectionId)?.querySelector<HTMLElement>(`[data-drce-piece="${CSS.escape(pk.piece)}"]`) : null;
+    const next = { h: o.el.offsetHeight, off: o.el.clientLeft, boxes, cols, piece: pel ? toBox(pel.getBoundingClientRect(), o) : null };
     setView(v => (JSON.stringify(v) === JSON.stringify(next) ? v : next));
   }, [origin, measure, sel, hover, shown, find, toBox]);
   useLayoutEffect(refresh);
@@ -342,6 +348,104 @@ export function Stage(p: Props) {
     });
   };
 
+  // ── pieces inside a section: the logo, a field, a signature ───────────────
+  type Place = { x: number; y: number; w?: number; fit?: boolean };
+  /** Where every piece of a section is now, in the form it is stored. Null when the section has no movable pieces. */
+  const readPieces = (sid: string) => {
+    const s = find(sid), root = sectionEl(sid), box = root?.querySelector<HTMLElement>('[data-drce-loose]');
+    if (!s || !root || !box || s.frame?.locked || s.frame?.rotate) return null;
+    const cs = getComputedStyle(box), o = origin(), all = toBox(box.getBoundingClientRect(), o), n = (v: string) => parseFloat(v) || 0;
+    const B = { x: all.x + n(cs.paddingLeft) + n(cs.borderLeftWidth), y: all.y + n(cs.paddingTop) + n(cs.borderTopWidth), w: box.clientWidth - n(cs.paddingLeft) - n(cs.paddingRight) };
+    const boxes: Record<string, Box> = {}, at: Record<string, Place> = {};
+    root.querySelectorAll<HTMLElement>('[data-drce-piece]').forEach(el => {
+      if (el.closest('[data-drce-section-id]') !== root) return;
+      const key = el.dataset.drcePiece!, b = toBox(el.getBoundingClientRect(), o), had = s.frame?.loose?.[key];
+      if (!b.w && !b.h) { if (had) at[key] = had; return; }
+      boxes[key] = b;
+      // A picture or code keeps its own size; words keep the width they have now.
+      at[key] = had ?? { x: pct((b.x - B.x) / B.w), y: r1(b.y - B.y), ...(SIZED.test(key) ? {} : { w: pct(b.w / B.w) }) };
+    });
+    return { s, B, boxes, at: { ...(s.frame?.loose ?? {}), ...at } };
+  };
+  const looseFrame = (L: NonNullable<ReturnType<typeof readPieces>>, key: string, place: Place, b: Box): DRCEMutation => {
+    const ends = Object.entries({ ...L.boxes, [key]: b }).map(([, q]) => q.y + q.h - L.B.y);
+    return { type: 'SET_FRAME', sectionId: L.s.id, frame: { loose: { ...L.at, [key]: place }, looseH: Math.max(8, Math.ceil(Math.max(...ends))) } };
+  };
+  /** Words in a wide box are grabbed by the words, so a centred school name can go to either edge. */
+  const inkOf = (sid: string, key: string, b: Box): Box => {
+    const el = sectionEl(sid)?.querySelector<HTMLElement>(`[data-drce-piece="${CSS.escape(key)}"]`); if (!el) return b;
+    const r = window.document.createRange(); r.selectNodeContents(el);
+    let q = union([...r.getClientRects()].filter(c => c.width).map(c => toBox(c)));
+    // The box itself is among them when it holds another box; the words alone are what count.
+    const walk = window.document.createTreeWalker(el, NodeFilter.SHOW_TEXT), words: Box[] = [];
+    while (walk.nextNode()) { r.selectNodeContents(walk.currentNode); for (const c of r.getClientRects()) if (c.width) words.push(toBox(c)); }
+    q = union(words) ?? q;
+    return q && q.w < b.w - 6 ? { x: Math.max(b.x, q.x - 2), y: b.y, w: Math.min(b.w, q.w + 4), h: b.h } : b;
+  };
+  const movePiece = (L: NonNullable<ReturnType<typeof readPieces>>, key: string, from: Box, tight: boolean, dx: number, dy: number) => {
+    let x = from.x + dx, y = from.y + dy;
+    if (mode === 'order') { x = Math.min(Math.max(x, L.B.x), Math.max(L.B.x, L.B.x + L.B.w - from.w)); y = Math.max(y, L.B.y); }
+    const place: Place = { ...L.at[key], x: pct((x - L.B.x) / L.B.w), y: r1(y - L.B.y), ...(tight ? { w: pct(from.w / L.B.w), fit: true } : {}) };
+    return { m: looseFrame(L, key, place, { ...from, x, y }), b: { ...from, x, y } };
+  };
+  const startPiece = (e: React.PointerEvent, sid: string, key: string) => {
+    const L = readPieces(sid); if (!L?.boxes[key]) return false;
+    const ink = key.startsWith('school:') && !SIZED.test(key) ? inkOf(sid, key, L.boxes[key]) : L.boxes[key], tight = ink !== L.boxes[key];
+    const rest = Object.entries(L.boxes).filter(([k]) => k !== key).map(([, b]) => b);
+    const xs = [L.B.x, L.B.x + L.B.w / 2, L.B.x + L.B.w, ...rest.flatMap(b => [b.x, b.x + b.w / 2, b.x + b.w])], ys = [L.B.y, ...rest.flatMap(b => [b.y, b.y + b.h / 2, b.y + b.h])];
+    track(e, {
+      move: (_q, d, ev) => {
+        let dx = d.x, dy = d.y, guides = { v: null as number | null, h: null as number | null };
+        if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+        if (p.snap && !ev.ctrlKey && !ev.metaKey) { const s = snapBox({ ...ink, x: ink.x + dx, y: ink.y + dy }, xs, ys, 5 / scale); dx += s.dx; dy += s.dy; guides = { v: s.vx, h: s.hy }; }
+        const r = movePiece(L, key, ink, tight, dx, dy);
+        show({ ms: [r.m], guides });
+      },
+      end: moved => (moved ? commit() : show(null)),
+    });
+    return true;
+  };
+  /** The corner of a picked piece: pictures and codes grow, words get a wider or narrower line. */
+  const startPieceSize = (e: React.PointerEvent, sid: string, key: string) => {
+    e.stopPropagation(); e.preventDefault();
+    const L = readPieces(sid); if (!L?.boxes[key]) return;
+    const b = L.boxes[key], st = (L.s as { style?: Record<string, number | string | undefined> }).style ?? {};
+    const style = (path: string, v: number): DRCEMutation => ({ type: 'SET_SECTION_STYLE', sectionId: sid, path, value: Math.round(v) });
+    track(e, {
+      threshold: 1,
+      move: (_q, d, ev) => {
+        const k = Math.max(0.2, Math.max((b.w + d.x) / b.w, (b.h + d.y) / b.h));
+        if (key === 'school:logo') { const f = Math.min(k, 400 / b.h); show({ ms: [style('logoWidth', Number(st.logoWidth ?? 64) * f), style('logoHeight', Number(st.logoHeight ?? 64) * f)] }); return; }
+        if (key === 'photo') { const f = ev.shiftKey ? null : k; show({ ms: [partMutation(L.s, 'photo', { w: Math.max(24, Math.round(f ? b.w * f : b.w + d.x)), h: Math.max(24, Math.round(f ? b.h * f : b.h + d.y)) })] }); return; }
+        if (key === 'code') {
+          const old = (st.look ?? 'classic') === 'classic' && (st.code ?? 'bars') === 'bars';
+          show({ ms: old ? [style('barcodeWidth', Math.max(20, b.w + d.x)), style('barcodeHeight', Math.max(20, Number(st.barcodeHeight ?? 64) + d.y))] : [style('codeSize', Math.max(40, b.w * k))] }); return;
+        }
+        const w = Math.min(Math.max(20, b.w + d.x), L.B.x + L.B.w - b.x);
+        show({ ms: [looseFrame(L, key, { ...L.at[key], w: pct(w / L.B.w), fit: undefined }, b)], note: `${Math.round(w)}` });
+      },
+      end: m => (m ? commit() : show(null)),
+    });
+  };
+  // With a piece picked, the arrow keys move it and Delete hides it; the section itself stays.
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = e => {
+    const pk = parts.get(), el = e.target as HTMLElement | null;
+    if (!pk || !sel.sectionIds.has(pk.sectionId) || sel.sectionIds.size + sel.shapeIds.size > 1 || editing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (el?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const by = e.shiftKey ? 10 : 1, step = ({ ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] } as Record<string, number[]>)[e.key];
+    const s = find(pk.sectionId);
+    if (step && pk.piece) {
+      const L = readPieces(pk.sectionId); if (!L?.boxes[pk.piece]) return;
+      e.preventDefault(); e.stopPropagation();
+      onMutate(movePiece(L, pk.piece, L.boxes[pk.piece], false, step[0], step[1]).m, `piece/${pk.sectionId}/${pk.piece}`);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && s) {
+      e.preventDefault(); e.stopPropagation();
+      if (pk.key) onMutate(partMutation(s, pk.key, { hide: true }));
+    } else if (e.key === 'Escape') { e.stopPropagation(); parts.pick(null); }
+  };
+  useEffect(() => { const f = (e: KeyboardEvent) => keyRef.current(e); window.addEventListener('keydown', f, true); return () => window.removeEventListener('keydown', f, true); }, []);
+
   // ── resizing ──────────────────────────────────────────────────────────────
   const startResize = (e: React.PointerEvent, h: Handle) => {
     e.stopPropagation(); e.preventDefault();
@@ -520,7 +624,7 @@ export function Stage(p: Props) {
     if (mouse) e.preventDefault();
 
     if (!h) {
-      if (!e.shiftKey) selection.clear();
+      if (!e.shiftKey) { selection.clear(); parts.pick(null); }
       if (!mouse) return;
       const o = origin(), from = { x: (e.clientX - o.x) / scale, y: (e.clientY - o.y) / scale };
       const was = e.shiftKey ? selection.snapshot() : null;
@@ -541,10 +645,17 @@ export function Stage(p: Props) {
     const on = h.kind === 'section' ? now.sectionIds.has(h.id) : now.shapeIds.has(h.id);
     if (e.shiftKey) { for (const id of h.kind === 'shape' ? withGroup(h.id) : [h.id]) selection.toggle(h.kind, id); return; }
     const many = now.sectionIds.size + now.shapeIds.size > 1;
+    // First press picks the section, the next one the word or cell inside it.
+    const direct = h.kind === 'section' && !many && (on || find(h.id)?.type === 'header');   // the header is all pieces, so they answer at once
+    const inside1 = (q: string) => { const el = direct ? (e.target as Element).closest<HTMLElement>(q) : null; return el?.closest('[data-drce-section-id]')?.getAttribute('data-drce-section-id') === h.id ? el : null; };
+    const bit = inside1('[data-drce-part]'), pc = inside1('[data-drce-piece]')?.dataset.drcePiece;
+    const wasPiece = parts.get()?.sectionId === h.id ? parts.get()?.piece : undefined;
+    parts.pick(bit || pc ? { sectionId: h.id, key: bit?.dataset.drcePart ?? '', text: bit?.dataset.drcePartText ?? '', piece: pc } : null);
     if (!on) { if (h.kind === 'shape') selection.set([], withGroup(h.id)); else selection.select('section', h.id); }
     else if (now.primary?.id !== h.id) { if (many) selection.focus(h.kind, h.id); else selection.select(h.kind, h.id); }
 
     // With a finger, the page scrolls unless the thing was already picked; the grip on the toolbar always moves it.
+    if (pc && (mouse || wasPiece === pc) && startPiece(e, h.id, pc)) return;
     if (!mouse) return;
     const s = h.kind === 'section' ? find(h.id) : null;
     const th = (e.target as Element).closest<HTMLElement>('th[data-drce-col]');
@@ -571,6 +682,15 @@ export function Stage(p: Props) {
     const h = hit(e.target); if (!h) return;
     if (h.kind === 'shape' && shapeOf(h.id)?.type === 'path') { setNodesOf(h.id); return; }
     const col = (e.target as Element).closest<HTMLElement>('th[data-drce-col]')?.dataset.drceCol;
+    // A word inside a section is written in place; the column heading keeps its own way unless it was already changed here.
+    const bit = (e.target as Element).closest<HTMLElement>('[data-drce-part]'), sec = h.kind === 'section' ? find(h.id) : null;
+    const key = bit?.dataset.drcePart ?? '';
+    if (sec && bit && (/^(head|total|sum|label|group|grade|name):/.test(key) || (/^school:/.test(key) && key !== 'school:logo')) && !(col && sec.frame?.parts?.[key]?.text === undefined)) {
+      const was = bit.dataset.drcePartText ?? '';
+      parts.pick({ sectionId: sec.id, key, text: was, piece: bit.closest<HTMLElement>('[data-drce-piece]')?.dataset.drcePiece });
+      setEditing({ key: `${sec.id}:${key}`, box: toBox(bit.getBoundingClientRect()), target: { value: sec.frame?.parts?.[key]?.text ?? was, save: v => partMutation(sec, key, { text: v === was ? undefined : v }) } as TextTarget });
+      return;
+    }
     if (!editWords(h.kind, h.id, col)) p.onOpenLook();
   };
 
@@ -663,6 +783,7 @@ export function Stage(p: Props) {
     >
       <div style={{ position: 'relative', width: dims.width * scale, height: view.h * scale, margin: '0 auto' }}>
         <div ref={paperRef} style={{ position: 'absolute', left: 0, top: 0, width: dims.width, transform: `scale(${scale})`, transformOrigin: '0 0', background: '#fff', boxShadow: '0 4px 32px rgba(0,0,0,0.14)', cursor: tool === 'select' ? 'default' : 'crosshair' }}>
+          {bitNow && sel.sectionIds.has(bitNow.sectionId) && <style>{`.drce-stage-page [data-drce-section-id="${CSS.escape(bitNow.sectionId)}"] [data-drce-part="${CSS.escape(bitNow.key)}"] { outline: 2px solid #f59e0b; outline-offset: -1px; }`}</style>}
           <DRCEDocumentRenderer document={shown} dataCtx={p.dataCtx} renderCtx={renderCtx} className="drce-stage-page" />
           {(tool !== 'select' || nodesOf) && (
             <div style={{ position: 'absolute', inset: view.off }}>
@@ -717,6 +838,13 @@ export function Stage(p: Props) {
                 )}
               </div>
             ))}
+
+          {/* The piece picked inside the section */}
+          {view.piece && bitNow?.piece && oneSection && !locked && !editing && (
+            <div data-stage-piece={bitNow.piece} style={{ ...px(view.piece), outline: '1.5px dashed #f59e0b', outlineOffset: 2 }}>
+              {!live && !oneSection.frame?.rotate && <Knob name="piece" at={{ x: view.piece.w * scale + 3, y: view.piece.h * scale + 3 }} cursor="nwse-resize" title="Drag to change the size" onDown={e => startPieceSize(e, oneSection.id, bitNow.piece!)} />}
+            </div>
+          )}
 
           {/* Table column edges */}
           {oneSection?.type === 'results_table' && !live && !editing && view.cols.slice(0, -1).map((c, i) => (

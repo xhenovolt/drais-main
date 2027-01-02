@@ -3,12 +3,14 @@
 
 import React from 'react';
 import type { DRCEGradeTableSection, DRCETheme, DRCEDataContext } from '@/lib/drce/schema';
+import { partOf } from '@/lib/drce/parts';
 import { resolveGradeTableHeaderCellStyle, resolveGradeTableDataCellStyle } from '@/lib/drce/styleResolver';
 
 interface Props {
   section: DRCEGradeTableSection;
   theme: DRCETheme;
   ctx?: DRCEDataContext;
+  editor?: boolean;
 }
 
 // Fallback when no grades are configured
@@ -22,7 +24,7 @@ const DEFAULT_ROWS_AR = [
   ['نطاق الدرجات', '90-100', '80-89', '70-79', '60-69', '50-59', '45-49', '40-44', '35-39', '0-34'],
 ];
 
-export function GradeTableSection({ section, theme, ctx }: Props) {
+export function GradeTableSection({ section, theme, ctx, editor }: Props) {
   if (!section.visible) return null;
   
   const language = ctx?.language ?? 'en';
@@ -34,8 +36,18 @@ export function GradeTableSection({ section, theme, ctx }: Props) {
   // Use configured grades if present, otherwise fall back to defaults
   const grades = section.grades?.length ? section.grades : null;
 
+  // A learner graded on the school's own scale sees that scale, unless the design says to keep its own list.
+  const scale = section.ownList ? undefined : (ctx?.assessment as { scale?: { code: string; label: string; min: number | null; max: number | null }[] } | undefined)?.scale;
+  const word = (en: string, ar: string) => (language === 'ar' ? ar : en);
+
   // Only GRADE and SCORE RANGE rows — no REMARKS row
-  let rows: string[][] = grades
+  let rows: string[][] = scale?.length
+    ? [
+        [word('GRADE', 'التقدير'), ...scale.map(g => g.code)],
+        [word('SCORE RANGE', 'نطاق الدرجات'), ...scale.map(g => (g.min === null ? '' : g.max === null ? `${g.min}+` : `${g.min}–${g.max}`))],
+        ...(scale.some(g => g.label && g.label !== g.code) ? [[word('MEANING', 'المعنى'), ...scale.map(g => g.label)]] : []),
+      ]
+    : grades
     ? [
         ['GRADE', ...grades.map(g => g.label)],
         ['SCORE RANGE', ...grades.map(g => `${g.min}${g.min === g.max ? '' : `–${g.max}`}`)],
@@ -58,18 +70,23 @@ export function GradeTableSection({ section, theme, ctx }: Props) {
       <tbody>
         {rows.map((row, ri) => (
           <tr key={ri}>
-            {row.map((cell, ci) => (
+            {row.map((cell, ci) => {
+              const part = partOf(section, `grade:${ri}:${ci}`, cell, editor, true);
+              return (
               <td 
                 key={ci} 
+                {...part.attrs}
                 style={{
                   ...(ci === 0 || ri === 0 ? thStyle : tdStyle),
                   textAlign: isRTL ? 'right' : 'left',
                   direction: isRTL ? 'rtl' : 'ltr',
+                  ...part.css,
                 }}
               >
-                {cell}
+                {part.text}
               </td>
-            ))}
+              );
+            })}
           </tr>
         ))}
       </tbody>

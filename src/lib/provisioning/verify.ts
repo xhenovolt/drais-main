@@ -65,7 +65,7 @@ export async function verifyProvisionedSchool(opts: VerifyOptions): Promise<Veri
     const leakedSchoolIds = new Set<number>();
     for (const table of ['students', 'staff']) {
       const rows = db.prepare(`SELECT DISTINCT school_id FROM ${table}`).all() as Array<{ school_id: number }>;
-      for (const r of rows) if (r.school_id !== schoolId) leakedSchoolIds.add(r.school_id);
+      for (const r of rows) if (Number(r.school_id) !== Number(schoolId)) leakedSchoolIds.add(r.school_id);
     }
     if (leakedSchoolIds.size > 0) {
       problems.push(`TENANT ISOLATION VIOLATION: local file contains rows for school_id(s) [${[...leakedSchoolIds].join(', ')}] in addition to the target school ${schoolId}`);

@@ -76,6 +76,10 @@ export function SnapshotPreviewer({ snapshot, onSnapshotChanged }: SnapshotPrevi
     DEFAULT_EMERGENCY_BY_TYPE[snapshot.meta.type],
   );
   const [drceTemplateId, setDrceTemplateId] = useState<string>('');
+  // Report setup gives each programme its own design; picking one by hand can put it on everybody.
+  const hasOwnDesigns = Object.values(snapshot.setup?.profiles ?? {}).some(p => p.templateId);
+  const [oneDesign, setOneDesign] = useState(false);
+  const oneDesignQuery = hasOwnDesigns && oneDesign ? '&one_design=1' : '';
   // Phase 3.1 — per-snapshot override set. Snapshot-bound; cascades when
   // the snapshot is flushed. Refetched whenever a write happens.
   const [overrides, setOverrides]   = useState<PersistedOverride[]>([]);
@@ -221,12 +225,12 @@ export function SnapshotPreviewer({ snapshot, onSnapshotChanged }: SnapshotPrevi
     if (!cls) return mode === 'drce' ? drcePrintBase : printBase;
     const base = mode === 'drce' ? drcePrintBase : printBase;
     const editQuery = isEditMode ? '&edit=1' : '';
-    let url = `${base}?class_id=${classIdx}&template=${encodeURIComponent(activeTemplateId)}${editQuery}`;
+    let url = `${base}?class_id=${classIdx}&template=${encodeURIComponent(activeTemplateId)}${mode === 'drce' ? oneDesignQuery : ''}${editQuery}`;
     if (mode === 'emergency' && !isEditMode) {
       url = `${base}?class_id=${classIdx}&template=${encodeURIComponent(activeTemplateId)}`;
     }
     return url;
-  }, [printBase, drcePrintBase, classIdx, cls, activeTemplateId, mode, isEditMode]);
+  }, [printBase, drcePrintBase, classIdx, cls, activeTemplateId, mode, isEditMode, oneDesignQuery]);
 
   // Print: DRCE goes to the naked page, emergency stays on the legacy
   // route. PDF always goes through /pdf (which internally puppeteers
@@ -236,9 +240,9 @@ export function SnapshotPreviewer({ snapshot, onSnapshotChanged }: SnapshotPrevi
     ? ''
     : `&template=${encodeURIComponent(activeTemplateId)}`;
   const printHref = mode === 'drce'
-    ? `${drcePrintBase}?class_id=${classIdx}${routeTemplateQuery}${editQuery}`
+    ? `${drcePrintBase}?class_id=${classIdx}${routeTemplateQuery}${oneDesignQuery}${editQuery}`
     : `${printBase}?class_id=${classIdx}${routeTemplateQuery}${editQuery}`;
-  const pdfHref   = `${pdfBase}?class_id=${classIdx}${routeTemplateQuery}${editQuery}`;
+  const pdfHref   = `${pdfBase}?class_id=${classIdx}${routeTemplateQuery}${oneDesignQuery}${editQuery}`;
   const [pdfBusy, setPdfBusy] = useState(false);
   async function downloadPdf() {
     setPdfBusy(true);
@@ -414,6 +418,12 @@ export function SnapshotPreviewer({ snapshot, onSnapshotChanged }: SnapshotPrevi
                 </option>
               ))}
             </select>
+          )}
+          {mode === 'drce' && hasOwnDesigns && (
+            <label className="inline-flex items-center gap-1.5 text-xs" title={t('academicsPages.snapshotView.oneDesignHint', "Each programme normally prints on the design chosen in Report setup")}>
+              <input type="checkbox" checked={oneDesign} onChange={e => setOneDesign(e.target.checked)} />
+              {t('academicsPages.snapshotView.oneDesign', "Same design for everybody")}
+            </label>
           )}
           <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
             <button

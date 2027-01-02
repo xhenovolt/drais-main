@@ -1,18 +1,26 @@
 // src/components/drce/sections/AssessmentSection.tsx
 'use client';
 
+import { Loose, looseMark, pieceMark } from './Loose';
 import React from 'react';
 import type { DRCEAssessmentSection, DRCETheme, DRCEDataContext } from '@/lib/drce/schema';
 import { resolveBinding } from '@/lib/drce/bindingResolver';
 import { resolveLocalizedText, resolveLocalizedLabel } from '@/lib/drce/arabic';
+import { partOf } from '@/lib/drce/parts';
 
 interface Props {
   section: DRCEAssessmentSection;
   theme: DRCETheme;
   ctx: DRCEDataContext;
+  editor?: boolean;
 }
 
-export function AssessmentSection({ section, theme, ctx }: Props) {
+/** One label or value with its own words and look. */
+function Bit({ as: Tag = 'span', part, style, colSpan }: { as?: 'span' | 'td'; part: ReturnType<typeof partOf>; style: React.CSSProperties; colSpan?: number }) {
+  return <Tag {...part.attrs} {...(colSpan ? { colSpan } : {})} style={{ ...style, ...part.css }}>{part.text}</Tag>;
+}
+
+export function AssessmentSection({ section, theme, ctx, editor }: Props) {
   if (!section.visible) return null;
 
   const style = section.style as Record<string, unknown>;
@@ -39,8 +47,27 @@ export function AssessmentSection({ section, theme, ctx }: Props) {
     .sort((a, b) => a.order - b.order);
 
   if (layout === 'flex' || visibleFields.length === 0) {
+    const free = !!section.frame?.loose;
+    const items = visibleFields.map(field => (
+          <div
+            key={field.id}
+            {...(free ? {} : pieceMark(`field:${field.id}`, editor))}
+            style={{
+              flex: `1 1 ${itemMinWidth}px`,
+              minWidth: itemMinWidth,
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: 4,
+            }}
+          >
+            <Bit part={partOf(section, `label:${field.id}`, `${resolveLocalizedText(ctx.language, field.label, field.labelAr)}:`, editor)} style={{ color: labelColor, fontSize: labelFontSize }} />
+            <Bit part={partOf(section, `value:${field.id}`, resolveBinding(field.binding, ctx), editor)} style={{ color: valueColor, fontWeight: valueFontWeight as never, fontSize: valueFontSize }} />
+          </div>
+        ));
+    if (free) return <Loose section={section} editor={editor} style={{ fontFamily: theme.fontFamily }} pieces={visibleFields.map((f, i) => ({ key: `field:${f.id}`, node: items[i] }))} />;
     return (
       <div
+        {...looseMark(editor)}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -51,25 +78,7 @@ export function AssessmentSection({ section, theme, ctx }: Props) {
           boxSizing: 'border-box',
         }}
       >
-        {visibleFields.map(field => (
-          <div
-            key={field.id}
-            style={{
-              flex: `1 1 ${itemMinWidth}px`,
-              minWidth: itemMinWidth,
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: 4,
-            }}
-          >
-            <span style={{ color: labelColor, fontSize: labelFontSize }}>
-              {resolveLocalizedText(ctx.language, field.label, field.labelAr)}:
-            </span>
-            <span style={{ color: valueColor, fontWeight: valueFontWeight, fontSize: valueFontSize }}>
-              {resolveBinding(field.binding, ctx)}
-            </span>
-          </div>
-        ))}
+        {items}
       </div>
     );
   }
@@ -117,26 +126,22 @@ export function AssessmentSection({ section, theme, ctx }: Props) {
         {/* Header row: Position | Grade Assessment */}
         <tr>
           {posFields.length > 0 && (
-            <td style={headerCell} colSpan={posFields.length}>{positionLabel}</td>
+            <Bit as="td" part={partOf(section, 'group:position', positionLabel, editor, true)} style={headerCell} colSpan={posFields.length} />
           )}
           {assFields.length > 0 && (
-            <td style={headerCell} colSpan={assFields.length}>
-              {groupHeader}
-            </td>
+            <Bit as="td" part={partOf(section, 'group:grade', groupHeader, editor, true)} style={headerCell} colSpan={assFields.length} />
           )}
         </tr>
         {/* Label row */}
         <tr>
           {visibleFields.map(f => (
-            <td key={f.id} style={labelCell}>{resolveLocalizedLabel(ctx.language, f.label, f.labelAr)}</td>
+            <Bit as="td" key={f.id} part={partOf(section, `label:${f.id}`, resolveLocalizedLabel(ctx.language, f.label, f.labelAr), editor, true)} style={labelCell} />
           ))}
         </tr>
         {/* Value row */}
         <tr>
           {visibleFields.map(f => (
-            <td key={f.id} style={valueCell}>
-              {resolveBinding(f.binding, ctx) ?? '—'}
-            </td>
+            <Bit as="td" key={f.id} part={partOf(section, `value:${f.id}`, resolveBinding(f.binding, ctx) ?? '—', editor, true)} style={valueCell} />
           ))}
         </tr>
       </tbody>

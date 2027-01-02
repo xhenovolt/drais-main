@@ -32,15 +32,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireLinkedLearner } from '@/lib/portal/context';
 import { query } from '@/lib/db';
 import { launchPdfBrowser } from '@/lib/pdf/browser';
+import { reportPagePdf } from '@/lib/pdf/report-pdf';
 
 // Puppeteer + serverless Chromium needs more than the default duration.
 export const maxDuration = 60;
-
-const DEFAULT_DRCE_BY_TYPE: Record<string, string> = {
-  secular:  'drce-emergency-secular',
-  theology: 'drce-emergency-theology',
-  mixed:    'drce-emergency-secular',
-};
 
 export async function GET(
   req: NextRequest,
@@ -83,7 +78,6 @@ export async function GET(
 
   // ── Build print URL ────────────────────────────────────────────────────
   const type = String(rows[0].type);
-  const template = DEFAULT_DRCE_BY_TYPE[type] ?? 'drce-emergency-secular';
   // The print-snapshot page renders DRCEDocumentRenderer correctly via
   // standard SSR + hydration (see /print-snapshot/[type]/[id]/page.tsx).
   // We puppeteer THAT page using the parent's portal cookie so the
@@ -96,7 +90,6 @@ export async function GET(
   const printUrl = new URL(`/print-snapshot/${encodeURIComponent(type)}/${encodeURIComponent(snapshotId)}`, req.nextUrl.origin);
   printUrl.searchParams.set('class_id',   String(classIdx));
   printUrl.searchParams.set('student_id', String(studentId));
-  printUrl.searchParams.set('template',   template);
   // Parent-mode tells the print page to fetch from the portal API set.
   printUrl.searchParams.set('parent',     '1');
 
@@ -109,27 +102,7 @@ export async function GET(
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
       protocolTimeout: 60_000,
     });
-    const page = await browser.newPage();
-    if (cookieHeader) {
-      await page.setExtraHTTPHeaders({ Cookie: cookieHeader });
-    }
-    await page.goto(printUrl.toString(), { waitUntil: 'networkidle2', timeout: 30_000 });
-    try {
-      await page.waitForSelector('[data-print-ready]', { timeout: 20_000 });
-    } catch { /* render error pane is also acceptable output */ }
-    try {
-      await page.evaluate(() =>
-        (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready,
-      );
-    } catch { /* legacy or no FontFaceSet */ }
-    await page.emulateMediaType('print');
-    const pdf = await page.pdf({
-      format:            'A4',
-      printBackground:   true,
-      margin:            { top: '0', right: '0', bottom: '0', left: '0' },
-      preferCSSPageSize: true,
-      timeout:           30_000,
-    });
+    const pdf = await reportPagePdf(browser, printUrl.toString(), cookieHeader);
     return new NextResponse(new Uint8Array(pdf), {
       status: 200,
       headers: {

@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Orphan not found' }, { status: 404 });
   }
   const orphan = orphanRows[0];
-  if (orphan.school_id !== null && orphan.school_id !== session.schoolId) {
+  if (orphan.school_id !== null && Number(orphan.school_id) !== Number(session.schoolId)) {
     return NextResponse.json({ error: 'Orphan not in your school' }, { status: 404 });
   }
   if (orphan.claimed_at !== null) {

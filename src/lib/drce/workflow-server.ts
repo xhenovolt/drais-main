@@ -27,7 +27,7 @@ export async function applyTransition(args: {
   )) as Array<{ id: number; school_id: number | null; status: TemplateStatus }>;
   const row = rows[0];
   if (!row) return { ok: false, reason: 'Document not found' };
-  if (row.school_id !== null && row.school_id !== schoolId) {
+  if (row.school_id !== null && Number(row.school_id) !== Number(schoolId)) {
     return { ok: false, reason: 'Forbidden — not your school' };
   }
 

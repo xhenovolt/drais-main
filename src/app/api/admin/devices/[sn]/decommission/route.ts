@@ -50,7 +50,7 @@ export async function POST(
     if (!owner[0]) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
     }
-    if (owner[0].school_id !== session.schoolId) {
+    if (Number(owner[0].school_id) !== Number(session.schoolId)) {
       return NextResponse.json(
         { error: 'Device belongs to a different school' },
         { status: 403 },

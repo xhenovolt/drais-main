@@ -7,6 +7,7 @@ import type { ReportSnapshot } from './types';
 import type { VerifyContext } from './adapter/toDRCEDataContext';
 import { resolveAssessmentForSection } from '@/lib/drce/assessmentUtils';
 import { isNurseryClassName } from '@/lib/reports/canonical-report-engine';
+import { applyTerms } from '@/lib/reports/report-setup';
 import { resolveAllOverallComments, type CommentBankRule, type CommentResolutionCtx } from '@/lib/drce/commentEngine';
 
 function findAssessmentSection(doc: DRCEDocument): DRCEAssessmentSection | undefined {
@@ -15,6 +16,9 @@ function findAssessmentSection(doc: DRCEDocument): DRCEAssessmentSection | undef
     : doc.sections;
   return flat.find((s): s is DRCEAssessmentSection => s.type === 'assessment');
 }
+
+/** The reporting rules a learner's report was made under, if any. */
+export const profileOf = (s: ReportSnapshot, studentDbId: number) => s.setup?.profiles[s.setup.learners[studentDbId]?.p ?? ''];
 
 export interface SnapshotRenderState {
   snapshot: ReportSnapshot;
@@ -70,7 +74,9 @@ export function buildSnapshotRenderState(args: {
   if (!cls || !stu) throw new Error(`Invalid class/student index: ${classIdx}/${studentIdx}`);
 
   const studentOverrides = selectOverridesForStudent(overrides, stu.studentDbId);
-  const overriddenDoc = applyOverrides(document, studentOverrides);
+  // The school's own words for this learner's programme first, then hand edits on top.
+  const profile = profileOf(frozenSnapshot, stu.studentDbId);
+  const overriddenDoc = applyOverrides(applyTerms(document, profile?.terms), studentOverrides);
   const hiddenSubjectIds = readHiddenSubjectIds(overriddenDoc);
 
   const schoolMeta = frozenSnapshot.meta.branding
@@ -97,7 +103,7 @@ export function buildSnapshotRenderState(args: {
     verifyCtx,
   );
 
-  if (overallCommentRules?.length) {
+  if (overallCommentRules?.length && dataCtx.results.some((r) => r.total !== null && r.total !== undefined)) {
     // Refresh aggregate/division through the SAME per-template config the
     // assessment section itself uses (DRCEDocumentRenderer -> renderSection
     // does the identical call for the 'assessment' section type) — so
@@ -107,7 +113,7 @@ export function buildSnapshotRenderState(args: {
     const refreshedAssessment = resolveAssessmentForSection(
       dataCtx.assessment, dataCtx.results, findAssessmentSection(overriddenDoc)?.aggregateConfig, { isNursery },
     );
-    const totalPossible = dataCtx.subjects.length * 100;
+    const totalPossible = dataCtx.results.filter((r) => r.total !== null && r.total !== undefined).length * 100;
     const resolutionCtx: CommentResolutionCtx = {
       average: stu.average, total: stu.total, totalPossible,
       percentage: totalPossible > 0 ? (stu.total / totalPossible) * 100 : 0,

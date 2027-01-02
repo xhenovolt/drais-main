@@ -7,6 +7,8 @@ import { MediaImg } from '@/components/media/MediaImg';
 import type { DRCEHeaderSection, DRCETheme, DRCEHeaderComponentStyle } from '@/lib/drce/schema';
 import { resolveHeaderStyle } from '@/lib/drce/styleResolver';
 import type { DRCERenderContext } from '../types';
+import { partOf } from '@/lib/drce/parts';
+import { Loose, looseMark, pieceMark, type Piece } from './Loose';
 
 interface Props {
   section: DRCEHeaderSection;
@@ -35,6 +37,9 @@ function resolveComponentStyle(
     }),
   };
 }
+
+/** Leave out what is not set, so it cannot undo the look underneath. */
+const setOnly = (css: React.CSSProperties) => Object.fromEntries(Object.entries(css).filter(([, v]) => v !== undefined && v !== 'inherit')) as React.CSSProperties;
 
 function renderComponent(
   id: string,
@@ -70,10 +75,19 @@ export function HeaderSection({ section, theme, ctx }: Props) {
   const showCentreNo = section.style.showCentreNo !== false && school.center_no;
   const showRegistrationNo = section.style.showRegistrationNo !== false && school.registration_no;
 
+  // Each piece can be picked, changed, hidden and (in the designer) grabbed.
+  const editor = ctx.editor === true;
+  const piece = (key: string, text: string) => { const v = partOf(section, `school:${key}`, text, editor); return { ...v, attrs: { ...v.attrs, ...pieceMark(`school:${key}`, editor) } }; };
+  const P = {
+    logo: piece('logo', ''), name: piece('name', school.name ?? ''), arabic: piece('arabic', school.arabic_name ?? ''), address: piece('address', school.address ?? ''),
+    contact: piece('contact', school.contact ?? ''), centre: piece('centre', `Centre: ${school.center_no ?? ''}`), reg: piece('reg', `Reg: ${school.registration_no ?? ''}`),
+  };
+
   // Render logo component
   const logoImg = showLogo ? (
     school.logo_url ? (
       <MediaImg
+        {...P.logo.attrs}
         src={school.logo_url}
         alt="School Logo"
         width={section.style.logoWidth ?? 64}
@@ -82,10 +96,12 @@ export function HeaderSection({ section, theme, ctx }: Props) {
           maxHeight: section.style.logoHeight ?? 64,
           objectFit: 'contain',
           width: 'auto',
+          ...P.logo.css,
         }}
       />
     ) : (
       <div
+        {...P.logo.attrs}
         style={{
           width: section.style.logoWidth ?? 64,
           height: section.style.logoHeight ?? 64,
@@ -96,12 +112,33 @@ export function HeaderSection({ section, theme, ctx }: Props) {
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 24,
+          ...P.logo.css,
         }}
       >
         🏫
       </div>
     )
   ) : null;
+
+  if (section.frame?.loose) {
+    const st = section.style, b = theme.baseFontSize, big = st.layout === 'left-logo', grey: React.CSSProperties = { fontSize: b - 1, color: '#666' };
+    const strong: React.CSSProperties = { fontSize: b + 1, fontWeight: 'bold', fontStyle: 'italic' };
+    const middle = big || st.layout === 'flex-grid' || st.layout === 'custom' ? undefined : 'center' as const, end = big ? undefined : 'right' as const;
+    // The mark for grabbing is on the placed box, so the words themselves only carry the mark for picking.
+    const words = (v: { text: string; css: React.CSSProperties; attrs: Record<string, string> }, own: DRCEHeaderComponentStyle | undefined, css: React.CSSProperties) => {
+      const { 'data-drce-piece': _p, ...attrs } = v.attrs;
+      return <div {...attrs} style={{ ...css, ...setOnly(resolveComponentStyle(own, theme)), ...v.css }}>{v.text}</div>;
+    };
+    const pieces: Piece[] = [];
+    if (logoImg) pieces.push({ key: 'school:logo', node: React.cloneElement(logoImg as React.ReactElement<Record<string, unknown>>, { 'data-drce-piece': undefined }) });
+    if (showName && school.name) pieces.push({ key: 'school:name', node: words(P.name, st.nameStyle, { fontWeight: 'bold', fontSize: b + (big ? 10 : 2), color: theme.primaryColor, textAlign: middle }) });
+    if (showArabicName) pieces.push({ key: 'school:arabic', node: words(P.arabic, st.arabicNameStyle, { fontSize: b, color: theme.primaryColor, direction: 'rtl', textAlign: middle }) });
+    if (showAddress) pieces.push({ key: 'school:address', node: words(P.address, st.addressStyle, { ...(big ? strong : grey), textAlign: middle }) });
+    if (showContact) pieces.push({ key: 'school:contact', node: words(P.contact, st.contactStyle, { ...(big ? strong : grey), textAlign: end }) });
+    if (showCentreNo) pieces.push({ key: 'school:centre', node: words(P.centre, st.centreNoStyle, { ...grey, textAlign: end }) });
+    if (showRegistrationNo) pieces.push({ key: 'school:reg', node: words(P.reg, st.registrationNoStyle, { ...grey, textAlign: end }) });
+    return <Loose section={section} pieces={pieces} editor={editor} style={{ ...containerStyle, display: 'block' }} />;
+  }
 
   // Handle traditional layouts (backward compatibility)
   if (
@@ -111,60 +148,56 @@ export function HeaderSection({ section, theme, ctx }: Props) {
   ) {
     if (section.style.layout === 'centered') {
       return (
-        <div style={{ ...containerStyle, direction: isRTL ? 'rtl' : 'ltr' }}>
+        <div {...looseMark(editor)} style={{ ...containerStyle, direction: isRTL ? 'rtl' : 'ltr' }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', gap: 4 }}>
             {logoImg && <div>{logoImg}</div>}
             <div style={{ textAlign: 'center' }}>
               {showName && language === 'en' && (
-                <div
+                <div {...P.name.attrs}
                   style={{
                     fontWeight: 'bold',
                     fontSize: theme.baseFontSize + 2,
                     color: theme.primaryColor,
-                    ...resolveComponentStyle(section.style.nameStyle, theme),
-                  }}
+                    ...resolveComponentStyle(section.style.nameStyle, theme), ...P.name.css }}
                 >
-                  {school.name}
+                  {P.name.text}
                 </div>
               )}
               {showArabicName && language === 'ar' && (
-                <div
+                <div {...P.arabic.attrs}
                   style={{
                     fontWeight: 'bold',
                     fontSize: theme.baseFontSize + 2,
                     color: theme.primaryColor,
                     direction: 'rtl',
                     fontFamily: 'Noto Naskh Arabic, serif',
-                    ...resolveComponentStyle(section.style.arabicNameStyle, theme),
-                  }}
+                    ...resolveComponentStyle(section.style.arabicNameStyle, theme), ...P.arabic.css }}
                 >
-                  {school.arabic_name}
+                  {P.arabic.text}
                 </div>
               )}
               {/* Show both if we have both and template allows */}
               {showName && showArabicName && language === 'en' && school.arabic_name && (
-                <div
+                <div {...P.arabic.attrs}
                   style={{
                     fontSize: theme.baseFontSize,
                     color: theme.primaryColor,
                     direction: 'rtl',
                     fontFamily: 'Noto Naskh Arabic, serif',
-                    ...resolveComponentStyle(section.style.arabicNameStyle, theme),
-                  }}
+                    ...resolveComponentStyle(section.style.arabicNameStyle, theme), ...P.arabic.css }}
                 >
-                  {school.arabic_name}
+                  {P.arabic.text}
                 </div>
               )}
               {showAddress && (
-                <div
+                <div {...P.address.attrs}
                   style={{
                     fontSize: theme.baseFontSize - 1,
                     color: '#666',
                     direction: isRTL ? 'rtl' : 'ltr',
-                    ...resolveComponentStyle(section.style.addressStyle, theme),
-                  }}
+                    ...resolveComponentStyle(section.style.addressStyle, theme), ...P.address.css }}
                 >
-                  {language === 'ar' && school.address ? school.address : school.address}
+                  {P.address.text}
                 </div>
               )}
             </div>
@@ -175,57 +208,53 @@ export function HeaderSection({ section, theme, ctx }: Props) {
 
     if (section.style.layout === 'left-logo') {
       return (
-        <div style={containerStyle}>
+        <div {...looseMark(editor)} style={containerStyle}>
           <div style={{ flex: '4', paddingRight: 12 }}>
             {showName && (
-              <div
+              <div {...P.name.attrs}
                 style={{
                   fontWeight: 'bold',
                   fontSize: theme.baseFontSize + 10,
                   color: theme.primaryColor,
                   margin: 0,
-                  ...resolveComponentStyle(section.style.nameStyle, theme),
-                }}
+                  ...resolveComponentStyle(section.style.nameStyle, theme), ...P.name.css }}
               >
-                {school.name}
+                {P.name.text}
               </div>
             )}
             {showArabicName && (
-              <div
+              <div {...P.arabic.attrs}
                 style={{
                   fontSize: theme.baseFontSize,
                   color: theme.primaryColor,
                   direction: 'rtl',
-                  ...resolveComponentStyle(section.style.arabicNameStyle, theme),
-                }}
+                  ...resolveComponentStyle(section.style.arabicNameStyle, theme), ...P.arabic.css }}
               >
-                {school.arabic_name}
+                {P.arabic.text}
               </div>
             )}
             {showAddress && (
-              <div
+              <div {...P.address.attrs}
                 style={{
                   fontSize: theme.baseFontSize + 1,
                   fontWeight: 'bold',
                   fontStyle: 'italic',
                   margin: '2px 0',
-                  ...resolveComponentStyle(section.style.addressStyle, theme),
-                }}
+                  ...resolveComponentStyle(section.style.addressStyle, theme), ...P.address.css }}
               >
-                {school.address}
+                {P.address.text}
               </div>
             )}
             {showContact && (
-              <div
+              <div {...P.contact.attrs}
                 style={{
                   fontSize: theme.baseFontSize + 1,
                   fontWeight: 'bold',
                   fontStyle: 'italic',
                   margin: '2px 0',
-                  ...resolveComponentStyle(section.style.contactStyle, theme),
-                }}
+                  ...resolveComponentStyle(section.style.contactStyle, theme), ...P.contact.css }}
               >
-                {school.contact}
+                {P.contact.text}
               </div>
             )}
           </div>
@@ -238,51 +267,48 @@ export function HeaderSection({ section, theme, ctx }: Props) {
 
     // three-column (default)
     return (
-      <div style={containerStyle}>
+      <div {...looseMark(editor)} style={containerStyle}>
         <div style={{ flex: '0 0 auto' }}>
           {logoImg}
         </div>
         <div style={{ flex: 1, textAlign: 'center', padding: '0 12px' }}>
           {showName && (
-            <div
+            <div {...P.name.attrs}
               style={{
                 fontWeight: 'bold',
                 fontSize: theme.baseFontSize + 2,
                 color: theme.primaryColor,
-                ...resolveComponentStyle(section.style.nameStyle, theme),
-              }}
+                ...resolveComponentStyle(section.style.nameStyle, theme), ...P.name.css }}
             >
-              {school.name}
+              {P.name.text}
             </div>
           )}
           {showArabicName && (
-            <div
+            <div {...P.arabic.attrs}
               style={{
                 fontSize: theme.baseFontSize,
                 color: theme.primaryColor,
                 direction: 'rtl',
-                ...resolveComponentStyle(section.style.arabicNameStyle, theme),
-              }}
+                ...resolveComponentStyle(section.style.arabicNameStyle, theme), ...P.arabic.css }}
             >
-              {school.arabic_name}
+              {P.arabic.text}
             </div>
           )}
           {showAddress && (
-            <div
+            <div {...P.address.attrs}
               style={{
                 fontSize: theme.baseFontSize - 1,
                 color: '#666',
-                ...resolveComponentStyle(section.style.addressStyle, theme),
-              }}
+                ...resolveComponentStyle(section.style.addressStyle, theme), ...P.address.css }}
             >
-              {school.address}
+              {P.address.text}
             </div>
           )}
         </div>
         <div style={{ flex: '0 0 auto', textAlign: 'right', fontSize: theme.baseFontSize - 1, color: '#666' }}>
-          {showContact && school.contact && <div>{school.contact}</div>}
-          {showCentreNo && school.center_no && <div>Centre: {school.center_no}</div>}
-          {showRegistrationNo && school.registration_no && <div>Reg: {school.registration_no}</div>}
+          {showContact && school.contact && <div {...P.contact.attrs} style={P.contact.css}>{P.contact.text}</div>}
+          {showCentreNo && school.center_no && <div {...P.centre.attrs} style={P.centre.css}>{P.centre.text}</div>}
+          {showRegistrationNo && school.registration_no && <div {...P.reg.attrs} style={P.reg.css}>{P.reg.text}</div>}
         </div>
       </div>
     );
@@ -292,6 +318,7 @@ export function HeaderSection({ section, theme, ctx }: Props) {
   if (section.style.layout === 'flex-grid' || section.style.layout === 'custom') {
     return (
       <div
+        {...looseMark(editor)}
         style={{
           ...containerStyle,
           display: 'flex',
@@ -326,40 +353,37 @@ export function HeaderSection({ section, theme, ctx }: Props) {
           }}
         >
           {showName && (
-            <div
+            <div {...P.name.attrs}
               style={{
                 fontWeight: 'bold',
                 fontSize: theme.baseFontSize + 2,
                 color: theme.primaryColor,
-                ...resolveComponentStyle(section.style.nameStyle, theme),
-              }}
+                ...resolveComponentStyle(section.style.nameStyle, theme), ...P.name.css }}
             >
-              {school.name}
+              {P.name.text}
             </div>
           )}
           {showArabicName && (
-            <div
+            <div {...P.arabic.attrs}
               style={{
                 fontSize: theme.baseFontSize,
                 color: theme.primaryColor,
                 direction: 'rtl',
                 marginTop: 4,
-                ...resolveComponentStyle(section.style.arabicNameStyle, theme),
-              }}
+                ...resolveComponentStyle(section.style.arabicNameStyle, theme), ...P.arabic.css }}
             >
-              {school.arabic_name}
+              {P.arabic.text}
             </div>
           )}
           {showAddress && (
-            <div
+            <div {...P.address.attrs}
               style={{
                 fontSize: theme.baseFontSize - 1,
                 color: '#666',
                 marginTop: 4,
-                ...resolveComponentStyle(section.style.addressStyle, theme),
-              }}
+                ...resolveComponentStyle(section.style.addressStyle, theme), ...P.address.css }}
             >
-              {school.address}
+              {P.address.text}
             </div>
           )}
         </div>
@@ -375,18 +399,18 @@ export function HeaderSection({ section, theme, ctx }: Props) {
           }}
         >
           {showContact && school.contact && (
-            <div style={resolveComponentStyle(section.style.contactStyle, theme)}>
-              {school.contact}
+            <div {...P.contact.attrs} style={{ ...resolveComponentStyle(section.style.contactStyle, theme), ...P.contact.css }}>
+              {P.contact.text}
             </div>
           )}
           {showCentreNo && school.center_no && (
-            <div style={resolveComponentStyle(section.style.centreNoStyle, theme)}>
-              Centre: {school.center_no}
+            <div {...P.centre.attrs} style={{ ...resolveComponentStyle(section.style.centreNoStyle, theme), ...P.centre.css }}>
+              {P.centre.text}
             </div>
           )}
           {showRegistrationNo && school.registration_no && (
-            <div style={resolveComponentStyle(section.style.registrationNoStyle, theme)}>
-              Reg: {school.registration_no}
+            <div {...P.reg.attrs} style={{ ...resolveComponentStyle(section.style.registrationNoStyle, theme), ...P.reg.css }}>
+              {P.reg.text}
             </div>
           )}
         </div>
@@ -396,12 +420,12 @@ export function HeaderSection({ section, theme, ctx }: Props) {
 
   // Fallback to three-column
   return (
-    <div style={containerStyle}>
+    <div {...looseMark(editor)} style={containerStyle}>
       <div style={{ flex: '0 0 auto' }}>{logoImg}</div>
       <div style={{ flex: 1, textAlign: 'center', padding: '0 12px' }}>
         {showName && (
-          <div style={{ fontWeight: 'bold', fontSize: theme.baseFontSize + 2, color: theme.primaryColor }}>
-            {school.name}
+          <div {...P.name.attrs} style={{ fontWeight: 'bold', fontSize: theme.baseFontSize + 2, color: theme.primaryColor, ...P.name.css }}>
+            {P.name.text}
           </div>
         )}
       </div>

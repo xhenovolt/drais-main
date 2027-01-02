@@ -89,8 +89,11 @@ export interface RawResultRow {
   full_name_ar:     string | null;
   gender:           string | null;
   photo_url:        string | null;
+  stream_id:        number | null;
   stream_name:      string | null;
   stream_name_ar:   string | null;
+  program_id:       number | null;
+  curriculum_id:    number | null;
 }
 
 /**
@@ -193,7 +196,7 @@ export async function fetchResultsForGeneration(args: {
   classIds?:    number[];
 }): Promise<RawResultRow[]> {
   const { schoolId, termId, yearId, resultTypeId, type, classIds } = args;
-  const where: string[] = ['s.school_id = ?', 'cr.term_id = ?'];
+  const where: string[] = ['s.school_id = ?', 'cr.term_id = ?', 'cr.deleted_at IS NULL'];
   const params: any[] = [schoolId, termId];
 
   if (resultTypeId !== null) {
@@ -236,8 +239,6 @@ export async function fetchResultsForGeneration(args: {
         p.full_name_ar     AS full_name_ar,
         p.gender           AS gender,
         p.photo_url        AS photo_url,
-        st.name            AS stream_name,
-        st.name_ar         AS stream_name_ar,
         -- Time-filter allocation by the RESULT'S OWN term, not by
         -- CURRENT_TIMESTAMP: a snapshot generated today for a term that ended
         -- months ago must still pick the teacher allocated back then, not
@@ -324,15 +325,55 @@ export async function fetchResultsForGeneration(args: {
        LEFT JOIN departments    dep ON dep.id = sub.department_id
        LEFT JOIN subject_groups sg  ON sg.id  = sub.subject_group_id
        LEFT JOIN terms t ON t.id = cr.term_id
-       LEFT JOIN enrollments e ON e.student_id = cr.student_id AND e.class_id = cr.class_id
-       LEFT JOIN streams st ON st.id = e.stream_id
       WHERE ${where.join(' AND ')}
       ORDER BY cr.class_id ASC, cr.student_id ASC, cr.subject_id ASC, cr.id ASC`,
     params,
   )) as RawResultRow[];
 
+  const places = await fetchPlaces(rows, schoolId, termId, yearId);
+  for (const r of rows) {
+    const p = places.get(`${r.student_id}:${r.class_id}`);
+    r.stream_id = p?.stream_id ?? null;
+    r.stream_name = p?.stream_name ?? null;
+    r.stream_name_ar = p?.stream_name_ar ?? null;
+    r.program_id = p?.program_id ?? null;
+    r.curriculum_id = p?.curriculum_id ?? null;
+  }
+
   if (type === 'mixed') return rows;
   return rows.filter(r => matchesCurriculum(r, type));
+}
+
+interface Place { student_id: number; class_id: number; term_id: number | null; academic_year_id: number | null; status: string | null; id: number; stream_id: number | null; stream_name: string | null; stream_name_ar: string | null; program_id: number | null; curriculum_id: number | null }
+
+/**
+ * Each learner's stream and programme in the class they were examined in.
+ * A learner can have several enrolments in one class: the one for this term
+ * wins, then this year, then an active one, then the newest.
+ */
+async function fetchPlaces(rows: RawResultRow[], schoolId: number, termId: number, yearId: number): Promise<Map<string, Place>> {
+  const out = new Map<string, Place>();
+  const classIds = [...new Set(rows.map(r => r.class_id))];
+  if (!classIds.length) return out;
+  const found = (await query(
+    `SELECT e.id, e.student_id, e.class_id, e.term_id, e.academic_year_id, e.status, e.stream_id,
+            st.name AS stream_name, st.name_ar AS stream_name_ar,
+            COALESCE(e.program_id, c.program_id) AS program_id,
+            COALESCE(e.curriculum_id, c.curriculum_id) AS curriculum_id
+       FROM enrollments e
+       JOIN students s ON s.id = e.student_id AND s.school_id = ?
+       JOIN classes  c ON c.id = e.class_id
+       LEFT JOIN streams st ON st.id = e.stream_id
+      WHERE e.class_id IN (${classIds.map(() => '?').join(',')}) AND e.deleted_at IS NULL`,
+    [schoolId, ...classIds],
+  )) as Place[];
+  const weight = (p: Place) => (Number(p.term_id) === termId ? 4 : 0) + (Number(p.academic_year_id) === yearId ? 2 : 0) + (p.status === 'active' ? 1 : 0);
+  for (const p of found) {
+    const key = `${p.student_id}:${p.class_id}`;
+    const old = out.get(key);
+    if (!old || weight(p) > weight(old) || (weight(p) === weight(old) && Number(p.id) > Number(old.id))) out.set(key, p);
+  }
+  return out;
 }
 
 /**
@@ -371,4 +412,36 @@ export function matchesCurriculum(r: RawResultRow, type: SnapshotType): boolean 
     return !isExplicitTheology; // Allow secular Islamic subjects when academic_type is not theology
   }
   return true; // mixed type includes everything
+}
+
+export interface ExamMark { studentId: number; classId: number; subjectId: number; resultTypeId: number; name: string; score: number | null; grade: string }
+
+/** Marks of every exam of the term for these classes, so a report can show or join them. */
+export async function fetchExamMarks(args: { schoolId: number; termId: number; yearId: number; classIds: number[] }): Promise<ExamMark[]> {
+  if (!args.classIds.length) return [];
+  const rows = (await query(
+    `SELECT cr.student_id, cr.class_id, cr.subject_id, cr.result_type_id, rt.name, cr.score, cr.grade
+       FROM class_results cr
+       JOIN students s ON s.id = cr.student_id AND s.school_id = ?
+       JOIN result_types rt ON rt.id = cr.result_type_id
+       LEFT JOIN terms t ON t.id = cr.term_id
+      WHERE cr.term_id = ? AND cr.deleted_at IS NULL
+        AND (? = 0 OR cr.academic_year_id = ? OR t.academic_year_id = ?)
+        AND cr.class_id IN (${args.classIds.map(() => '?').join(',')})
+      ORDER BY cr.student_id, cr.subject_id, cr.result_type_id, cr.id`,
+    [args.schoolId, args.termId, args.yearId, args.yearId, args.yearId, ...args.classIds],
+  )) as Record<string, unknown>[];
+  return rows.map(r => ({
+    studentId: Number(r.student_id), classId: Number(r.class_id), subjectId: Number(r.subject_id), resultTypeId: Number(r.result_type_id),
+    name: String(r.name ?? ''), score: r.score === null || r.score === '' ? null : Number(r.score), grade: String(r.grade ?? ''),
+  }));
+}
+
+/** What a report needs to show a subject nobody has entered marks for yet. */
+export async function fetchSubjects(schoolId: number, ids: number[]): Promise<Pick<RawResultRow, 'subject_id' | 'subject_name' | 'subject_name_ar' | 'subject_type' | 'academic_type'>[]> {
+  if (!ids.length) return [];
+  return (await query(
+    `SELECT id AS subject_id, name AS subject_name, COALESCE(name_ar,'') AS subject_name_ar, subject_type, academic_type
+       FROM subjects WHERE id IN (${ids.map(() => '?').join(',')}) AND (school_id = ? OR school_id IS NULL)`, [...ids, schoolId],
+  )) as never;
 }

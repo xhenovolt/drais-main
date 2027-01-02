@@ -109,7 +109,7 @@ async function analyzeSubjectPerformance(
       -- Overall statistics
       COUNT(DISTINCT cr.student_id) as student_count,
       COUNT(cr.id) as total_assessments,
-      AVG(cr.score) as avg_score,
+      CAST(AVG(cr.score) AS DOUBLE) as avg_score,
       MIN(cr.score) as min_score,
       MAX(cr.score) as max_score,
       STDDEV(cr.score) as score_stddev,
@@ -215,7 +215,7 @@ async function generateAcademicProjections(
     `SELECT 
       t.name as term_name,
       ay.name as academic_year,
-      AVG(cr.score) as avg_score,
+      CAST(AVG(cr.score) AS DOUBLE) as avg_score,
       COUNT(DISTINCT cr.student_id) as student_count,
       subj.subject_type,
       

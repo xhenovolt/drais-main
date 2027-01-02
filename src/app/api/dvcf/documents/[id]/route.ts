@@ -125,7 +125,7 @@ export async function PUT(
       );
       const row = (check as Array<{ id: number; school_id: number | null }>)[0];
       if (!row) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
-      if (row.school_id !== null && row.school_id !== schoolId) {
+      if (row.school_id !== null && Number(row.school_id) !== Number(schoolId)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
 

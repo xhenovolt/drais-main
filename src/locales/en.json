@@ -204,6 +204,7 @@
       "manage": "Manage",
       "kitchen": "Template Kitchen",
       "newDocument": "New document",
+      "reportSetup": "Report Setup",
       "blocks": "Block Library",
       "issuance": "Issuance",
       "cafe": "CAFE administration",
@@ -3674,6 +3675,38 @@
       "school": "School",
       "creating": "Creating…",
       "starter": {
+        "report-nursery": {
+          "name": "Nursery Report",
+          "desc": "Learning areas, a grade and a comment for each, no aggregate."
+        },
+        "report-primary": {
+          "name": "Primary Report",
+          "desc": "Marks, grade and comment for each subject, aggregate, division and place in class."
+        },
+        "report-olevel": {
+          "name": "O-Level Report (aggregates)",
+          "desc": "Marks and D1 to F9 grades, aggregate and division."
+        },
+        "report-olevel_cbc": {
+          "name": "O-Level Report (A to E levels)",
+          "desc": "School work and exam side by side, the level reached and what it means. No places."
+        },
+        "report-olevel_ncdc8": {
+          "name": "O-Level Report (NCDC end of year)",
+          "desc": "The summary NCDC printed in 2022: formative 20%, end of year 80%, total and grade A* to G."
+        },
+        "report-alevel": {
+          "name": "A-Level Report (points)",
+          "desc": "Marks, grade and points of each subject, with the total points."
+        },
+        "report-alevel_cbc": {
+          "name": "A-Level Report (A to E levels)",
+          "desc": "The level reached in each subject and what it means, with points."
+        },
+        "report-theology": {
+          "name": "Theology Report",
+          "desc": "Theology subjects with the school’s own words for each grade."
+        },
         "report-classic": {
           "name": "Classic Report Card",
           "desc": "School header, student info, results table with totals, and three comment blocks."
@@ -10422,6 +10455,8 @@
       }
     },
     "snapshotView": {
+      "oneDesign": "Same design for everybody",
+      "oneDesignHint": "Each programme normally prints on the design chosen in Report setup",
       "invalidType": "Invalid type \"{{type}}\"",
       "payloadMissing": "Snapshot payload missing",
       "loadFailed": "Failed to load snapshot",

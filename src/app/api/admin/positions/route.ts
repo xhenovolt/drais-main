@@ -121,7 +121,7 @@ export async function PUT(req: NextRequest) {
   if (guard[0].school_id === null) {
     return NextResponse.json({ error: 'Global catalog positions are not editable' }, { status: 403 });
   }
-  if (guard[0].school_id !== session.schoolId) {
+  if (Number(guard[0].school_id) !== Number(session.schoolId)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

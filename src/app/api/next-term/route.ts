@@ -12,23 +12,14 @@ export async function GET(req: NextRequest) {
     [session.schoolId]
   );
 
-  // Get school-specific fallback dates
-  const schoolRows = await query(
-    `SELECT name FROM schools WHERE id = ?`,
+  // Nothing typed in: the school's own next term, or blank. Never a made-up date.
+  const next = rows[0]?.value_text ? [] : await query(
+    `SELECT DATE_FORMAT(MIN(start_date), '%Y-%m-%d') AS d FROM terms
+      WHERE school_id = ? AND start_date > CURDATE() AND deleted_at IS NULL`,
     [session.schoolId]
   );
 
-  const schoolName = schoolRows[0]?.name?.toLowerCase() || '';
-
-  // School-specific fallback dates
-  let defaultDate = '2026-05-25'; // Default fallback
-  if (schoolName.includes('northgate')) {
-    defaultDate = '2026-05-25'; // 25th May 2026 for Northgate
-  } else if (schoolName.includes('albayan')) {
-    defaultDate = '2026-06-01'; // 1st June 2026 for Albayan
-  }
-
-  return ok('Next term date fetched', { nextTermBegins: rows[0]?.value_text || defaultDate });
+  return ok('Next term date fetched', { nextTermBegins: rows[0]?.value_text || next[0]?.d || '' });
 }
 
 export async function POST(req: NextRequest) {

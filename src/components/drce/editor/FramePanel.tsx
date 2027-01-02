@@ -10,7 +10,7 @@ export function FramePanel({ section, onMutate }: { section: DRCESection; onMuta
   const set = (frame: Partial<DRCEFrame>) => onMutate({ type: 'SET_FRAME', sectionId: section.id, frame });
   const free = f.place === 'free';
   const sides = f.borderSides?.length ? f.borderSides : (['top', 'right', 'bottom', 'left'] as const);
-  const dressed = Object.keys(f).some(k => !['place', 'x', 'y', 'w', 'h', 'grow', 'side', 'locked'].includes(k));
+  const dressed = Object.keys(f).some(k => !['place', 'x', 'y', 'w', 'h', 'grow', 'side', 'locked', 'parts', 'loose', 'looseH'].includes(k));
   return (
     <div className="border-t border-gray-100 dark:border-slate-700">
       <Fold title="Box and background">
@@ -50,12 +50,14 @@ export function FramePanel({ section, onMutate }: { section: DRCESection; onMuta
         <Slide label="Inside, ends" value={f.padY} rest={0} min={0} max={60} onChange={v => set({ padY: v })} />
         {!free && <Slide label="Space above" value={f.spaceTop} rest={0} min={-30} max={80} onChange={v => set({ spaceTop: v })} />}
         {!free && <Slide label="Space below" value={f.spaceBottom} rest={0} min={-30} max={80} onChange={v => set({ spaceBottom: v })} />}
+        {!free && f.grow == null && <Check label="Start on a new sheet of paper" value={!!f.newSheet} onChange={v => set({ newSheet: v || undefined })} />}
+        {!free && f.grow == null && <Check label="May continue on the next sheet" value={!!f.split} onChange={v => set({ split: v || undefined })} />}
         <Slide label="Turn" value={f.rotate} rest={0} min={-180} max={180} unit="°" onChange={v => set({ rotate: v || undefined })} />
       </Fold>
       {dressed && (
         <div className="p-3">
           <button type="button" className="w-full flex items-center justify-center gap-1.5 text-xs text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-600 rounded-md py-1.5 hover:bg-gray-50 dark:hover:bg-slate-800"
-            onClick={() => set(Object.fromEntries(Object.keys(f).filter(k => !['place', 'x', 'y', 'w', 'h', 'grow', 'side', 'locked'].includes(k)).map(k => [k, undefined])))}>
+            onClick={() => set(Object.fromEntries(Object.keys(f).filter(k => !['place', 'x', 'y', 'w', 'h', 'grow', 'side', 'locked', 'parts', 'loose', 'looseH'].includes(k)).map(k => [k, undefined])))}>
             <RotateCcw size={12} /> Remove these looks
           </button>
         </div>

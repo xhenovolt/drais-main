@@ -40,12 +40,12 @@ function fmtDate(d: string | Date | undefined): string {
  * intact so a typo is visible to the author rather than silently
  * eating their text.
  */
-function applyPlaceholders(text: string, snapshot: ReportSnapshot): string {
+function placeholders(snapshot: ReportSnapshot): Record<string, string> {
   const meta = snapshot.meta;
   const term = String(meta.termName ?? '');
   const year = String(meta.yearName ?? '');
   const termYear = [term, year].filter(Boolean).join(' · ');
-  const map: Record<string, string> = {
+  return {
     schoolName:  String(meta.schoolName ?? ''),
     termYear,
     term,
@@ -53,6 +53,10 @@ function applyPlaceholders(text: string, snapshot: ReportSnapshot): string {
     type:        String(meta.type ?? ''),
     generatedAt: fmtDate((meta as { generatedAt?: string }).generatedAt),
   };
+}
+
+function applyPlaceholders(text: string, snapshot: ReportSnapshot): string {
+  const map = placeholders(snapshot);
   return text.replace(/\{(\w+)\}/g, (full, key) => {
     if (key === 'pageNumber' || key === 'totalPages') {
       // Special: emitted as <span class="pageNumber"> / <span
@@ -62,6 +66,11 @@ function applyPlaceholders(text: string, snapshot: ReportSnapshot): string {
     }
     return key in map ? htmlEscape(map[key]) : full;
   });
+}
+
+/** The running line with everything filled in but {pageNumber} and {totalPages}. */
+export function runningText(text: string, snapshot: ReportSnapshot): string {
+  return text.replace(/\{(\w+)\}/g, (full, key) => (key === 'pageNumber' || key === 'totalPages' ? full : placeholders(snapshot)[key] ?? full));
 }
 
 /** Build the HTML snippet for puppeteer's page.pdf header/footer. */

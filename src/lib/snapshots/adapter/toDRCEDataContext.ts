@@ -33,6 +33,13 @@ function isIslamicReligiousEducationSubject(name?: string): boolean {
   return isReligiousEducationSubject(name);
 }
 
+/** '2027-02-03' → '3 February 2027'. '' when there is no date. */
+function longDate(d: string | null | undefined, language: string): string {
+  if (!d) return '';
+  const t = new Date(`${String(d).slice(0, 10)}T00:00:00Z`);
+  return isNaN(t.getTime()) ? '' : t.toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
 export interface SchoolMetaForRender {
   schoolName:       string;
   schoolAddress?:   string;
@@ -85,7 +92,10 @@ export function snapshotToDRCEDataContext(
 
   const hidden = new Set(hiddenSubjectIds.map(String));
 
-  const isNursery = isNurseryClassName(cls.className);
+  const mine = snapshot.setup?.learners[stu.studentDbId];
+  const rules = mine ? snapshot.setup!.profiles[mine.p] : undefined;
+  const bandOf = new Map((rules?.scale ?? []).map(b => [b.code.trim().toUpperCase(), b]));
+  const isNursery = isNurseryClassName(cls.className) && !rules?.scale.length;
   const subjects: DRCESubject[] = cls.subjects
     .filter(s => !hidden.has(String(s.id)))
     .map(s => ({
@@ -97,6 +107,7 @@ export function snapshotToDRCEDataContext(
       subjectGroup: s.subjectGroup ?? '',
     }));
 
+  // Only subjects this learner has are listed, so a class with two programmes prints each its own.
   const results: DRCEResultRow[] = stu.results
     .filter(r => !hidden.has(String(r.subjectId)))
     .map(r => {
@@ -143,15 +154,25 @@ export function snapshotToDRCEDataContext(
 
     const resolvedGrade = isNursery
       ? (r.score != null ? gradeForScore(r.score, true) : (r.grade ?? ''))
-      : (r.grade ? String(r.grade).trim() : (r.score != null ? gradeForScore(r.score, false) : ''));
+      : (r.grade ? String(r.grade).trim() : (r.score != null && !rules?.scale.length ? gradeForScore(r.score, false) : ''));
+    const band = bandOf.get(resolvedGrade.toUpperCase());
+    const exam = snapshot.exams?.[stu.studentDbId]?.[r.subjectId] ?? {};
+    const mid = Object.entries(exam).find(([k]) => /^(mid|mot)(_|$)|mid_?term/.test(k))?.[1];
 
     return {
       // Identity of the row for inline edits (unchanged by display renames).
       subjectId:    r.subjectId,
       subjectName:  r.displaySubject || r.subjectName,
-      midTermScore: null,
+      midTermScore: mid?.score ?? null,
       endTermScore: r.score,
       total:        r.score,
+      // Every exam of the term, and what the grade means.
+      exam,
+      gradeLabel:      band?.label ?? '',
+      gradeDescriptor: band?.descriptor || band?.label || '',
+      points:          band?.points ?? null,
+      missing:         r.score === null,
+      missingLabel:    rules?.missing ?? '',
       grade:        resolvedGrade,
       comment:      resolvedComment,
       initials:     derivedInitials ?? '',
@@ -222,12 +243,20 @@ export function snapshotToDRCEDataContext(
   const isAr = snapshot.meta.language === 'ar';
   const fullNameAr = stu.nameAr || stu.name;
   const classNameAr = cls.classNameAr || cls.className;
-  const streamNameAr = cls.streamAr || cls.stream;
+  // Each learner's own stream; reports saved before it was kept fall back to the class one.
+  const streamNameEn = stu.streamName ?? cls.stream;
+  const streamNameAr = (stu.streamName !== undefined ? stu.streamNameAr : cls.streamAr) || streamNameEn;
   const student: DRCEStudentData & {
     cafe?:          { frameworkName: string; frameworkMode: string };
     genericSkills?: typeof genericSkills;
     projects?:      typeof projects;
     verificationUrl?: string;
+    fees?:          Record<string, string | null>;
+    feeNumbers?:    NonNullable<ReportSnapshot['fees']>[number] | Record<string, never>;
+    attendance?:    NonNullable<ReportSnapshot['attendance']>[number] | Record<string, never>;
+    total?:         number | null;
+    average?:       number | null;
+    programme?:     string;
     fullNameAr?:    string;
     fullNameEn?:    string;
     classNameAr?:   string;
@@ -240,9 +269,16 @@ export function snapshotToDRCEDataContext(
     gender:      stu.gender,
     className:   isAr ? classNameAr : cls.className,
     classNameAr,
-    streamName:  isAr ? streamNameAr : cls.stream,
+    streamName:  isAr ? streamNameAr : streamNameEn,
     admissionNo: stu.admissionNumber || stu.id,
     photoUrl:    stu.photoUrl,
+    // Ready to print, e.g. 450,000. The plain numbers stay in `feeNumbers` for conditions and sums.
+    fees:        Object.fromEntries(Object.entries(snapshot.fees?.[stu.studentDbId] ?? {}).map(([k, v]) => [k, typeof v === 'number' ? v.toLocaleString('en-US') : v])),
+    feeNumbers:  snapshot.fees?.[stu.studentDbId] ?? {},
+    attendance:  snapshot.attendance?.[stu.studentDbId] ?? {},
+    total:       stu.results.some(r => r.score !== null) ? stu.total : null,
+    average:     stu.results.some(r => r.score !== null) ? Math.round(stu.average * 10) / 10 : null,
+    programme:   rules?.name ?? '',
     dateOfBirth: null,
     custom:      customForStudent,
     ...(cafe ? { cafe } : {}),
@@ -274,11 +310,14 @@ export function snapshotToDRCEDataContext(
     // (DRCEDocumentRenderer), not the /academics/reports page fixed
     // earlier the same day, which turned out not to be what real report
     // cards go through.
-    const nurseryGrades = principalResults.map((r) => gradeForScore(r.total ?? r.endTermScore ?? 0, true));
+    const nurseryGrades = principalResults
+      .map((r) => r.total ?? r.endTermScore)
+      .filter((v): v is number => v !== null && v !== undefined)
+      .map((v) => gradeForScore(Number(v), true));
     const nurseryOverallGrade = getNurseryOverallGrade(nurseryGrades);
     assessment = {
       classPosition:  stu.position || null,
-      streamPosition: stu.position || null,
+      streamPosition: (stu.streamName !== undefined ? stu.streamPosition : stu.position) || null,
       aggregates:     null,
       division:       nurseryOverallGrade || null,
       totalStudents:  stu.totalInClass || null,
@@ -290,7 +329,7 @@ export function snapshotToDRCEDataContext(
     const computedAssessment = computeAssessmentRawValues(principalResults);
     assessment = {
       classPosition:  stu.position || null,
-      streamPosition: stu.position || null,
+      streamPosition: (stu.streamName !== undefined ? stu.streamPosition : stu.position) || null,
       aggregates:     computedAssessment.aggregate,
       division:       computedAssessment.division,
       totalStudents:  stu.totalInClass || null,
@@ -300,13 +339,17 @@ export function snapshotToDRCEDataContext(
     };
   }
 
+  if (rules?.own) Object.assign(assessment, { aggregates: mine!.aggregate, division: mine!.division, own: true });
+  if (rules && !rules.showPosition) Object.assign(assessment, { classPosition: null, streamPosition: null, position: null });
+  if (rules?.scale.length) Object.assign(assessment, { scale: rules.scale });
+
   const comments: DRCECommentsData = {
     classTeacher: stu.comments?.classTeacher ?? '',
     dos:          stu.comments?.dos ?? '',
     headTeacher:  stu.comments?.headTeacher ?? '',
   };
 
-  const meta: DRCEMetaContext & { verificationUrl?: string } = {
+  const meta: DRCEMetaContext & { verificationUrl?: string; termEnds?: string; nextTermEnds?: string } = {
     schoolName:       schoolMeta.schoolName || snapshot.meta.schoolName,
     schoolAddress:    schoolMeta.schoolAddress    ?? '',
     schoolContact:    schoolMeta.schoolContact    ?? '',
@@ -319,7 +362,9 @@ export function snapshotToDRCEDataContext(
     term:             snapshot.meta.termName,
     year:             snapshot.meta.yearName,
     reportTitle:      schoolMeta.reportTitle ?? `${snapshot.meta.type} report`,
-    nextTermBegins:   snapshot.config?.nextTermBegins ?? '',
+    nextTermBegins:   snapshot.config?.nextTermBegins || longDate(snapshot.config?.calendar?.next_term_starts_at, snapshot.meta.language),
+    termEnds:         longDate(snapshot.config?.calendar?.this_term_ends_at, snapshot.meta.language),
+    nextTermEnds:     longDate(snapshot.config?.calendar?.next_term_ends_at, snapshot.meta.language),
     // Academic-calendar enrichment (Phase B wiring). Populated when the
     // snapshot was generated with calendar inference; undefined on legacy
     // snapshots — computed fields fall back to nextTermBegins above.

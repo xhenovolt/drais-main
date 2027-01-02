@@ -36,6 +36,8 @@ export async function GET(req: NextRequest) {
         principal_name: schoolInfo.principal_name,
         principal_phone: schoolInfo.principal_phone,
         registration_number: schoolInfo.registration_number,
+        center_no: schoolInfo.center_no ?? null,
+        arabic_name: schoolInfo.arabic_name ?? null,
         country: schoolInfo.country,
         region: schoolInfo.region,
       }

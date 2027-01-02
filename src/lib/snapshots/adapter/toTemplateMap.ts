@@ -55,8 +55,8 @@ export function snapshotToTemplateMap(input: TemplateRenderInput): TemplateRende
   for (let rowIndex = 0; rowIndex < stu.results.length; rowIndex += 1) {
     const r = stu.results[rowIndex];
     const score = r.displayScore || '—';
-    const grade = isNursery ? gradeForScore(r.score ?? 0, true) : (r.grade || '');
-    const initials = r.initials || (isArabic ? 'ب.ج.م' : 'BJM');
+    const grade = isNursery ? (r.score == null ? '' : gradeForScore(r.score, true)) : (r.grade || '');
+    const initials = r.initials || '';
     const editableComments = input.editMode === true;
     const commentText = displaySubjectComment(r.remarks, r.score, snapshot.meta.language);
     const remarksCell = editableComments
@@ -81,14 +81,14 @@ export function snapshotToTemplateMap(input: TemplateRenderInput): TemplateRende
     ? {
         aggregates: null,
         division:   getNurseryOverallGrade(
-          contributingResults.map((r) => gradeForScore(r.score ?? 0, true)),
-        ),
+          contributingResults.filter((r) => r.score != null).map((r) => gradeForScore(r.score as number, true)),
+        ) || null,
       }
     : computeAssessmentValues(contributingResults, input.aggregateConfig, snapshot.meta.language);
 
   const aggregates = isNursery
     ? ''
-    : assessment.aggregates ?? (snapshot.meta.language === 'ar' ? toArabicNumerals('0') : '0');
+    : assessment.aggregates ?? '-';
   const division = assessment.division ?? (snapshot.meta.language === 'ar' ? toArabicNumerals('-') : '-');
 
   // Pull tenant branding from the frozen snapshot meta, with safe fallbacks
@@ -129,7 +129,10 @@ export function snapshotToTemplateMap(input: TemplateRenderInput): TemplateRende
   // language is the snapshot's own, so legacy English reports are unaffected.
   const studentName = isArabic ? (stu.nameAr || stu.name) : stu.name;
   const className   = isArabic ? (cls.classNameAr || cls.className) : cls.className;
-  const streamName  = isArabic ? (cls.streamAr || cls.stream) : cls.stream;
+  const ownStream   = stu.streamName ?? cls.stream;
+  const streamName  = isArabic ? ((stu.streamName !== undefined ? stu.streamNameAr : cls.streamAr) || ownStream) : ownStream;
+  const streamPosition = stu.streamName !== undefined ? stu.streamPosition : stu.position;
+  const streamTotal    = stu.streamName !== undefined ? stu.streamTotal : stu.totalInClass;
 
   const placeholders: Record<string, string> = {
     student_no:               escapeHtml(stu.id || ''),
@@ -175,11 +178,11 @@ export function snapshotToTemplateMap(input: TemplateRenderInput): TemplateRende
       ? toArabicNumerals(stu.totalInClass || 0)
       : String(stu.totalInClass || '')),
     stream_position:          escapeHtml(isArabic
-      ? toArabicNumerals(stu.position || 0)
-      : String(stu.position || '')),
+      ? toArabicNumerals(streamPosition || 0)
+      : String(streamPosition || '')),
     stream_total:              escapeHtml(isArabic
-      ? toArabicNumerals(stu.totalInClass || 0)
-      : String(stu.totalInClass || '')),
+      ? toArabicNumerals(streamTotal || 0)
+      : String(streamTotal || '')),
     aggregates,
     division,
     class_teacher_comment:     commentEditable

@@ -62,7 +62,25 @@ export interface DRCEPageDecor {
  * `style.padding` … with their own meaning. A section without `frame`
  * renders byte-for-byte as it did before this field existed.
  */
+/** The words and look of one small part of a section. Everything is optional; see lib/drce/parts. */
+export interface DRCEPart {
+  /** Other words. '' prints nothing but keeps the place. */
+  text?: string;
+  hide?: boolean;
+  size?: number; bold?: boolean; italic?: boolean; underline?: boolean; upper?: boolean;
+  color?: string; bg?: string;
+  align?: 'left' | 'center' | 'right';
+  padX?: number; padY?: number; w?: number; h?: number;
+  line?: 'none' | 'solid' | 'dashed' | 'dotted' | 'double'; lineWidth?: number; lineColor?: string;
+}
+
 export interface DRCEFrame {
+  /** Changes to single parts inside, by key such as 'head:<column>' or 'total:label'. */
+  parts?: Record<string, DRCEPart>;
+  /** Pieces placed by hand: x and w in % of the width, y in px. `fit` = as wide as its words. */
+  loose?: Record<string, { x: number; y: number; w?: number; fit?: boolean }>;
+  /** Height the placed pieces need. */
+  looseH?: number;
   // placement
   /** 'free' = fixed place on the page; otherwise the section keeps its turn. */
   place?:   'flow' | 'free';
@@ -76,6 +94,10 @@ export interface DRCEFrame {
   rotate?:  number;
   z?:       number;
   locked?:  boolean;
+  /** Start this section on a new sheet of paper. */
+  newSheet?: boolean;
+  /** Let it run on to the next sheet instead of moving over whole. */
+  split?:   boolean;
   // box
   bg?: string; bg2?: string; bgAngle?: number;
   bgImage?: string; bgFit?: 'cover' | 'contain' | 'repeat';
@@ -125,6 +147,8 @@ export interface DRCETheme {
   pageBackgroundAngle?: number;
   pageImage?: string;
   pageImageOpacity?: number;
+  /** When a learner's report runs over the sheet, print it a little smaller so it stays on one. */
+  fitPage?: boolean;
 }
 
 // ─── Watermark ───────────────────────────────────────────────────────────────
@@ -361,6 +385,8 @@ export interface DRCEBarcodeShape extends DRCEShapeExtras {
   labelFontSize?: number;
   opacity:  number;
   rotation: number;
+  /** 'code128' scans; not set = the old decorative bars. */
+  symbology?: 'code128';
 }
 
 export type DRCEShape =
@@ -394,6 +420,8 @@ export interface DRCEColumn {
 // ─── Field (used by student_info and assessment sections) ────────────────────
 
 export interface DRCEField {
+  /** Fixed words printed instead of the data named in `binding`, e.g. what to bring next term. */
+  text?: string;
   id: string;
   label: string;
   labelAr?: string;
@@ -550,6 +578,24 @@ export interface DRCEStudentInfoStyle {
   barcodeLabelSpacing?: number;
   /** Font size of barcode label in px */
   barcodeLabelFontSize?: number;
+  /** Look of the whole panel. Not set = the classic one. */
+  look?: 'classic' | 'cards' | 'rows' | 'wide' | 'plain';
+  /** 'bars' = the old decorative bars, which scanners cannot read. */
+  code?: 'bars' | 'code128' | 'qr' | 'qr_number' | 'none';
+  codeSize?: number;
+  codeHeight?: number;
+  codeText?: boolean;
+  photoWidth?: number;
+  photoHeight?: number;
+  photoShape?: 'square' | 'rounded' | 'circle';
+  labelFontSize?: number;
+  ruleColor?: string;
+  accent?: string;
+  cellBackground?: string;
+  /** Leave out fields with nothing to show. */
+  hideEmpty?: boolean;
+  /** The first field takes the whole width (default yes). */
+  nameWide?: boolean;
 }
 
 export interface DRCEColorRule {
@@ -580,6 +626,8 @@ export interface DRCEResultsTableStyle {
   headerColor?: string;
   rowColor?: string;
   stripe?: string;
+  /** 'right' = on Arabic reports the first column is at the right. Absent = the original order, first column at the left. */
+  arabicOrder?: 'right';
   /** Which inner lines to draw. Absent = the original full grid. */
   lines?: 'grid' | 'rows' | 'columns' | 'none';
   lineColor?: string;
@@ -852,6 +900,8 @@ export interface DRCEGradeTableSection extends DRCESectionBase {
   type: 'grade_table';
   style: DRCEGradeTableStyle;
   grades: DRCEGradeRow[];
+  /** Keep this design's own list even when the learner has a grading scale of their own. */
+  ownList?: boolean;
 }
 
 export interface DRCESpacerSection extends DRCESectionBase {

@@ -134,7 +134,7 @@ export default function VerifyTokenPage({ params }: PageProps) {
           )}
         </div>
 
-        <button
+        {result.learner && <button
           type="button"
           onClick={downloadPdf}
           disabled={downloading}
@@ -142,12 +142,12 @@ export default function VerifyTokenPage({ params }: PageProps) {
         >
           {downloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
           {downloading ? 'Building PDF…' : 'Download the verified PDF'}
-        </button>
+        </button>}
 
         <p style={style.footer}>
-          This download is generated server-side from the same DRAIS
-          template the school issued. The PDF is the authoritative
-          machine-readable proof of authenticity.
+          {result.learner
+            ? 'The download is made from the same design the school printed.'
+            : 'This code is for a whole class, so no learner is named here. Scan the code on one learner\u2019s report to check that learner.'}
         </p>
       </div>
     </div>

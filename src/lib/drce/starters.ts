@@ -13,6 +13,7 @@
  */
 import type { DRCEDocument } from './schema';
 import { newSectionId, newFieldId, newColumnId, newItemId } from './ids';
+import { CURRICULUM_TEMPLATES } from './curriculum-templates';
 import { createDefaultPromotionDirective } from './promotionDirective';
 
 function baseTheme() {
@@ -264,7 +265,10 @@ const BLANK: Starter = {
 };
 
 export const BUILT_IN_STARTERS: Starter[] = [
-  REPORT_CARD, CERTIFICATE, ID_CARD, TRANSCRIPT, LETTER, BLANK,
+  REPORT_CARD,
+  // One for each kind of school programme. Report setup offers the same designs.
+  ...CURRICULUM_TEMPLATES.map((t, i): Starter => ({ code: `report-${t.key}`, name: t.name, kind: 'report', sortOrder: 11 + i, description: t.description, build: () => t.build() })),
+  CERTIFICATE, ID_CARD, TRANSCRIPT, LETTER, BLANK,
 ];
 
 export function findStarter(code: string): Starter | undefined {

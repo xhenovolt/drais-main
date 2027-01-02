@@ -137,6 +137,7 @@ export const KNOWN_ROUTES = new Set<string>([
   // Reports
   '/reports',
   '/reports/kitchen',
+  '/reports/setup',
   '/reports/learners',
   
   // Terms

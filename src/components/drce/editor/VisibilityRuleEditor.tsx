@@ -19,6 +19,7 @@
  * Saves on every change via onChange (controlled component). The editor
  * never mutates the rule in place — every change returns a fresh tree.
  */
+import { Chips } from './controls';
 import React from 'react';
 import { Plus, Trash2, ChevronDown } from 'lucide-react';
 import {
@@ -125,14 +126,7 @@ function GroupEditor({
   return (
     <div>
       <div className="flex items-center gap-2 mb-2">
-        <select
-          value={node.op}
-          onChange={e => patch({ op: e.target.value as 'AND' | 'OR' })}
-          className="text-[11px] px-1.5 py-0.5 border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
-        >
-          <option value="AND">{t('drce.rule.all', 'ALL of (AND)')}</option>
-          <option value="OR">{t('drce.rule.any', 'ANY of (OR)')}</option>
-        </select>
+        <Chips<string> value={node.op} options={[['AND', t('drce.rule.all', 'ALL of (AND)')], ['OR', t('drce.rule.any', 'ANY of (OR)')]]} onChange={v => patch({ op: v as 'AND' | 'OR' })} />
         <label className="inline-flex items-center gap-1 text-[11px] text-gray-500">
           <input
             type="checkbox" checked={Boolean(node.negate)}
@@ -241,18 +235,10 @@ function LeafEditor({
       {/* Right operand (skipped for unary ops) */}
       {!isUnary && (
         <>
-          <select
-            value={rightIsBinding ? '__binding__' : '__literal__'}
-            onChange={e => {
-              if (e.target.value === '__binding__') setRightFromBinding('');
+          <Chips<string> value={rightIsBinding ? '__binding__' : '__literal__'} options={[['__literal__', t('drce.rule.value', 'value')], ['__binding__', t('drce.rule.binding', 'binding')]]} onChange={v => {
+              if (v === '__binding__') setRightFromBinding('');
               else setRight('');
-            }}
-            className="text-[10px] px-1 py-0.5 border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
-            title={t('drce.rule.operandTitle', 'literal value or another binding')}
-          >
-            <option value="__literal__">{t('drce.rule.value', 'value')}</option>
-            <option value="__binding__">{t('drce.rule.binding', 'binding')}</option>
-          </select>
+            }} />
           {rightIsBinding ? (
             <select
               value={right!.kind === 'binding' ? right!.path : ''}

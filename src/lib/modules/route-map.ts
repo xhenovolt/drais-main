@@ -66,6 +66,7 @@ export const MODULE_ROUTES: readonly ModuleRoute[] = [
   { prefix: '/promotions',         module: 'academics' },
   { prefix: '/drce',               module: 'academics' },
   { prefix: '/reports/kitchen',    module: 'academics' },
+  { prefix: '/reports/setup',      module: 'academics' },
   { prefix: '/reports/northgate',  module: 'academics' },
   { prefix: '/admin/cafe',         module: 'academics' },
   { prefix: '/terms',              module: 'academics' },
@@ -108,6 +109,7 @@ export const MODULE_ROUTES: readonly ModuleRoute[] = [
   { prefix: '/api/result_types',   module: 'academics' },
   { prefix: '/api/reports/classresults', module: 'academics' },
   { prefix: '/api/reports/northgate',    module: 'academics' },
+  { prefix: '/api/reports/setup',        module: 'academics' },
   { prefix: '/api/marks-migration', module: 'academics' },
   { prefix: '/api/cafe',           module: 'academics' },
   // These already refused inside their own handlers; listed so the map says so too.

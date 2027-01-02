@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-02T13:10:19.402Z",
-  "last_commit": "e016c8eaee810a26bae022f3bc50246344ecc02e",
+  "generated_at": "2027-01-02T15:48:48.763Z",
+  "last_commit": "887497efdfa56732d1701dc15ba0688e3e8921c6",
   "releases": [
     {
       "version": "0.0.0049",
@@ -11581,7 +11581,20 @@
         }
       ],
       "commit": null
+    },
+    {
+      "version": "2.54.34",
+      "date": "2027-01-02",
+      "release_type": "patch",
+      "title": "Report cards: drag the logo, name, address, photo, comments and signatures to any place; change or hide any single word; report rules per class, programme and curriculum; fees, attendance and dates; new learner panel with barcode and QR; fit on one sheet; whole-batch PDF",
+      "changes": [
+        {
+          "category": "IMPROVED",
+          "description": "Report cards: drag the logo, name, address, photo, comments and signatures to any place; change or hide any single word; report rules per class, programme and curriculum; fees, attendance and dates; new learner panel with barcode and QR; fit on one sheet; whole-batch PDF"
+        }
+      ],
+      "commit": null
     }
   ],
-  "app_version": "2.54.33"
+  "app_version": "2.54.34"
 }

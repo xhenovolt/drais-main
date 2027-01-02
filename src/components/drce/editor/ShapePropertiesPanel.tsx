@@ -10,7 +10,7 @@ import type {
 } from '@/lib/drce/schema';
 import { useAvailableBindings } from '@/components/drce/hooks/useAvailableBindings';
 import { useI18n } from '@/components/i18n/I18nProvider';
-import { Check, Color, Fold, FontPick, Pick, Slide, Words } from './controls';
+import { Chips, Check, Color, Fold, FontPick, Pick, Slide, Words } from './controls';
 import { uploadPicture } from './upload';
 import { selection } from './selectionStore';
 
@@ -77,6 +77,7 @@ function NumberInput({ value, min, max, step, onChange }: { value: number; min?:
 }
 
 function SelectInput({ value, options, onChange }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
+  if (options.length <= 8) return <Chips value={value} options={options.map(o => [o.value, o.label] as [string, string])} onChange={onChange} />;
   return (
     <select
       value={value}
@@ -335,15 +336,7 @@ function ImagePanel({ shape, onUpdate }: {
 
       <div>
         <label className="block text-[10px] uppercase tracking-wide text-gray-500 mb-0.5">Fit</label>
-        <select
-          value={shape.fit ?? 'contain'}
-          onChange={e => onUpdate({ fit: e.target.value as DRCEImageShape['fit'] } as Partial<DRCEShape>)}
-          className="w-full px-2 py-1 border border-gray-200 dark:border-slate-700 rounded text-[11px] bg-white dark:bg-slate-900"
-        >
-          <option value="contain">Contain (keep aspect, fit inside)</option>
-          <option value="cover">Cover (keep aspect, fill, crop overflow)</option>
-          <option value="stretch">Stretch (ignore aspect)</option>
-        </select>
+        <Chips<string> value={shape.fit ?? 'contain'} options={[['contain', 'Contain (keep aspect, fit inside)'], ['cover', 'Cover (keep aspect, fill, crop overflow)'], ['stretch', 'Stretch (ignore aspect)']]} onChange={v => onUpdate({ fit: v as DRCEImageShape['fit'] } as Partial<DRCEShape>)} />
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -433,6 +426,7 @@ function MorePanel({ shape: s, onUpdate }: { shape: DRCEShape; onUpdate: (u: Par
           {!s.binding && <Words label="Words" value={s.value ?? ''} onChange={v => set({ value: v })} />}
           <Color label="Colour" value={s.fg} onChange={v => set({ fg: v ?? '#000000' })} />
           <Color label="Behind" value={s.bg} onChange={v => set({ bg: v ?? '#ffffff' })} />
+          {s.type === 'barcode' && <Check label="Real barcode, for scanners" value={s.symbology === 'code128'} onChange={v => set({ symbology: v ? 'code128' : undefined } as never)} />}
           {s.type === 'barcode' && <Check label="Show the number under it" value={s.showLabel !== false} onChange={v => set({ showLabel: v })} />}
           <Slide label="Turn" value={s.rotation} rest={0} min={-180} max={180} unit="°" onChange={v => set({ rotation: v ?? 0 })} />
         </Fold>

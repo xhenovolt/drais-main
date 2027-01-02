@@ -42,6 +42,8 @@ import {
   fetchTerm,
   fetchResultType,
   fetchResultsForGeneration,
+  fetchExamMarks,
+  fetchSubjects,
   type RawResultRow,
 } from './queries';
 import {
@@ -52,7 +54,8 @@ import {
   slugify,
   toArabicNumerals,
 } from './normalizers';
-import { rankStudents } from './ranker';
+import { SetupAtWork, examsFor } from './apply-setup';
+import { readAttendance, readFees, readReportSetup, readScales } from '@/lib/reports/report-setup.server';
 import { infer as inferCalendar } from '@/lib/calendar';
 import { resolveSnapshotTeacherInitials } from './teacher-initials';
 import {
@@ -191,7 +194,11 @@ export async function generateSnapshot(
     if (!school) throw new Error(`School ${ctx.schoolId} not found`);
     if (!term)   throw new Error(`Term ${input.termId} not found`);
 
-    const rows = await fetchResultsForGeneration({
+    // The school's reporting rules. Unlike the optional extras below this is not
+    // allowed to fail quietly: a report under the wrong rules is worse than none.
+    const setup = await readReportSetup(ctx.schoolId);
+
+    const found = await fetchResultsForGeneration({
       schoolId:     ctx.schoolId,
       termId:       input.termId,
       yearId:       input.yearId,
@@ -199,6 +206,16 @@ export async function generateSnapshot(
       type:         input.type,
       classIds:     input.classIds,
     });
+
+    const live = setup.profiles.filter(p => p.active);
+    const expected = [...new Set(live.filter(p => p.subjects.mode === 'only' && p.missing.showUnentered).flatMap(p => p.subjects.ids))];
+    const [marks, scales, expectedSubjects] = await Promise.all([
+      fetchExamMarks({ schoolId: ctx.schoolId, termId: input.termId, yearId: input.yearId, classIds: [...new Set(found.map(r => r.class_id))] }),
+      readScales(ctx.schoolId, live.flatMap(p => (p.scoringModelId ? [p.scoringModelId] : []))),
+      fetchSubjects(ctx.schoolId, expected),
+    ]);
+    const work = new SetupAtWork(setup, scales, input.type, input.resultTypeId);
+    const rows = work.rows(found, marks, expectedSubjects);
 
     const language = input.type === 'theology' ? 'ar' : 'en';
     const numerals = input.type === 'theology' ? 'arabic' : 'western';
@@ -244,7 +261,7 @@ export async function generateSnapshot(
     }
     const resolvedResultTypeId = resultType?.resultTypeId ?? input.resultTypeId ?? null;
 
-    const { classes, audit } = buildClasses(rows, numerals, language, commentRules, overallCommentRules, subjectOrderRules, resolvedResultTypeId);
+    const { classes, audit } = buildClasses(rows, numerals, language, commentRules, overallCommentRules, subjectOrderRules, resolvedResultTypeId, work);
 
     // Phase E — enrich each class with its class teacher (if assigned).
     // The lookup uses the snapshot's termId + each classId; failures
@@ -280,7 +297,7 @@ export async function generateSnapshot(
     // first deploy fall through with legacy behaviour.
     let cafeRankingMode: RankingMode = 'numeric';
     try {
-      const enriched = await enrichWithCAFE(classes, school.schoolId, term.termId, numerals);
+      const enriched = await enrichWithCAFE(classes, school.schoolId, term.termId, numerals, work);
       cafeRankingMode = enriched.rankingMode;
     } catch (e) {
       console.warn('[snapshots] CAFE enrichment skipped:', e instanceof Error ? e.message : e);
@@ -302,6 +319,7 @@ export async function generateSnapshot(
           next_term_starts_at: inf.next_term_starts_at,
           this_term_ends_at:   inf.this_term_ends_at,
           next_term_name:      inf.next_term?.name ?? null,
+          next_term_ends_at:   inf.next_term?.end_date ?? null,
           prev_term_name:      inf.prev_term?.name ?? null,
           year_rollover:       inf.year_rollover,
         };
@@ -365,6 +383,18 @@ export async function generateSnapshot(
       console.warn('[snapshots] CAFE skills/projects load skipped:', e instanceof Error ? e.message : e);
     }
 
+    // Fees and attendance, only for schools that asked for them on reports.
+    let feesMap: ReportSnapshot['fees'], attendanceMap: ReportSnapshot['attendance'];
+    const learnerIds = classes.flatMap(c => c.students.map(s => s.studentDbId));
+    try {
+      if (setup.extras.fees) feesMap = await readFees(school.schoolId, term.termId, learnerIds);
+      if (setup.extras.attendance) attendanceMap = await readAttendance(school.schoolId, term.termId, learnerIds);
+    } catch (e) {
+      console.error('[snapshots] fees or attendance could not be read; the report leaves them empty:', e instanceof Error ? e.message : e);
+    }
+    const frozenSetup = work.frozen(classes);
+    const exams = examsFor(classes, marks, input.resultTypeId);
+
     const snapshot: ReportSnapshot = {
       meta: {
         snapshotId,
@@ -416,6 +446,10 @@ export async function generateSnapshot(
       },
       classes,
       ...(audit ? { audit } : {}),
+      ...(frozenSetup ? { setup: frozenSetup } : {}),
+      ...(exams ? { exams } : {}),
+      ...(feesMap ? { fees: feesMap } : {}),
+      ...(attendanceMap ? { attendance: attendanceMap } : {}),
       ...(skillsMap     ? { genericSkills: skillsMap } : {}),
       ...(projectsMap   ? { projects:     projectsMap } : {}),
       config: {
@@ -479,6 +513,7 @@ async function enrichWithCAFE(
   schoolId: number,
   termId:   number,
   numerals: 'arabic' | 'western',
+  work: SetupAtWork,
 ): Promise<{ classes: SnapshotClass[]; rankingMode: RankingMode }> {
   let anyCompetency = false;
 
@@ -528,6 +563,7 @@ async function enrichWithCAFE(
         anyCompetency = true;
       }
     }
+    work.regradeClass(cls);
   }
 
   if (!anyCompetency) {
@@ -549,10 +585,10 @@ async function enrichWithCAFE(
   // the initial 'numeric' pass already produced the right values, so we
   // re-rank only if the mode itself changed away from 'numeric'.
   if (rankingMode !== 'numeric') {
-    for (const cls of classes) rankStudents(cls.students, rankingMode);
+    for (const cls of classes) work.rank(cls.classId, cls.students, rankingMode);
   } else {
     // Components were added; rollup scores changed; re-rank in numeric mode.
-    for (const cls of classes) rankStudents(cls.students, 'numeric');
+    for (const cls of classes) work.rank(cls.classId, cls.students, 'numeric');
   }
 
   // Refresh display strings since rollup may have changed total/average.
@@ -587,10 +623,12 @@ function computeStudentAggregateDivision(
 ): { aggregate: number | null; division: string | null; grades: string[] } {
   const contributing = getContributingAssessmentResults(stuResults, subjects);
   if (isNursery) {
-    const nurseryGrades = contributing.map((r) => gradeForScore(r.score ?? 0, true));
+    const nurseryGrades = contributing.filter((r) => r.score !== null).map((r) => gradeForScore(r.score as number, true));
     return { aggregate: null, division: getNurseryOverallGrade(nurseryGrades) || null, grades: nurseryGrades };
   }
   const grades = contributing.map((r) => r.grade).filter((g): g is string => !!g);
+  // No graded subject: no aggregate and no division. Zero would read as "Division I".
+  if (!grades.some((g) => getGradePoint(g) > 0)) return { aggregate: null, division: null, grades };
   const aggregate = computeAggregateFromGrades(grades);
   const division = computeDivision(aggregate, DEFAULT_DIVISION_CONFIG);
   return { aggregate, division, grades };
@@ -604,6 +642,7 @@ function buildClasses(
   overallCommentRules: CommentBankRule[] = [],
   subjectOrderRules: SubjectOrderRule[] = [],
   resultTypeId: number | null = null,
+  work: SetupAtWork = SetupAtWork.none(),
 ): { classes: SnapshotClass[]; audit?: Record<number, Record<number, import('./types').SnapshotStudentAudit>> } {
   // Classes -> Students -> Results, all keyed by id for deterministic iteration.
   const classMap = new Map<number, {
@@ -681,6 +720,8 @@ function buildClasses(
           gender:          r.gender ?? '',
           admissionNumber: r.admission_no ?? '',
           photoUrl:        r.photo_url ?? null,
+          streamName:      (r.stream_name ?? '').trim(),
+          streamNameAr:    (r.stream_name_ar ?? '').trim() || undefined,
           results:         [],
           total:           0,
           average:         0,
@@ -772,7 +813,7 @@ function buildClasses(
     }
     // Initial pass uses 'numeric' — CAFE Phase 2 re-ranks after enrichWithCAFE
     // if the snapshot resolves to a non-numeric rankingMode.
-    rankStudents(students, 'numeric');
+    work.rank(cls.classId, students, 'numeric');
 
     // Now that totals/positions exist, fill in display strings.
     const isNursery = isNurseryClassName(cls.className);
@@ -782,25 +823,27 @@ function buildClasses(
       stu.displayPosition = numerals === 'arabic'
         ? `${toArabicNumerals(stu.position)}/${toArabicNumerals(stu.totalInClass)}`
         : `${stu.position}/${stu.totalInClass}`;
-      stu.remarks         = deriveOverallRemark(stu.average, language);
+      // A learner with no marks at all is not a weak learner: nothing is said about them.
+      const marked = stu.results.filter((r) => r.score !== null).length;
+      stu.remarks         = marked ? deriveOverallRemark(stu.average, language) : '';
 
       // Performance-adaptive overall comments — replaces the old static
       // defaultComments() placeholder now that the student's average is
       // known, so class teacher / DOS / headteacher comments vary with how
       // well the student actually performed.
-      stu.comments = performanceOverallComments(stu.average, language);
+      stu.comments = marked ? performanceOverallComments(stu.average, language) : { classTeacher: '', dos: '', headTeacher: '' };
 
       // Phase II — Intelligent Overall-Comment Engine. Resolved ONCE here
       // (positions/totals now known) and frozen into the snapshot, exactly
       // like the static comments it replaces — a report printed today reads
       // the same next year even if the comment bank changes later.
-      const { aggregate, division } = computeStudentAggregateDivision(stu.results, subjects, isNursery);
-      if (overallCommentRules.length) {
+      const { aggregate, division } = work.outcome(cls.classId, stu, subjects) ?? computeStudentAggregateDivision(stu.results, subjects, isNursery);
+      if (overallCommentRules.length && marked) {
         try {
           const resolutionCtx: CommentResolutionCtx = {
             average: stu.average, total: stu.total,
-            totalPossible: subjects.length * 100,
-            percentage: subjects.length > 0 ? (stu.total / (subjects.length * 100)) * 100 : 0,
+            totalPossible: marked * 100,
+            percentage: marked > 0 ? (stu.total / (marked * 100)) * 100 : 0,
             position: stu.position || null, totalInClass: stu.totalInClass || null,
             aggregate, division,
             overallGrade: division,
@@ -818,8 +861,9 @@ function buildClasses(
       classId:   cls.classId,
       className: cls.className,
       classNameAr: cls.classNameAr,
-      stream:    cls.stream,
-      streamAr:  cls.streamAr,
+      // Only when the whole class is one stream; each learner carries their own.
+      stream:    students.every((s) => s.streamName === students[0].streamName) ? cls.stream : '',
+      streamAr:  students.every((s) => s.streamName === students[0].streamName) ? cls.streamAr : undefined,
       subjects,
       students,
     });
@@ -853,10 +897,14 @@ function buildClasses(
         }
         let aggregates: number | null = null;
         let division: string | null = null;
-        if (isNursery) {
+        const own = work.outcome(cls.classId, stu, cls.subjects);
+        if (own) {
+          aggregates = own.aggregate;
+          division = own.division;
+        } else if (isNursery) {
           aggregates = null;
-          division = getNurseryOverallGrade(grades);
-        } else {
+          division = getNurseryOverallGrade(grades) || null;
+        } else if (grades.some((g) => getGradePoint(g) > 0)) {
           aggregates = computeAggregateFromGrades(grades);
           division = computeDivision(aggregates, DEFAULT_DIVISION_CONFIG);
         }

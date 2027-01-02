@@ -12,6 +12,7 @@
  * are 'r0', 'r1', … for static tables and '0', '1', … for dataSource-driven
  * ones (which the runtime expands at render time).
  */
+import { Chips } from './controls';
 import React, { useState } from 'react';
 import { Trash2, Plus, ChevronDown, ChevronUp, Calculator, Columns3 } from 'lucide-react';
 import type {
@@ -160,14 +161,7 @@ export function TablePropertiesPanel({ section, onMutate }: Props) {
                 placeholder="20%"
                 className="w-14 px-1.5 py-1 rounded bg-gray-100 dark:bg-slate-800 text-[10px] outline-none text-center"
               />
-              <select
-                value={c.align ?? 'left'}
-                onChange={e => patchColumn(c.id, { align: e.target.value as 'left' | 'center' | 'right' })}
-                className="px-1 py-1 rounded bg-gray-100 dark:bg-slate-800 text-[10px] outline-none"
-                title={t('drceProperties.align')}
-              >
-                <option value="left">L</option><option value="center">C</option><option value="right">R</option>
-              </select>
+              <Chips<string> value={c.align ?? 'left'} options={[['left', 'L'], ['center', 'C'], ['right', 'R']]} onChange={v => patchColumn(c.id, { align: v as 'left' | 'center' | 'right' })} />
               <button onClick={() => moveColumn(c.id, -1)} disabled={i === 0} className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" title="Move left"><ChevronUp size={12} /></button>
               <button onClick={() => moveColumn(c.id,  1)} disabled={i === section.columns.length - 1} className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" title="Move right"><ChevronDown size={12} /></button>
               <button onClick={() => deleteColumn(c.id)} className="p-1 text-rose-400 hover:text-rose-600" title="Delete column"><Trash2 size={12} /></button>

@@ -53,6 +53,8 @@ export function frameCss(f: DRCEFrame, inRow = false): React.CSSProperties {
   if (f.letterSpacing != null) css.letterSpacing = f.letterSpacing;
   if (f.lineHeight != null) css.lineHeight = f.lineHeight;
   if (f.h != null) css.minHeight = f.h;
+  if (f.newSheet) { css.breakBefore = 'page'; css.pageBreakBefore = 'always'; }
+  if (f.split) { css.breakInside = 'auto'; css.pageBreakInside = 'auto'; }
 
   if (f.place === 'free') {
     css.position = 'absolute';

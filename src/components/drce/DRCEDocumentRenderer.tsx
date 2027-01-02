@@ -22,6 +22,8 @@ import { MediaImg } from '@/components/media/MediaImg';
 import { frameCss } from '@/lib/drce/frame';
 import { fontFacesFor } from '@/lib/drce/fonts';
 import { resolveExpression } from '@/lib/drce/computed/resolveExpression';
+import { code128Bars } from '@/lib/drce/code128';
+import { panelIsEmpty } from './sections/StudentPanel';
 import { PageBackdrop } from './PageBackdrop';
 import { FrameBody } from './FrameBody';
 
@@ -247,7 +249,7 @@ function DRCEDocumentRendererInner({
               {pageWM?.enabled && <WatermarkLayer watermark={pageWM} />}
               <StaticShapeLayer shapes={p.shapes ?? []} dataCtx={effectiveDataCtx} behind editor={editor} />
               {idx === 0 && <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} behind editor={editor} />}
-              <div {...(editor ? { 'data-drce-flow': '1' } : {})} style={{ position: 'relative', zIndex: 1 }}>
+              <div {...(editor ? { 'data-drce-flow': '1' } : pageTheme.fitPage ? { 'data-drce-fit': '1' } : {})} style={{ position: 'relative', zIndex: 1 }}>
                 {/* Phase L3 — per-page header section. Renders ABOVE the
                     page's regular sections. Operator authors any
                     DRCESection (header, banner, container, …) and it
@@ -332,7 +334,7 @@ function DRCEDocumentRendererInner({
       <StaticShapeLayer shapes={document.shapes ?? []} dataCtx={effectiveDataCtx} behind editor={editor} />
 
       {/* Sections — memoised per-section so untouched ones skip re-render. */}
-      <div {...(editor ? { 'data-drce-flow': '1' } : {})} style={{ position: 'relative', zIndex: 1 }}>
+      <div {...(editor ? { 'data-drce-flow': '1' } : theme.fitPage ? { 'data-drce-fit': '1' } : {})} style={{ position: 'relative', zIndex: 1 }}>
         {sorted.map(section => (
           <MemoSection
             key={section.id}
@@ -363,7 +365,7 @@ function DRCEDocumentRendererInner({
 // Pure: no listeners, no state. Works under renderToStaticMarkup.
 // ─────────────────────────────────────────────────────────────────────────────
 /** One watermark for both the single-page and the per-page path. Pure. */
-function WatermarkLayer({ watermark }: { watermark: { enabled?: boolean; type?: string; content?: string; color?: string; fontSize?: number; opacity?: number; rotation?: number; position?: string; imageUrl?: string | null } }) {
+export function WatermarkLayer({ watermark }: { watermark: { enabled?: boolean; type?: string; content?: string; color?: string; fontSize?: number; opacity?: number; rotation?: number; position?: string; imageUrl?: string | null } }) {
   if (!watermark?.enabled) return null;
   const rot = watermark.rotation ?? 0;
   const pos = watermark.position ?? 'center';
@@ -389,7 +391,7 @@ function WatermarkLayer({ watermark }: { watermark: { enabled?: boolean; type?: 
   if (pos === 'tile') {
     const size = watermark.type === 'text' ? Math.min(watermark.fontSize ?? 28, 40) : 90;
     return (
-      <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignContent: 'space-around', justifyContent: 'space-around', gap: size }}>
+      <div aria-hidden data-drce-mark="1" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignContent: 'space-around', justifyContent: 'space-around', gap: size }}>
         {Array.from({ length: 24 }, (_, i) => (
           <div key={i} style={{ flex: '0 0 auto' }}>
             {watermark.type === 'text'
@@ -405,6 +407,7 @@ function WatermarkLayer({ watermark }: { watermark: { enabled?: boolean; type?: 
   return (
     <div
       aria-hidden
+      data-drce-mark="1"
       style={{
         position: 'absolute', inset: 0, display: 'flex',
         alignItems:     pos === 'center' ? 'center' : pos.startsWith('bottom') ? 'flex-end' : 'flex-start',
@@ -663,7 +666,7 @@ function PlainShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEData
       const barsH     = Math.max(1, s.h - labelGap);
       const fg        = s.fg ?? '#111';
       const bg        = s.bg ?? '#fff';
-      const bars      = buildBarcodeRects(resolved, s.x, s.y, s.w, barsH, fg, bg);
+      const bars      = buildBarcodeRects(resolved, s.x, s.y, s.w, barsH, fg, bg, s.symbology === 'code128');
       return (
         <g transform={tx} opacity={s.opacity}>
           {/* Background fill so the bars sit on a white quiet zone even
@@ -694,11 +697,16 @@ function PlainShape({ shape: s, dataCtx }: { shape: DRCEShape; dataCtx: DRCEData
  * Build the bar rectangles for a barcode shape. Bars fill the box
  * edge-to-edge with no inner padding. Uses the same charCode % 10 →
  * width heuristic as the legacy InlineBarcode for visual continuity
- * — NOT a real Code128 scanner-grade encoder.
+ * — NOT scannable. Shapes saved with `symbology: 'code128'` (every new one)
+ * get real Code 128 bars instead.
  */
 function buildBarcodeRects(
-  value: string, x: number, y: number, w: number, h: number, fg: string, bg: string,
+  value: string, x: number, y: number, w: number, h: number, fg: string, bg: string, real = false,
 ): React.ReactNode[] {
+  if (real) {
+    const c = code128Bars(value);
+    if (c) return c.bars.map(([at, bw]) => <rect key={at} x={x + (at / c.width) * w} y={y} width={(bw / c.width) * w} height={h} fill={fg} shapeRendering="crispEdges" />);
+  }
   const pattern = [3, 1, 2, 1, 3, 1, 2, 2, 1, 2];
   const safe = (value || '').slice(0, 32);
   if (!safe.length) return [];
@@ -899,6 +907,8 @@ function MemoSectionInner(p: MemoProps) {
     ? true
     : evaluateRule(p.section.visibilityRule, p.dataCtx);
   if (!ruleOk) return null;
+  // Switched off, or a panel whose every field is empty: nothing, not even a gap.
+  if (!editorMode && (!p.section.visible || (p.section.type === 'student_info' && panelIsEmpty(p.section, p.dataCtx)))) return null;
   const rendered = renderSection(p.section, p.doc, p.dataCtx, p.renderCtx, p.onCellChange, p.onColumnHide);
   if (!rendered) return null;
   return (

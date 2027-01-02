@@ -135,8 +135,9 @@ export function gradeForScore(score: number, isNursery: boolean = false): string
   return 'E';
 }
 
+/** '' when the learner has no graded subject: a grade is never made up. */
 export function getNurseryOverallGrade(grades: string[]): string {
-  if (!grades || grades.length === 0) return 'C';
+  if (!grades || grades.length === 0) return '';
 
   const gradeCount: Record<string, number> = {};
   for (const grade of grades) {
@@ -146,7 +147,7 @@ export function getNurseryOverallGrade(grades: string[]): string {
   }
 
   const entries = Object.entries(gradeCount);
-  if (entries.length === 0) return 'C';
+  if (entries.length === 0) return '';
 
   let bestGrade = '';
   let bestCount = 0;
@@ -157,7 +158,7 @@ export function getNurseryOverallGrade(grades: string[]): string {
     }
   }
 
-  return bestGrade || 'C';
+  return bestGrade;
 }
 
 export function isNurseryClassName(className?: string): boolean {

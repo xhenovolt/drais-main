@@ -51,11 +51,11 @@ export function calculateAggregateFromResults(
     ? config.gradePointMap
     : DEFAULT_GRADE_POINT_MAP;
 
-  return results.reduce((acc, row) => {
-    const grade = String(row.grade ?? '').toUpperCase().trim();
-    const points = gradePointMap[grade];
-    return typeof points === 'number' ? acc + points : acc;
-  }, 0);
+  const points = results
+    .map(row => gradePointMap[String(row.grade ?? '').toUpperCase().trim()])
+    .filter((p): p is number => typeof p === 'number');
+  // No graded subject means no aggregate. Zero would read as "Division I".
+  return points.length ? points.reduce((a, b) => a + b, 0) : null;
 }
 
 export function calculateDivisionFromAggregate(
@@ -124,7 +124,8 @@ export function resolveAssessmentForSection<T extends { aggregates?: number | nu
   config?: DRCEAggregateConfig,
   opts?: { isNursery?: boolean },
 ): T {
-  if (opts?.isNursery) return baseAssessment;
+  // Worked out under the school's own rules when the report was made: shown as it was kept.
+  if (opts?.isNursery || (baseAssessment as { own?: boolean }).own) return baseAssessment;
 
   const rows = (results ?? []) as Array<DRCEResultRow & { subject?: { id?: string | number | null } }>;
   const hasSubjectInfo = rows.some((r) => r.subject != null);

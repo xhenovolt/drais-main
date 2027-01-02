@@ -186,6 +186,12 @@ export interface SnapshotStudent {
   remarks:    string;
   aggregates?: number | null;
   division?:   string | null;
+  /** The learner's own stream, and place among learners of that stream. Absent
+   *  on reports saved before each learner's stream was kept. '' = no stream. */
+  streamName?:     string;
+  streamNameAr?:   string;
+  streamPosition?: number;
+  streamTotal?:    number;
 }
 
 export interface SnapshotClass {
@@ -242,6 +248,7 @@ export interface SnapshotConfig {
     next_term_starts_at: string | null;
     this_term_ends_at:   string | null;
     next_term_name:      string | null;
+    next_term_ends_at?:  string | null;
     prev_term_name:      string | null;
     year_rollover:       boolean;
   };
@@ -279,6 +286,25 @@ export interface ReportSnapshot {
     descriptor: string | null; outcome: string | null;
     evidenceUrl: string | null; gradeCode: string | null;
   }>>;
+  /**
+   * Report setup as it stood when the report was made (see lib/reports/report-setup).
+   * Absent when the school had no profile for anyone in it. Outside `classes`, like the maps above.
+   */
+  setup?: {
+    profiles: Record<string, {
+      name: string; system: string;
+      scale: { code: string; label: string; min: number | null; max: number | null; points: number | null; descriptor: string }[];
+      missing: string; terms: Record<string, string>; templateId: string | null; showPosition: boolean;
+      /** true = aggregate and division come from `learners` and are not worked out again. */
+      own: boolean;
+    }>;
+    learners: Record<number, { p: string; aggregate: number | null; division: string | null }>;
+  };
+  /** Marks of the term's other exams: learner → subject → exam key → mark. */
+  exams?: Record<number, Record<number, Record<string, { score: number | null; grade: string }>>>;
+  /** Kept only when the school asked for them in Report setup. */
+  fees?: Record<number, { charged: number | null; paid: number | null; balance: number | null; thisTerm: number | null; before: number | null; lastReceipt: string | null }>;
+  attendance?: Record<number, { present: number; absent: number; late: number; recorded: number }>;
   /**
    * Phase P2 — per-student audit metadata captured at generation time.
    * Lives OUTSIDE `classes` so it does not affect `meta.dataHash`.

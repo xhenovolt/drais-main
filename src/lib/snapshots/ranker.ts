@@ -90,3 +90,22 @@ export function rankStudents(students: SnapshotStudent[], mode: RankingMode = 'n
     stu.totalInClass = totalInClass;
   });
 }
+
+/**
+ * Place of each learner among the learners of their own stream, following the
+ * class order already worked out by rankStudents. Learners with no stream, and
+ * classes that are not ranked, get no stream place.
+ */
+export function rankStreams(students: SnapshotStudent[]): void {
+  const groups = new Map<string, SnapshotStudent[]>();
+  for (const s of students) if (s.streamName) groups.set(s.streamName, [...(groups.get(s.streamName) ?? []), s]);
+  for (const s of students) { s.streamPosition = 0; s.streamTotal = 0; }
+  for (const group of groups.values()) {
+    group.forEach((s, i) => {
+      s.streamTotal = group.length;
+      if (!s.position) return;
+      const before = group[i - 1];
+      s.streamPosition = before && before.position === s.position ? before.streamPosition! : i + 1;
+    });
+  }
+}

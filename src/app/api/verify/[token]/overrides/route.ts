@@ -5,10 +5,8 @@
  * gating as /api/verify/[token]/snapshot.
  *
  * Returns the unified override list for the snapshot id baked into
- * the token. We do NOT filter to a single student because the
- * override schema doesn't carry studentDbId at the entry level
- * uniformly — applyOverrides + selectOverridesForStudent already
- * filter per render. Surface area is still gated by HMAC.
+ * the token: the ones for the whole class and, when the token names a
+ * learner, that learner's own. Never another learner's.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyVerifyToken } from '@/lib/snapshots/verify-token';
@@ -22,6 +20,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     // Older tokens without a school claim — can't safely scope a query
     return NextResponse.json({ success: true, overrides: [] });
   }
-  const overrides = await listOverrides({ snapshotId: payload.s, schoolId: payload.c });
+  const overrides = (await listOverrides({ snapshotId: payload.s, schoolId: payload.c })).filter(o => o.studentDbId === null || !payload.u || Number(o.studentDbId) === payload.u);
   return NextResponse.json({ success: true, overrides });
 }

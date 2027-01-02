@@ -15,12 +15,19 @@ import {
 import { resolveBinding } from '@/lib/drce/bindingResolver';
 import { resolveLocalizedText, resolveLocalizedLabel } from '@/lib/drce/arabic';
 import { MediaImg } from '@/components/media/MediaImg';
+import { partOf } from '@/lib/drce/parts';
+import { Loose, looseMark, pieceMark } from './Loose';
+import { LearnerCode, StudentPanel } from './StudentPanel';
 
 interface Props {
   section: DRCEStudentInfoSection;
   theme: DRCETheme;
   ctx: DRCEDataContext;
+  /** In the designer: marks each small part so it can be picked. */
+  editor?: boolean;
 }
+
+const Small = ({ part, style }: { part: ReturnType<typeof partOf>; style: React.CSSProperties }) => <span {...part.attrs} style={{ ...style, ...part.css }}>{part.text}</span>;
 
 // ── Inline SVG barcode (tight bounding box, print-safe) ──────────────────────
 //
@@ -103,8 +110,13 @@ function InlineBarcode({
   );
 }
 
-export function StudentInfoSection({ section, ctx }: Props) {
-  if (!section.visible) return null;
+export function StudentInfoSection(props: Props) {
+  const look = props.section.style.look;
+  if (!props.section.visible) return null;
+  return look && look !== 'classic' ? <StudentPanel {...props} /> : <Classic {...props} />;
+}
+
+function Classic({ section, ctx, editor }: Props) {
   const { style } = section;
   const language = ctx.language ?? 'en';
   const isRTL = language === 'ar';
@@ -117,7 +129,8 @@ export function StudentInfoSection({ section, ctx }: Props) {
   const labelStyle: React.CSSProperties = { ...resolveStudentInfoLabelStyle(style), textAlign: isRTL ? 'right' : 'left' };
   const valueStyle: React.CSSProperties = { ...resolveStudentInfoValueStyle(style), textAlign: isRTL ? 'right' : 'left' };
 
-  const showBarcode     = style.showBarcode     !== false;
+  const realCode        = style.code && style.code !== 'bars' ? style.code : null;
+  const showBarcode     = style.showBarcode     !== false && realCode !== 'none';
   const showPhoto       = style.showPhoto       !== false;
   const fieldsPerRow    = style.fieldsPerRow    ?? 4;
   const barcodeRotation = style.barcodeRotation ?? 0;
@@ -157,8 +170,53 @@ export function StudentInfoSection({ section, ctx }: Props) {
     paddingBottom: 1,
   };
 
+  const free = !!section.frame?.loose, mark = (key: string) => (free ? {} : pieceMark(key, editor));
+  const photoPart = partOf(section, 'photo', '', editor), codePart = partOf(section, 'code', '', editor);
+  const fieldNode = (field: (typeof visibleFields)[number]) => (
+    <>
+      <Small part={partOf(section, `label:${field.id}`, `${field.label}:`, editor)} style={{ ...labelStyle, fontSize: style.labelFontSize ?? 9, display: 'block', marginBottom: 1 }} />
+      <Small part={partOf(section, `value:${field.id}`, resolveBinding(field.binding, ctx) || '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0', editor)} style={valueUnderlineStyle} />
+    </>
+  );
+  const codeNode = (
+    <div {...codePart.attrs} {...mark('code')} style={{
+                   display: 'inline-block',
+                   transform: `rotate(${barcodeRotation}deg)`,
+                   transformOrigin: 'center center',
+                   ...codePart.css,
+                 }}>
+                   {realCode ? <LearnerCode section={section} ctx={ctx} editor={editor} /> : <InlineBarcode
+                     value={student.admissionNo}
+                     width={barcodeWidth}
+                     height={barcodeHeight}
+                     labelSpacing={barcodeLabelSpacing}
+                     labelFontSize={barcodeLabelFontSize}
+                   />}
+                 </div>
+  );
+  const photoNode = (
+    <MediaImg
+                   {...photoPart.attrs} {...mark('photo')}
+                   src={student.photoUrl || '/default-avatar.png'}
+                   alt={student.fullName || 'Student'}
+                   style={{
+                     width: 88, height: 98,
+                     objectFit: 'cover',
+                     border: '1px solid #000',
+                     display: 'block',
+                     margin: 'auto',
+                     ...photoPart.css,
+                   }}
+                   onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/default-avatar.png'; }}
+                 />
+  );
+  if (free) return <Loose section={section} editor={editor} style={boxStyle} pieces={[
+    ...(showBarcode ? [{ key: 'code', node: codeNode }] : []), ...(showPhoto ? [{ key: 'photo', node: photoNode }] : []),
+    ...visibleFields.map(field => ({ key: `field:${field.id}`, node: <div style={cellPad}>{fieldNode(field)}</div> })),
+  ]} />;
+
   return (
-    <div style={boxStyle}>
+    <div {...looseMark(editor)} style={boxStyle}>
       <table style={{ width: '100%', borderCollapse: 'collapse', direction: isRTL ? 'rtl' : 'ltr' }}>
         <tbody>
           <tr>
@@ -172,37 +230,14 @@ export function StudentInfoSection({ section, ctx }: Props) {
                 order: isRTL ? 999 : 'auto',
               }}>
                  {/* Barcode + student number grouped so they rotate together */}
-                 <div style={{
-                   display: 'inline-block',
-                   transform: `rotate(${barcodeRotation}deg)`,
-                   transformOrigin: 'center center',
-                 }}>
-                   <InlineBarcode
-                     value={student.admissionNo}
-                     width={barcodeWidth}
-                     height={barcodeHeight}
-                     labelSpacing={barcodeLabelSpacing}
-                     labelFontSize={barcodeLabelFontSize}
-                   />
-                 </div>
+                 {codeNode}
               </td>
             )}
 
             {/* ── Photo column ──────────────────────────────────── */}
              {showPhoto && (
                <td style={{ width: 94, textAlign: 'center', verticalAlign: 'middle', padding: '0 2px 0 0' }}>
-                 <MediaImg
-                   src={student.photoUrl || '/default-avatar.png'}
-                   alt={student.fullName || 'Student'}
-                   style={{
-                     width: 88, height: 98,
-                     objectFit: 'cover',
-                     border: '1px solid #000',
-                     display: 'block',
-                     margin: 'auto',
-                   }}
-                   onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/default-avatar.png'; }}
-                 />
+                 {photoNode}
                </td>
              )}
 
@@ -213,11 +248,8 @@ export function StudentInfoSection({ section, ctx }: Props) {
                   {/* Row 1 */}
                   <tr>
                     {row1.map(field => (
-                      <td key={field.id} style={cellPad}>
-                        <span style={{ ...labelStyle, fontSize: 9, display: 'block', marginBottom: 1 }}>{field.label}:</span>
-                        <span style={valueUnderlineStyle}>
-                          {resolveBinding(field.binding, ctx) || '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0'}
-                        </span>
+                      <td key={field.id} {...mark(`field:${field.id}`)} style={cellPad}>
+                        {fieldNode(field)}
                       </td>
                     ))}
                   </tr>
@@ -230,13 +262,11 @@ export function StudentInfoSection({ section, ctx }: Props) {
                         return (
                           <td
                             key={field.id}
+                            {...mark(`field:${field.id}`)}
                             colSpan={isLast ? lastColSpan : 1}
                             style={cellPad}
                           >
-                            <span style={{ ...labelStyle, fontSize: 9, display: 'block', marginBottom: 1 }}>{field.label}:</span>
-                            <span style={valueUnderlineStyle}>
-                              {resolveBinding(field.binding, ctx) || '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0'}
-                            </span>
+                            {fieldNode(field)}
                           </td>
                         );
                       })}

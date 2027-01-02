@@ -24,17 +24,21 @@
  *   ?class_id=<idx>      filter to one class (zero-based)
  *   ?student_id=<dbId>   filter to one student (numeric studentDbId)
  *   ?template=<id>       DRCE template id (built-in or numeric DB id)
+ *   ?one_design=1        use that template for everybody, even where the
+ *                        report setup gives a programme its own design
  */
 'use client';
 
-import { use, useEffect, useState } from 'react';
-import { DRCEDocumentRenderer } from '@/components/drce/DRCEDocumentRenderer';
+import { use, useEffect, useMemo, useRef, useState } from 'react';
+import { DRCEDocumentRenderer, WatermarkLayer } from '@/components/drce/DRCEDocumentRenderer';
 import type { DRCEDocument } from '@/lib/drce/schema';
-import { buildPuppeteerHeaderFooterHtml, reserveMmFor } from '@/lib/snapshots/running-header';
+import { PageBackdrop } from '@/components/drce/PageBackdrop';
+import { resolvePageStyle } from '@/lib/drce/styleResolver';
+import { printRules, sharedBackdrop } from '@/lib/snapshots/print-css';
 import { type PersistedOverride } from '@/lib/drce/overrides';
 import type { ReportSnapshot, SnapshotType } from '@/lib/snapshots/types';
 import { resolveActiveTemplateId } from '@/lib/snapshots/active-template';
-import { buildSnapshotRenderState } from '@/lib/snapshots/print-state';
+import { buildSnapshotRenderState, profileOf } from '@/lib/snapshots/print-state';
 import type { CommentBankRule } from '@/lib/drce/commentEngine';
 
 interface PageProps {
@@ -44,6 +48,8 @@ interface PageProps {
 interface State {
   snapshot:   ReportSnapshot | null;
   document:   DRCEDocument   | null;
+  /** Designs that the report setup gives to some programmes, by design number. */
+  own:        Record<string, DRCEDocument>;
   overrides:  PersistedOverride[];
   error:      string | null;
   loaded:     boolean;
@@ -70,7 +76,7 @@ const DEFAULT_DRCE_BY_TYPE: Record<SnapshotType, string> = {
 export default function PrintSnapshotPage({ params }: PageProps) {
   const { type, snapshotId } = use(params);
   const [state, setState] = useState<State>({
-    snapshot: null, document: null, overrides: [], error: null, loaded: false,
+    snapshot: null, document: null, own: {}, overrides: [], error: null, loaded: false,
     verifyByStudent: {}, overallCommentRules: [],
   });
 
@@ -115,7 +121,10 @@ export default function PrintSnapshotPage({ params }: PageProps) {
 
     (async () => {
       try {
-        const selectedTemplateId = requestedTemplateId.trim()
+        // A parent or someone checking a QR code has no staff session: the
+        // school's design comes along with their copy of the report.
+        const outsider = Boolean(verifyToken || isParent);
+        const selectedTemplateId = requestedTemplateId.trim() || outsider
           ? requestedTemplateId.trim()
           : await fetch('/api/dvcf/active?type=report_card')
               .then(async r => {
@@ -164,10 +173,28 @@ export default function PrintSnapshotPage({ params }: PageProps) {
         const ovJson  = ovRes.ok ? await ovRes.json() : { overrides: [] };
         const overrides = Array.isArray(ovJson.overrides) ? ovJson.overrides : [];
 
-        if (!docRes.ok) throw new Error(`Template load failed (${docRes.status})`);
-        const docJson = await docRes.json();
-        const document = (docJson.document ?? docJson) as DRCEDocument;
+        let document = (outsider && !requestedTemplateId.trim() ? snapJson.document : null) as DRCEDocument | null;
+        if (!document) {
+          if (!docRes.ok) throw new Error(`Template load failed (${docRes.status})`);
+          const docJson = await docRes.json();
+          document = (docJson.document ?? docJson) as DRCEDocument;
+        }
         if (!document) throw new Error('Template payload missing');
+
+        // Designs of the programmes in this report. One that is missing falls back to the chosen design.
+        const own: Record<string, DRCEDocument> = {};
+        if (sp.get('one_design') !== '1') {
+          if (outsider) Object.assign(own, snapJson.documents ?? {});
+          else {
+            const wanted = [...new Set(Object.values(snapshot.setup?.profiles ?? {}).map(p => p.templateId).filter((t): t is string => !!t))];
+            await Promise.all(wanted.map(async id => {
+              const r = await fetch(/^\d+$/.test(id) ? `/api/dvcf/documents/${id}` : `/api/drce/builtin/${encodeURIComponent(id)}`).catch(() => null);
+              const j = r?.ok ? await r.json().catch(() => null) : null;
+              if (j) own[id] = (j.document ?? j) as DRCEDocument;
+            }));
+          }
+          if (cancelled) return;
+        }
 
         let overallCommentRules: CommentBankRule[] = [];
         if (commentRulesRes?.ok) {
@@ -175,52 +202,34 @@ export default function PrintSnapshotPage({ params }: PageProps) {
           overallCommentRules = Array.isArray(crJson.rules) ? crJson.rules : [];
         }
 
-        // Phase L1 — mint verification URLs in parallel: one snapshot-
-        // level URL + one per visible student. The mint endpoint
-        // accepts staff OR portal sessions, so both print contexts
-        // get verify links without extra plumbing. Failures are
-        // tolerated — a missing URL just means the QR binding falls
-        // back to the static `value` set in the editor.
-        //
-        // SKIPPED in verify-token mode: this page is already being
-        // rendered FROM a verify token, the URL is already known to
-        // the visitor, and the mint endpoint requires a real session
-        // which the public visitor doesn't have.
+        // Links for the QR codes: one for the class and one per learner being
+        // printed. Without them a QR code falls back to what the design says.
         const verifyByStudent: Record<number, string> = {};
         let snapshotVerifyUrl: string | undefined;
-        if (!verifyToken) {
-        try {
-          const snapRes = await fetch(
-            `/api/verify-token/mint?snapshot_id=${encodeURIComponent(snapshotId)}`,
-          );
-          if (snapRes.ok) {
-            const j = await snapRes.json();
-            if (typeof j.url === 'string') snapshotVerifyUrl = j.url;
+        const mint = (q: string) => fetch(`/api/verify-token/mint?snapshot_id=${encodeURIComponent(snapshotId)}${q}`)
+          .then(r => (r.ok ? r.json() : null)).catch(() => null);
+        if (verifyToken) {
+          // Already opened from such a link: the printed copy carries the same one.
+          snapshotVerifyUrl = `${window.location.origin}/verify/${verifyToken}`;
+        } else {
+          const onlyClass = sp.get('class_id'), onlyStudent = Number(sp.get('student_id') || 0);
+          const ids = snapshot.classes
+            .filter((_, i) => onlyClass === null || Number.isNaN(Number(onlyClass)) || i === Number(onlyClass))
+            .flatMap(c => c.students.map(x => x.studentDbId))
+            .filter(id => !onlyStudent || Number(id) === onlyStudent);
+          if (isParent) {
+            await Promise.all(ids.map(async id => { const j = await mint(`&student_id=${id}`); if (j?.url) verifyByStudent[id] = j.url; }));
+          } else {
+            const groups = [];
+            for (let i = 0; i < ids.length; i += 300) groups.push(ids.slice(i, i + 300));
+            const [all, ...some] = await Promise.all([mint(''), ...groups.map(g => mint(`&student_ids=${g.join(',')}`))]);
+            if (all?.url) snapshotVerifyUrl = all.url;
+            for (const g of some) Object.assign(verifyByStudent, g?.urls ?? {});
           }
-        } catch { /* fall back to static value */ }
-        }
-        if (!verifyToken) {
-          try {
-            const visibleStudents: Array<{ studentDbId: number }> = [];
-            for (const cls of snapshot.classes) {
-              for (const s of cls.students) visibleStudents.push({ studentDbId: s.studentDbId });
-            }
-            await Promise.all(visibleStudents.map(async stu => {
-              try {
-                const r = await fetch(
-                  `/api/verify-token/mint?snapshot_id=${encodeURIComponent(snapshotId)}&student_id=${stu.studentDbId}`,
-                );
-                if (r.ok) {
-                  const j = await r.json();
-                  if (typeof j.url === 'string') verifyByStudent[stu.studentDbId] = j.url;
-                }
-              } catch { /* skip — falls back to snapshot URL */ }
-            }));
-          } catch { /* tolerated */ }
         }
 
         setState({
-          snapshot, document, overrides, error: null, loaded: true,
+          snapshot, document, own, overrides, error: null, loaded: true,
           verifyUrl: snapshotVerifyUrl, verifyByStudent, overallCommentRules,
         });
       } catch (e: any) {
@@ -231,16 +240,52 @@ export default function PrintSnapshotPage({ params }: PageProps) {
     return () => { cancelled = true; };
   }, [sp, snapshotId, type]);
 
-  // Tell puppeteer (and operators) we are ready to print. Puppeteer waits
-  // for a [data-print-ready] element before capturing the PDF.
+  // True when some learner's content is taller than a sheet of paper.
+  const [long, setLong] = useState(false);
+  const blocksRef = useRef<HTMLDivElement>(null);
+  const docs = useMemo(() => (state.document ? [state.document, ...Object.values(state.own)] : []), [state.document, state.own]);
+  const css = useMemo(() => (state.snapshot ? docs.map((d, i) => printRules(d, state.snapshot!, long, docs.length > 1 ? `d${i}` : '').css).join('\n') : ''), [state.snapshot, docs, long]);
+
+  // Say we are ready ([data-print-ready], which the PDF waits for) once fonts
+  // and pictures are in and we know whether anything runs over a sheet.
+  const ready = Boolean(state.loaded && state.snapshot && state.document);
   useEffect(() => {
-    if (state.loaded && state.snapshot && state.document) {
-      const flag = document.createElement('div');
-      flag.setAttribute('data-print-ready', '1');
-      flag.style.display = 'none';
-      document.body.appendChild(flag);
-    }
-  }, [state.loaded, state.snapshot, state.document]);
+    if (!ready || !state.document || !state.snapshot) return;
+    let stop = false;
+    (async () => {
+      const root = blocksRef.current;
+      await document.fonts?.ready;
+      await Promise.race([
+        Promise.all([...(root?.querySelectorAll('img') ?? [])].map(img => (img.complete ? null : new Promise(done => { img.onload = img.onerror = done; })))),
+        new Promise(done => setTimeout(done, 8000)),
+      ]);
+      if (stop) return;
+      const sizes = docs.map(d => printRules(d, state.snapshot!).heights);
+      const tall = [...(root?.querySelectorAll<HTMLElement>('.student-block') ?? [])].some(block => {
+        const pages = [...block.querySelectorAll<HTMLElement>('.drce-page')];
+        const k = Number((block.dataset.doc ?? 'd0').slice(1)), heights = sizes[k];
+        return (pages.length ? pages : [block.firstElementChild as HTMLElement]).some(el => {
+          const i = pages.length ? docs[k].pages!.findIndex(p => p.id === el.dataset.drcePageId) : 0;
+          // The page is at least one sheet high on screen; measure it without that.
+          const was = el.style.minHeight; el.style.minHeight = '0';
+          const room = (heights[Math.max(0, i)] ?? Infinity) + 1, fit = el.querySelector<HTMLElement>('[data-drce-fit]');
+          // "Fit on one sheet": a little smaller each time until it fits, never so small it cannot be read.
+          if (fit) { fit.style.zoom = ''; if (el.offsetHeight > room) for (let z = 98; el.offsetHeight > room - 12 && z >= 60; z -= 2) fit.style.zoom = String(z / 100); }
+          const h = el.offsetHeight; el.style.minHeight = was;
+          return h > room;
+        });
+      });
+      setLong(tall);
+      requestAnimationFrame(() => {
+        if (stop || document.querySelector('[data-print-ready]')) return;
+        const flag = document.createElement('div');
+        flag.setAttribute('data-print-ready', '1');
+        flag.style.display = 'none';
+        document.body.appendChild(flag);
+      });
+    })();
+    return () => { stop = true; };
+  }, [ready, state.document, state.snapshot, docs]);
 
   if (state.error) {
     return (
@@ -263,17 +308,21 @@ export default function PrintSnapshotPage({ params }: PageProps) {
   state.snapshot.classes.forEach((cls, classIdx) => {
     if (filterClassIdx !== null && !Number.isNaN(filterClassIdx) && classIdx !== filterClassIdx) return;
     cls.students.forEach((stu, studentIdx) => {
-      if (filterStudentDbId !== null && !Number.isNaN(filterStudentDbId) && stu.studentDbId !== filterStudentDbId) return;
+      if (filterStudentDbId !== null && !Number.isNaN(filterStudentDbId) && Number(stu.studentDbId) !== filterStudentDbId) return;
 
+      const ownId = profileOf(state.snapshot!, stu.studentDbId)?.templateId;
+      const design = (ownId && state.own[ownId]) || state.document!;
+      const mine = state.verifyByStudent[stu.studentDbId];
       const renderState = buildSnapshotRenderState({
         snapshot: state.snapshot!,
-        document: state.document!,
+        document: design,
         classIdx,
         studentIdx,
         overrides: state.overrides,
         verifyCtx: {
-          snapshotUrl: state.verifyUrl,
-          studentUrl:  state.verifyByStudent[stu.studentDbId],
+          // A learner's paper carries the learner's own link, also in designs made for the class link.
+          snapshotUrl: mine ?? state.verifyUrl,
+          studentUrl:  mine,
         },
         overallCommentRules: state.overallCommentRules,
         renderCtx: {
@@ -296,7 +345,7 @@ export default function PrintSnapshotPage({ params }: PageProps) {
       });
 
       blocks.push(
-        <div key={`${classIdx}-${stu.studentDbId}`} className="student-block">
+        <div key={`${classIdx}-${stu.studentDbId}`} className="student-block" data-doc={`d${docs.indexOf(design)}`}>
           <DRCEDocumentRenderer
             document={renderState.document}
             dataCtx={renderState.dataCtx}
@@ -311,45 +360,16 @@ export default function PrintSnapshotPage({ params }: PageProps) {
     return <div style={{ padding: 40, color: '#666' }}>No results to display</div>;
   }
 
-  // Phase L2 — pre-render recurring header / footer HTML for puppeteer
-  // AND drop them into hidden dataset nodes so the /pdf route can read
-  // them via page.evaluate. Pre-resolving placeholders here means the
-  // server side doesn't need access to the snapshot meta — it just
-  // copies the HTML through.
-  const headerSpec = state.document?.runningHeader;
-  const footerSpec = state.document?.runningFooter;
-  const headerHtml = state.snapshot ? buildPuppeteerHeaderFooterHtml(headerSpec, state.snapshot) : '<div></div>';
-  const footerHtml = state.snapshot ? buildPuppeteerHeaderFooterHtml(footerSpec, state.snapshot) : '<div></div>';
-  const headerReserveMm = reserveMmFor(headerSpec);
-  const footerReserveMm = reserveMmFor(footerSpec);
+  // A learner whose content needs more sheets: the frame, background and mark
+  // are drawn once per sheet of paper instead of once around everything.
+  const backdrop = long && docs.length === 1 ? sharedBackdrop(state.document) : null;
 
   return (
     <>
-      {/* Bridge nodes for the puppeteer /pdf route. Hidden in screen
-          AND print — they exist only to carry pre-resolved HTML out to
-          page.evaluate(). */}
-      {headerSpec?.show && headerSpec?.text && (
-        <div
-          data-drce-running-header-html={headerHtml}
-          data-drce-reserve-mm={String(headerReserveMm)}
-          style={{ display: 'none' }}
-        />
-      )}
-      {footerSpec?.show && footerSpec?.text && (
-        <div
-          data-drce-running-footer-html={footerHtml}
-          data-drce-reserve-mm={String(footerReserveMm)}
-          style={{ display: 'none' }}
-        />
-      )}
+      <style>{css}</style>
       <style>{`
-        /* WYSIWYG: zero @page margin so the DRCE page (794 px wide at
-           96 dpi = exact A4 width) is NOT shrunk by Chromium to fit
-           printable area. The DRCE renderer's own theme.pagePadding
-           provides the visual breathing room — same as in the editor.
-           Without this, prints came out at ~90% scale relative to the
-           editor preview. */
-        @page { size: A4; margin: 0; }
+        /* Paper size, direction and edges come from the design: see
+           src/lib/snapshots/print-css.ts. */
         html, body {
           margin: 0;
           padding: 0;
@@ -365,10 +385,11 @@ export default function PrintSnapshotPage({ params }: PageProps) {
           /* Keep each report card on its own physical page even if its
              content is shorter than A4. */
         }
-        .student-block:last-of-type {
+        .student-block:last-child {
           page-break-after: auto;
           break-after: auto;
         }
+        .print-backdrop { display: none; }
         /* WYSIWYG: stop borders / backgrounds from being clipped by
            Chromium's default print color-adjust. */
         * {
@@ -377,8 +398,14 @@ export default function PrintSnapshotPage({ params }: PageProps) {
         }
         @media print {
           .no-print { display: none !important; }
-          /* The app's own tinted background must not fill the rest of a sheet. */
-          html, body { background: #fff !important; }
+          /* The app's own tinted, full-height shell must not reach the paper. */
+          html, body, body *:has(.student-block) { background: #fff none !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+          ${backdrop ? `
+          .print-backdrop { display: block; position: fixed; inset: 0; z-index: 0; }
+          body *:has(.student-block) { background: transparent !important; }
+          .student-block { position: relative; z-index: 1; }
+          .student-block > div:not(:has(.drce-page)), .drce-page { background: none !important; border-color: transparent !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; overflow: visible !important; }
+          .student-block [data-drce-backdrop], .student-block [data-drce-mark] { display: none !important; }` : ''}
         }
         /* Screen-only viewport — centre the page like the editor canvas
            so the operator's screen view matches what they'll see when
@@ -413,7 +440,13 @@ export default function PrintSnapshotPage({ params }: PageProps) {
       <div className="no-print print-toolbar">
         <button onClick={() => window.print()}>🖨️ Print</button>
       </div>
-      {blocks}
+      {backdrop && (
+        <div className="print-backdrop" aria-hidden style={{ ...resolvePageStyle(backdrop), position: undefined, padding: 0, boxSizing: 'border-box' }}>
+          <PageBackdrop theme={backdrop} />
+          {state.document.watermark?.enabled && <WatermarkLayer watermark={state.document.watermark} />}
+        </div>
+      )}
+      <div ref={blocksRef}>{blocks}</div>
     </>
   );
 }

@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
           // Arabic support is implied by category — explicit, not inferred from name.
           supportsArabic:   category === 'arabic',
           supportsTheology: true,
-          isCustom:         r.school_id === session.schoolId,
+          isCustom:         Number(r.school_id) === Number(session.schoolId),
           isDefault:        r.is_default === 1,
           updatedAt:        r.updated_at
             ? (typeof r.updated_at === 'string'

@@ -13,6 +13,7 @@ import { resolveBinding } from '@/lib/drce/bindingResolver';
 import { buildTotalsRowCellContent, detectNumericColumnIds, buildAcademicSummaryItems } from '@/lib/drce/totalsCalculator';
 import { resolveLocalizedLabel } from '@/lib/drce/arabic';
 import { extraCellCss, matchColorRule } from '@/lib/drce/tableLook';
+import { partOf } from '@/lib/drce/parts';
 
 function calculateTotals(
   results: Array<Record<string, any>>,
@@ -48,10 +49,11 @@ function calculateAverages(
   ctx: DRCEDataContext,
 ): Record<string, number> {
   const totals = calculateTotals(results, columns, ctx);
-  const count = results.length;
 
   const averages: Record<string, number> = {};
   columns.forEach(col => {
+    // A subject with no mark is left out of the average, never counted as zero.
+    const count = results.filter(row => col.binding && !isNaN(parseFloat(resolveBinding(col.binding, ctx, row)))).length;
     averages[col.id] = count > 0 ? totals[col.id] / count : 0;
   });
 
@@ -77,6 +79,7 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
 
   const language = ctx.language ?? 'en';
   const isRTL = language === 'ar';
+  const editor = renderCtx?.editor === true;
   const { style } = section;
   const tableStyle: React.CSSProperties = {
     ...resolveTableStyle(style),
@@ -88,7 +91,10 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
     .sort((a, b) => a.order - b.order);
 
   // Reverse column order for RTL
-  if (isRTL) {
+  if (isRTL && style.arabicOrder === 'right') {
+    // The first column stands at the right, where an Arabic reader starts.
+    visibleCols = visibleCols.map(c => (c.align === 'left' ? { ...c, align: 'right' as const } : c));
+  } else if (isRTL) {
     visibleCols = visibleCols.slice().reverse();
   }
 
@@ -129,20 +135,21 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
   const averages = totalsConfig?.showAverage !== false ? calculateAverages(results, totalColumns, ctx) : {};
 
   // Calculate grand totals for the summary row
-  const totalObtained = results.reduce((sum, result) => sum + (parseFloat(String(result.total || 0)) || 0), 0);
-  const totalPossible = results.reduce((sum, result) => {
+  const marked = results.filter(r => !isNaN(parseFloat(String(r.total ?? ''))));
+  const totalObtained = marked.reduce((sum, result) => sum + parseFloat(String(result.total)), 0);
+  const totalPossible = marked.reduce((sum, result) => {
     const subject = ctx.subjects?.find(s => s.name === result.subjectName);
     return sum + (subject?.totalMarks ?? 100);
   }, 0);
   const percentage = totalPossible > 0 ? (totalObtained / totalPossible) * 100 : 0;
-  const averageScore = results.length > 0 ? totalObtained / results.length : 0;
+  const averageScore = marked.length > 0 ? totalObtained / marked.length : 0;
 
   // Phase I — consolidated academic-standing summary beneath the table. Pulls
   // aggregate/division/position from the snapshot assessment (previously
   // disconnected from the total) alongside the computed totals. Additive and
   // per-item configurable; skipped for empty tables.
   const summaryCfg = totalsConfig?.academicSummary;
-  const summaryEnabled = totalsEnabled && results.length > 0 && (summaryCfg?.enabled ?? true);
+  const summaryEnabled = totalsEnabled && marked.length > 0 && (summaryCfg?.enabled ?? true);
   const summaryItems = summaryEnabled
     ? buildAcademicSummaryItems(summaryCfg, {
         totalObtained, totalPossible, percentage, averageScore,
@@ -191,7 +198,7 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
   // group) `results` array — the identity edits/handleCellBlur key on —
   // never a position within a group, so grouping never breaks cell editing.
   const renderResultRow = (row: Record<string, any>, i: number) => (
-    <tr key={i}>
+    <tr key={i} style={section.frame?.split ? { breakInside: 'avoid' } : undefined}>
       {visibleCols.map(col => {
         let cellValue = resolveBinding(col.binding, ctx, row as unknown as Record<string, unknown>);
 
@@ -207,6 +214,11 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
           }
         }
 
+        // The school's own sign for a mark nobody entered, such as AB. Never a zero.
+        if (!cellValue && row.missing && row.missingLabel && ['result.total', 'result.endTermScore'].includes(col.binding)) cellValue = String(row.missingLabel);
+        const part = partOf(section, `cell:${col.id}`, cellValue, false, true);
+        cellValue = part.hidden ? '' : cellValue;
+
         const isEditable = col.contentEditable === true
           || (!!onCellChange && col.binding === 'result.initials')
           || (renderCtx?.editMode === true && col.binding === 'result.initials');
@@ -218,9 +230,11 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
             style={{
               ...resolveTableDataCellStyle(style, col.align, col.style),
               ...extraCellCss(style, 'body', { first: col === visibleCols[0], row: i }),
+              ...part.css,
               ...(rule && !rule.pill ? { background: rule.background, color: rule.color, fontWeight: rule.bold ? 700 : undefined } : {}),
               cursor: isEditable ? 'text' : 'default',
             }}
+            {...(editor ? { 'data-drce-part': `cell:${col.id}` } : {})}
             contentEditable={isEditable}
             suppressContentEditableWarning={isEditable}
             onBlur={isEditable ? (e) => handleCellBlur(e, col.id, i, { binding: col.binding, subjectId: row.subject?.id ?? row.subjectId ?? null }) : undefined}
@@ -256,7 +270,7 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
     <>
     <table style={{
       ...tableStyle,
-      pageBreakInside: 'avoid',
+      pageBreakInside: section.frame?.split ? 'auto' : 'avoid',
     }}>
       <colgroup>
         {visibleCols.map(col => (
@@ -265,14 +279,17 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
       </colgroup>
       <thead style={{ pageBreakInside: 'avoid', pageBreakAfter: 'avoid' }}>
         <tr style={{ pageBreakInside: 'avoid' }}>
-          {visibleCols.map(col => (
+          {visibleCols.map(col => {
+            const head = partOf(section, `head:${col.id}`, resolveLocalizedLabel(ctx.language, col.header, col.headerAr), editor, true);
+            return (
             <th
               key={col.id}
               {...(renderCtx?.editor ? { 'data-drce-col': col.id } : {})}
-              style={{ ...resolveTableHeaderCellStyle(style, col.align, col.style), ...extraCellCss(style, 'head', { first: col === visibleCols[0], row: 0 }) }}
+              style={{ ...resolveTableHeaderCellStyle(style, col.align, col.style), ...extraCellCss(style, 'head', { first: col === visibleCols[0], row: 0 }), ...head.css }}
+              {...head.attrs}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: col.align === 'right' ? 'flex-end' : col.align === 'center' ? 'center' : 'flex-start', gap: '4px' }}>
-                <span>{resolveLocalizedLabel(ctx.language, col.header, col.headerAr)}</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: (head.css.textAlign ?? col.align) === 'right' ? (isRTL && style.arabicOrder === 'right' ? 'flex-start' : 'flex-end') : (head.css.textAlign ?? col.align) === 'center' ? 'center' : 'flex-start', gap: '4px' }}>
+                <span>{head.text}</span>
                 {onColumnHide && (
                   <button
                     onClick={() => onColumnHide(col.id)}
@@ -295,7 +312,8 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
                 )}
               </div>
             </th>
-          ))}
+            );
+          })}
         </tr>
       </thead>
       <tbody>
@@ -343,9 +361,12 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
                 isFirstColumn: isFirstCol,
               });
 
+              const part = partOf(section, isFirstCol ? 'total:label' : `total:${col.id}`, cellContent, editor, true);
+
               return (
                 <td
                   key={col.id}
+                  {...part.attrs}
                   colSpan={isFirstCol && totalsConfig?.showTotalPossible ? 2 : 1}
                   style={{
                     ...resolveTableDataCellStyle(style, col.align, totalsConfig?.rowStyle),
@@ -354,9 +375,10 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
                     borderTop: '2px solid #000',
                     padding: '8px',
                     ...extraCellCss(style, 'total', { first: isFirstCol, row: 0 }),
+                    ...part.css,
                   }}
                 >
-                  {cellContent}
+                  {part.text}
                 </td>
               );
             })}
@@ -378,12 +400,15 @@ export function ResultsTableSection({ section, ctx, renderCtx, onCellChange, onC
           fontSize: 12,
         }}
       >
-        {summaryItems.map(item => (
-          <div key={item.key} style={{ display: 'flex', gap: 4, whiteSpace: 'nowrap' }}>
-            <span style={{ fontWeight: 700 }}>{item.label}:</span>
-            <span>{item.value}</span>
-          </div>
-        ))}
+        {summaryItems.map(item => {
+          const line = partOf(section, `sum:${item.key}`, `${item.label}:`, editor);
+          return (
+            <div key={item.key} {...line.attrs} style={{ display: 'flex', gap: 4, whiteSpace: 'nowrap', ...line.css }}>
+              <span style={{ fontWeight: 700 }}>{line.text}</span>
+              <span>{item.value}</span>
+            </div>
+          );
+        })}
       </div>
     )}
     </>

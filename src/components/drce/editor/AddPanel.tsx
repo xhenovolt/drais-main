@@ -58,7 +58,7 @@ export function AddPanel({ doc, onStart }: { doc: DRCEDocument; onStart: (a: Add
       ] },
       { name: 'Codes', items: [
         draw('qr', 'QR code', svg(<path d="M3 3h8v8H3zM15 3h8v8h-8zM3 15h8v8H3zM15 15h3v3h-3zM20 20h3v3h-3zM20 15h3v3h-3z" fill="currentColor" />), (x, y) => ({ id: newShapeId(), type: 'qrcode', x, y, w: 84, h: 84, value: '', binding: 'meta.verificationUrl', fg: '#000', bg: '#fff', level: 'M', includeMargin: false, opacity: 1, rotation: 0 } as DRCEShape), 'verify'),
-        draw('bar', 'Barcode', svg(<path d="M3 4h2v18H3zM7 4h1v18H7zM10 4h3v18h-3zM15 4h1v18h-1zM18 4h2v18h-2zM22 4h1v18h-1z" fill="currentColor" />), (x, y) => ({ id: newShapeId(), type: 'barcode', x, y, w: 170, h: 48, value: '', binding: 'student.admissionNo', fg: '#111', bg: '#fff', showLabel: true, opacity: 1, rotation: 0 } as DRCEShape)),
+        draw('bar', 'Barcode', svg(<path d="M3 4h2v18H3zM7 4h1v18H7zM10 4h3v18h-3zM15 4h1v18h-1zM18 4h2v18h-2zM22 4h1v18h-1z" fill="currentColor" />), (x, y) => ({ id: newShapeId(), type: 'barcode', symbology: 'code128', x, y, w: 170, h: 48, value: '', binding: 'student.admissionNo', fg: '#111', bg: '#fff', showLabel: true, opacity: 1, rotation: 0 } as DRCEShape)),
       ] },
       { name: 'New curriculum (competency)', items: ['competency_table', 'descriptor_grid', 'aoi_breakdown', 'skills_block', 'project_outcomes'].map(k => sec(k)) },
     ] as { name: string; items: Item[] }[];

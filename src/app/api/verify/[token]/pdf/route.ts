@@ -20,6 +20,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyVerifyToken } from '@/lib/snapshots/verify-token';
 import { query } from '@/lib/db';
 import { launchPdfBrowser } from '@/lib/pdf/browser';
+import { reportPagePdf } from '@/lib/pdf/report-pdf';
 
 // Puppeteer + serverless Chromium needs more than the default duration.
 export const maxDuration = 60;
@@ -31,7 +32,8 @@ function notFound() {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const payload = verifyVerifyToken(token);
-  if (!payload) return notFound();
+  // Only a link made for one learner opens a report; a class link proves it is real and no more.
+  if (!payload?.u) return notFound();
 
   // Resolve snapshot type so we can address the right /print-snapshot.
   const rows = (await query(
@@ -58,46 +60,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
       protocolTimeout: 60_000,
     });
-    const page = await browser.newPage();
-    await page.goto(printUrl.toString(), { waitUntil: 'networkidle2', timeout: 30_000 });
-    try {
-      await page.waitForSelector('[data-print-ready]', { timeout: 20_000 });
-    } catch { /* render an error pane below if needed */ }
-    try {
-      await page.evaluate(() =>
-        (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready,
-      );
-    } catch { /* legacy or no FontFaceSet */ }
-    // Same header/footer extraction as the staff /pdf route so the
-    // recurring bars print on the verify PDF too.
-    const running = await page.evaluate(() => {
-      const h = document.querySelector('[data-drce-running-header-html]');
-      const f = document.querySelector('[data-drce-running-footer-html]');
-      return {
-        header: h instanceof HTMLElement ? h.dataset.drceRunningHeaderHtml ?? null : null,
-        footer: f instanceof HTMLElement ? f.dataset.drceRunningFooterHtml ?? null : null,
-        headerReserveMm: h instanceof HTMLElement ? Number(h.dataset.drceReserveMm ?? '0') : 0,
-        footerReserveMm: f instanceof HTMLElement ? Number(f.dataset.drceReserveMm ?? '0') : 0,
-      };
-    });
-    const displayHeaderFooter = !!(running.header || running.footer);
-    await page.emulateMediaType('print');
-    const pdf = await page.pdf({
-      format:            'A4',
-      printBackground:   true,
-      margin: {
-        top:    displayHeaderFooter && running.header ? `${Math.max(running.headerReserveMm, 10)}mm` : '0',
-        right:  '0',
-        bottom: displayHeaderFooter && running.footer ? `${Math.max(running.footerReserveMm, 10)}mm` : '0',
-        left:   '0',
-      },
-      preferCSSPageSize: !displayHeaderFooter,
-      displayHeaderFooter,
-      headerTemplate: running.header ?? '<div></div>',
-      footerTemplate: running.footer ?? '<div></div>',
-      timeout:           30_000,
-      tagged:            false,
-    });
+    const pdf = await reportPagePdf(browser, printUrl.toString());
     const filename = `verified-${payload.s}.pdf`;
     return new NextResponse(new Uint8Array(pdf), {
       status: 200,

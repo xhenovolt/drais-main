@@ -28,6 +28,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionSchoolId } from '@/lib/auth';
 import { launchPdfBrowser } from '@/lib/pdf/browser';
+import { reportPagePdf } from '@/lib/pdf/report-pdf';
 
 // Puppeteer + serverless Chromium needs more than the default duration.
 export const maxDuration = 60;
@@ -51,7 +52,7 @@ export async function GET(
   // are running inside via the request's own origin.
   const sp = req.nextUrl.searchParams;
   const printUrl = new URL(`/print-snapshot/${type}/${snapshotId}`, req.nextUrl.origin);
-  for (const k of ['class_id', 'student_id', 'template']) {
+  for (const k of ['class_id', 'student_id', 'template', 'one_design']) {
     const v = sp.get(k);
     if (v !== null) printUrl.searchParams.set(k, v);
   }
@@ -88,72 +89,7 @@ export async function GET(
   }
 
   try {
-    const page = await browser.newPage();
-    // Forward auth cookie so the in-page fetches succeed.
-    if (cookieHeader) {
-      await page.setExtraHTTPHeaders({ Cookie: cookieHeader });
-    }
-    await page.goto(printUrl.toString(), { waitUntil: 'networkidle2', timeout: 30_000 });
-    // Wait for the page to signal that the DRCE tree has finished
-    // mounting (the page appends a [data-print-ready] node on success).
-    try {
-      await page.waitForSelector('[data-print-ready]', { timeout: 20_000 });
-    } catch {
-      // Capture whatever rendered — the error pane is also valid output
-      // we can return so the operator sees what went wrong on-screen.
-    }
-    // WYSIWYG: wait for web fonts to finish loading before printing.
-    // Without this, the first frame of the PDF can fall back to a
-    // generic system font while the editor preview shows the authored
-    // font, producing visible drift.
-    try {
-      await page.evaluate(() => (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready);
-    } catch { /* legacy or no FontFaceSet — skip */ }
-    await page.emulateMediaType('print');
-
-    // Phase L2 — extract the DRCE running header/footer the page has
-    // dropped into the DOM. Resolves placeholders client-side (where
-    // it has access to the snapshot data) and surfaces the rendered
-    // HTML on dataset attributes for the puppeteer route to consume.
-    //
-    // Returns nulls when the document has no recurring header/footer
-    // configured — we then turn off displayHeaderFooter so puppeteer
-    // doesn't insert its default URL/page banner.
-    const running = await page.evaluate(() => {
-      const h = document.querySelector('[data-drce-running-header-html]');
-      const f = document.querySelector('[data-drce-running-footer-html]');
-      return {
-        header: h instanceof HTMLElement ? h.dataset.drceRunningHeaderHtml ?? null : null,
-        footer: f instanceof HTMLElement ? f.dataset.drceRunningFooterHtml ?? null : null,
-        headerReserveMm: h instanceof HTMLElement ? Number(h.dataset.drceReserveMm ?? '0') : 0,
-        footerReserveMm: f instanceof HTMLElement ? Number(f.dataset.drceReserveMm ?? '0') : 0,
-      };
-    });
-
-    const displayHeaderFooter = !!(running.header || running.footer);
-    const pdf = await page.pdf({
-      format:          'A4',
-      printBackground: true,
-      // Margins agree with the @page declaration in the print-snapshot
-      // CSS, but grow vertically when a running header/footer is
-      // present so they have room without overlapping the body.
-      margin: {
-        top:    displayHeaderFooter && running.header
-          ? `${Math.max(running.headerReserveMm, 10)}mm`
-          : '0',
-        right:  '0',
-        bottom: displayHeaderFooter && running.footer
-          ? `${Math.max(running.footerReserveMm, 10)}mm`
-          : '0',
-        left:   '0',
-      },
-      preferCSSPageSize: !displayHeaderFooter, // can't honour @page size when margins are explicit
-      displayHeaderFooter,
-      headerTemplate: running.header ?? '<div></div>',
-      footerTemplate: running.footer ?? '<div></div>',
-      timeout: 30_000,
-      tagged:  false,
-    });
+    const pdf = await reportPagePdf(browser, printUrl.toString(), cookieHeader);
 
     const filename = `snapshot-${snapshotId}.pdf`;
     return new NextResponse(new Uint8Array(pdf), {

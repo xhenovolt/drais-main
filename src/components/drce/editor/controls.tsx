@@ -54,18 +54,23 @@ export function Slide({ label, value, min, max, step = 1, unit = '', onChange, r
   );
 }
 
+/** One press to choose, everything in view. Only long lists use a drop-down. */
+export function Chips<T extends string>({ label, value, options, onChange }: { label?: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
+      {options.map(([v, t]) => (
+        <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}
+          className={`px-2 py-1.5 text-[11px] leading-tight rounded-md border ${v === value ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-600 text-gray-700 dark:text-gray-300 hover:border-indigo-400'}`}>{t}</button>
+      ))}
+    </div>
+  );
+}
+
 export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   const id = useId();
   return (
     <Line label={label}>
-      {options.length <= 4 && options.every(o => o[1].length < 9) ? (
-        <div role="radiogroup" aria-label={label} className="flex rounded-md border border-gray-200 dark:border-slate-600 overflow-hidden">
-          {options.map(([v, t]) => (
-            <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}
-              className={`flex-1 px-1 py-1.5 text-[11px] ${v === value ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700'}`}>{t}</button>
-          ))}
-        </div>
-      ) : (
+      {options.length <= 8 ? <Chips label={label} value={value} options={options} onChange={onChange} /> : (
         <select id={id} aria-label={label} value={value} onChange={e => onChange(e.target.value as T)} className={box}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
       )}
     </Line>

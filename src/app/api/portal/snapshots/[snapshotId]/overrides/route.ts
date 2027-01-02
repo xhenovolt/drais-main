@@ -47,6 +47,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ snap
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  const overrides = await listOverrides({ snapshotId, schoolId });
+  const overrides = (await listOverrides({ snapshotId, schoolId })).filter(o => o.studentDbId === null || linked.has(Number(o.studentDbId)));
   return NextResponse.json({ success: true, overrides });
 }

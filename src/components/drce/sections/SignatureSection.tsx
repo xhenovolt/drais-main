@@ -24,10 +24,13 @@ import type {
 import { resolveBinding } from '@/lib/drce/bindingResolver';
 import { resolveLocalizedText, resolveLocalizedLabel } from '@/lib/drce/arabic';
 import { MediaImg } from '@/components/media/MediaImg';
+import { partOf } from '@/lib/drce/parts';
+import { Loose, looseMark, pieceMark } from './Loose';
 
 interface Props {
   section: DRCESignatureSection;
   ctx:     DRCEDataContext;
+  editor?: boolean;
 }
 
 /**
@@ -43,7 +46,7 @@ function resolveSignatureImage(s: DRCESignatory, ctx: DRCEDataContext): string {
   return s.signatureImageUrl || '';
 }
 
-export function SignatureSection({ section, ctx }: Props) {
+export function SignatureSection({ section, ctx, editor }: Props) {
   if (!section.visible) return null;
 
   const style = section.style ?? {};
@@ -67,24 +70,15 @@ export function SignatureSection({ section, ctx }: Props) {
   const isRTL          = ctx.language === 'ar';
   const dateLabel      = resolveLocalizedText(ctx.language, style.dateLabel ?? 'Date:', style.dateLabelAr);
 
-  return (
-    <div
-      style={{
-        display:             'grid',
-        gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`,
-        gap,
-        padding,
-        background,
-        width:               '100%',
-        direction:            isRTL ? 'rtl' : 'ltr',
-      }}
-    >
-      {sigs.map(sig => {
+  const free = !!section.frame?.loose;
+  const people = sigs.map(sig => {
         const imageUrl = resolveSignatureImage(sig, ctx);
         const showDate = sig.showDate !== false;
+        const name = partOf(section, `name:${sig.id}`, sig.name ?? '', editor), role = partOf(section, `label:${sig.id}`, resolveLocalizedLabel(ctx.language, sig.roleLabel ?? '', sig.roleLabelAr), editor);
         return (
           <div
             key={sig.id}
+            {...(free ? {} : pieceMark(`sign:${sig.id}`, editor))}
             style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}
           >
             {/* Signature image area — reserved height even when empty so all
@@ -129,9 +123,11 @@ export function SignatureSection({ section, ctx }: Props) {
                   marginTop:  4,
                   textAlign:  'center',
                   fontWeight: 600,
+                  ...name.css,
                 }}
+                {...name.attrs}
               >
-                {sig.name}
+                {name.text}
               </div>
             )}
 
@@ -146,9 +142,11 @@ export function SignatureSection({ section, ctx }: Props) {
                   fontWeight:     labelWeight,
                   textAlign:      'center',
                   marginTop:      1,
+                  ...role.css,
                 }}
+                {...role.attrs}
               >
-                {resolveLocalizedLabel(ctx.language, sig.roleLabel, sig.roleLabelAr)}
+                {role.text}
               </div>
             )}
 
@@ -180,7 +178,22 @@ export function SignatureSection({ section, ctx }: Props) {
             )}
           </div>
         );
-      })}
+      });
+  if (free) return <Loose section={section} editor={editor} style={{ padding, background, direction: isRTL ? 'rtl' : 'ltr' }} pieces={sigs.map((sig, i) => ({ key: `sign:${sig.id}`, node: people[i] }))} />;
+  return (
+    <div
+      {...looseMark(editor)}
+      style={{
+        display:             'grid',
+        gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`,
+        gap,
+        padding,
+        background,
+        width:               '100%',
+        direction:            isRTL ? 'rtl' : 'ltr',
+      }}
+    >
+      {people}
     </div>
   );
 }

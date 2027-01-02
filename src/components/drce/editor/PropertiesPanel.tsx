@@ -31,6 +31,10 @@ import { useI18n } from '@/components/i18n/I18nProvider';
 import { inferDocumentDirection, inferDocumentLanguage } from '@/lib/drce/arabic';
 import { createDefaultPromotionDirective } from '@/lib/drce/promotionDirective';
 import { FramePanel } from './FramePanel';
+import { Chips } from './controls';
+import { HeaderStart } from './HeaderStart';
+import { PartPanel } from './PartPanel';
+import { LearnerPanel } from './LearnerPanel';
 import { DesignPanel } from './DesignPanel';
 import { ChartPanel, NarrativePanel, PicturePanel, StatCardsPanel, TableLookPanel } from './MorePanels';
 import { FontPick, PicturePick } from './controls';
@@ -193,6 +197,7 @@ function SelectInput({ value, onChange, options }: {
   value: string; onChange: (v: string) => void;
   options: { label: string; value: string }[];
 }) {
+  if (options.length <= 8) return <Chips value={value} options={options.map(o => [o.value, o.label] as [string, string])} onChange={onChange} />;
   return (
     <select value={value} onChange={e => onChange(e.target.value)}
       className="w-full text-xs border border-gray-200 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800">
@@ -478,15 +483,7 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
     <div className="p-3 space-y-4">
       {/* Layout */}
       <PanelSection title="Layout">
-        <Row label="Layout">
-          <SelectInput value={style.layout} onChange={v => set('layout', v)} options={[
-            { label: 'Three Column', value: 'three-column' },
-            { label: 'Centered', value: 'centered' },
-            { label: 'Left Logo', value: 'left-logo' },
-            { label: 'Flex Grid (Custom)', value: 'flex-grid' },
-            { label: 'Custom', value: 'custom' },
-          ]} />
-        </Row>
+        <HeaderStart section={section} onMutate={onMutate} />
         <Row label="Padding bottom"><NumberInput value={Number(style.paddingBottom ?? 0)} onChange={v => set('paddingBottom', Number(v))} min={0} max={40} /></Row>
         <Row label="Opacity"><NumberInput value={Number(style.opacity ?? 1)} onChange={v => set('opacity', v)} min={0.1} max={1} step={0.05} /></Row>
         <Row label="Border bottom"><TextInput value={String(style.borderBottom ?? '')} onChange={v => set('borderBottom', v)} placeholder="1px solid #eee" /></Row>
@@ -532,17 +529,6 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
         {/* Logo style */}
         <div className="border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
           <SubHeader>Logo</SubHeader>
-           <Row label="Position"><SelectInput value={style.logoStyle?.position ?? 'auto'} onChange={v => set('logoStyle', { ...(style.logoStyle || {}), position: v })} options={[
-            { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
-           <Row label="Align"><SelectInput value={style.logoStyle?.align ?? 'left'} onChange={v => set('logoStyle', { ...(style.logoStyle || {}), align: v })} options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
            <Row label="Border"><TextInput value={style.logoStyle?.border ? `${style.logoStyle.border.width}px ${style.logoStyle.border.style} ${style.logoStyle.border.color}` : ''} onChange={v => {
              const parts = v.split(' ');
              set('logoStyle', { ...(style.logoStyle || {}), border: parts.length >= 3 ? { enabled: true, width: Number(parts[0]) || 1, style: parts[1] as any, color: parts[2], radius: 0 } : undefined });
@@ -558,17 +544,6 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
         {/* Name style */}
         <div className="border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
           <SubHeader>School Name</SubHeader>
-           <Row label="Position"><SelectInput value={style.nameStyle?.position ?? 'auto'} onChange={v => set('nameStyle', { ...(style.nameStyle || {}), position: v })} options={[
-            { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
-           <Row label="Align"><SelectInput value={style.nameStyle?.align ?? 'left'} onChange={v => set('nameStyle', { ...(style.nameStyle || {}), align: v })} options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
            <Row label="Border"><TextInput value={style.nameStyle?.border ? `${style.nameStyle.border.width}px ${style.nameStyle.border.style} ${style.nameStyle.border.color}` : ''} onChange={v => {
              const parts = v.split(' ');
              set('nameStyle', { ...(style.nameStyle || {}), border: parts.length >= 3 ? { enabled: true, width: Number(parts[0]) || 1, style: parts[1] as any, color: parts[2], radius: 0 } : undefined });
@@ -584,17 +559,6 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
         {/* Arabic name style */}
         <div className="border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
           <SubHeader>Arabic Name</SubHeader>
-           <Row label="Position"><SelectInput value={style.arabicNameStyle?.position ?? 'auto'} onChange={v => set('arabicNameStyle', { ...(style.arabicNameStyle || {}), position: v })} options={[
-            { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
-           <Row label="Align"><SelectInput value={style.arabicNameStyle?.align ?? 'left'} onChange={v => set('arabicNameStyle', { ...(style.arabicNameStyle || {}), align: v })} options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
           <Row label="Border"><TextInput value={style.arabicNameStyle?.border ? `${style.arabicNameStyle.border.width}px ${style.arabicNameStyle.border.style} ${style.arabicNameStyle.border.color}` : ''} onChange={v => {
             const parts = v.split(' ');
             set('arabicNameStyle', { ...(style.arabicNameStyle as any), border: parts.length >= 3 ? { enabled: true, width: Number(parts[0]) || 1, style: parts[1] as any, color: parts[2], radius: 0 } : undefined });
@@ -610,17 +574,6 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
         {/* Address style */}
         <div className="border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
           <SubHeader>Address</SubHeader>
-           <Row label="Position"><SelectInput value={style.addressStyle?.position ?? 'auto'} onChange={v => set('addressStyle', { ...(style.addressStyle || {}), position: v })} options={[
-            { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
-           <Row label="Align"><SelectInput value={style.addressStyle?.align ?? 'left'} onChange={v => set('addressStyle', { ...(style.addressStyle || {}), align: v })} options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
           <Row label="Border"><TextInput value={style.addressStyle?.border ? `${style.addressStyle.border.width}px ${style.addressStyle.border.style} ${style.addressStyle.border.color}` : ''} onChange={v => {
             const parts = v.split(' ');
             set('addressStyle', { ...(style.addressStyle as any), border: parts.length >= 3 ? { enabled: true, width: Number(parts[0]) || 1, style: parts[1] as any, color: parts[2], radius: 0 } : undefined });
@@ -636,17 +589,6 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
         {/* Contact style */}
         <div className="border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
           <SubHeader>Contact</SubHeader>
-           <Row label="Position"><SelectInput value={style.contactStyle?.position ?? 'auto'} onChange={v => set('contactStyle', { ...(style.contactStyle || {}), position: v })} options={[
-            { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
-           <Row label="Align"><SelectInput value={style.contactStyle?.align ?? 'left'} onChange={v => set('contactStyle', { ...(style.contactStyle || {}), align: v })} options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
           <Row label="Border"><TextInput value={style.contactStyle?.border ? `${style.contactStyle.border.width}px ${style.contactStyle.border.style} ${style.contactStyle.border.color}` : ''} onChange={v => {
             const parts = v.split(' ');
             set('contactStyle', { ...(style.contactStyle as any), border: parts.length >= 3 ? { enabled: true, width: Number(parts[0]) || 1, style: parts[1] as any, color: parts[2], radius: 0 } : undefined });
@@ -662,17 +604,6 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
         {/* Centre No style */}
         <div className="border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
           <SubHeader>Centre No</SubHeader>
-           <Row label="Position"><SelectInput value={style.centreNoStyle?.position ?? 'auto'} onChange={v => set('centreNoStyle', { ...(style.centreNoStyle || {}), position: v })} options={[
-            { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
-           <Row label="Align"><SelectInput value={style.centreNoStyle?.align ?? 'left'} onChange={v => set('centreNoStyle', { ...(style.centreNoStyle || {}), align: v })} options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
           <Row label="Border"><TextInput value={style.centreNoStyle?.border ? `${style.centreNoStyle.border.width}px ${style.centreNoStyle.border.style} ${style.centreNoStyle.border.color}` : ''} onChange={v => {
             const parts = v.split(' ');
             set('centreNoStyle', { ...(style.centreNoStyle as any), border: parts.length >= 3 ? { enabled: true, width: Number(parts[0]) || 1, style: parts[1] as any, color: parts[2], radius: 0 } : undefined });
@@ -688,17 +619,6 @@ function HeaderPanel({ section, onMutate }: { section: DRCESection & { type: 'he
         {/* Registration No style */}
         <div className="border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
           <SubHeader>Registration No</SubHeader>
-           <Row label="Position"><SelectInput value={style.registrationNoStyle?.position ?? 'auto'} onChange={v => set('registrationNoStyle', { ...(style.registrationNoStyle || {}), position: v })} options={[
-            { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
-           <Row label="Align"><SelectInput value={style.registrationNoStyle?.align ?? 'left'} onChange={v => set('registrationNoStyle', { ...(style.registrationNoStyle || {}), align: v })} options={[
-            { label: 'Left', value: 'left' },
-            { label: 'Center', value: 'center' },
-            { label: 'Right', value: 'right' },
-          ]} /></Row>
           <Row label="Border"><TextInput value={style.registrationNoStyle?.border ? `${style.registrationNoStyle.border.width}px ${style.registrationNoStyle.border.style} ${style.registrationNoStyle.border.color}` : ''} onChange={v => {
             const parts = v.split(' ');
             set('registrationNoStyle', { ...(style.registrationNoStyle as any), border: parts.length >= 3 ? { enabled: true, width: Number(parts[0]) || 1, style: parts[1] as any, color: parts[2], radius: 0 } : undefined });
@@ -831,8 +751,10 @@ function RibbonPanel({ section, onMutate }: { section: DRCESection & { type: 'ri
 function StudentInfoPanel({ section, onMutate }: { section: DRCEStudentInfoSection; onMutate: (m: DRCEMutation) => void }) {
   const set = (path: string, value: unknown) => onMutate({ type: 'SET_SECTION_STYLE', sectionId: section.id, path, value });
   const { style } = section;
+  const classic = !style.look || style.look === 'classic', oldBars = classic && (!style.code || style.code === 'bars');
   return (
     <div className="p-3">
+      <LearnerPanel section={section} set={set} />
       <PanelSection title="Style">
         <Row label="Background"><ColorInput value={style.background} onChange={v => set('background', v)} /></Row>
         <Row label="Label colour"><ColorInput value={style.labelColor} onChange={v => set('labelColor', v)} /></Row>
@@ -843,12 +765,12 @@ function StudentInfoPanel({ section, onMutate }: { section: DRCEStudentInfoSecti
         <Row label="Border radius"><NumberInput value={style.borderRadius} onChange={v => set('borderRadius', v)} min={0} max={32} /></Row>
         <Row label="Padding"><TextInput value={style.padding} onChange={v => set('padding', v)} placeholder="14px 16px" /></Row>
       </PanelSection>
-      <PanelSection title="Barcode">
+      {classic && <PanelSection title="Classic layout">
         <Row label="Show barcode">
           <input type="checkbox" checked={style.showBarcode !== false}
             onChange={e => set('showBarcode', e.target.checked)} className="w-4 h-4" />
         </Row>
-        <Row label="Rotation (°)">
+        {oldBars && <><Row label="Rotation (°)">
           <div className="space-y-1">
             <NumberInput
               value={style.barcodeRotation ?? 0}
@@ -885,7 +807,7 @@ function StudentInfoPanel({ section, onMutate }: { section: DRCEStudentInfoSecti
         </Row>
         <Row label="Label size">
           <NumberInput value={style.barcodeLabelFontSize ?? 7} onChange={v => set('barcodeLabelFontSize', v)} min={5} max={20} />
-        </Row>
+        </Row></>}
         <Row label="Show photo">
           <input type="checkbox" checked={style.showPhoto !== false}
             onChange={e => set('showPhoto', e.target.checked)} className="w-4 h-4" />
@@ -893,7 +815,7 @@ function StudentInfoPanel({ section, onMutate }: { section: DRCEStudentInfoSecti
         <Row label="Fields/row">
           <NumberInput value={style.fieldsPerRow ?? 4} onChange={v => set('fieldsPerRow', v)} min={1} max={8} />
         </Row>
-      </PanelSection>
+      </PanelSection>}
       <FieldManager section={section} sectionId={section.id} fields={section.fields} onMutate={onMutate} />
       <SpacingSection section={section} onMutate={onMutate} />
       <DeleteSectionBtn section={section} onMutate={onMutate} />
@@ -1148,20 +1070,13 @@ function CommentsPanel({ section, onMutate }: { section: DRCECommentsSection; on
         </label>
         {promotionDirective.enabled && (
           <>
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-2">
+            <div className="block text-xs text-gray-500 dark:text-gray-400 mb-2">
               {t('drce.promotionDirective.basedOn', 'Ranges are based on')}
-              <select
-                value={promotionDirective.metric}
-                onChange={e => setPromotionDirective({
+              <Chips<string> value={promotionDirective.metric} options={[['average', t('drce.promotionDirective.average', 'Average marks')], ['total', t('drce.promotionDirective.total', 'Total marks')]]} onChange={v => setPromotionDirective({
                   ...promotionDirective,
-                  metric: e.target.value as DRCEPromotionDirectiveConfig['metric'],
-                })}
-                className="w-full mt-1 px-2 py-1.5 rounded-md bg-gray-100 dark:bg-slate-800 text-xs outline-none"
-              >
-                <option value="average">{t('drce.promotionDirective.average', 'Average marks')}</option>
-                <option value="total">{t('drce.promotionDirective.total', 'Total marks')}</option>
-              </select>
-            </label>
+                  metric: v as DRCEPromotionDirectiveConfig['metric'],
+                })} />
+            </div>
             <div className="space-y-2">
               {promotionDirective.rules.map((rule, index) => (
                 <div key={rule.id} className="border border-gray-200 dark:border-slate-600 rounded p-2 space-y-2">
@@ -1235,23 +1150,15 @@ function CommentsPanel({ section, onMutate }: { section: DRCECommentsSection; on
                       />
                     </label>
                   </div>
-                  <label className="block text-[10px] text-gray-500">
+                  <div className="block text-[10px] text-gray-500">
                     {t('drce.promotionDirective.outcome', 'Outcome')}
-                    <select
-                      value={rule.outcome}
-                      onChange={e => setPromotionDirective({
+                    <Chips<string> value={rule.outcome} options={[['promoted', t('drce.promotionDirective.promoted', 'Promoted to the next class')], ['repeat', t('drce.promotionDirective.repeat', 'Advised to repeat the current class')], ['probation', t('drce.promotionDirective.probation', 'Promoted on probation')]]} onChange={v => setPromotionDirective({
                         ...promotionDirective,
                         rules: promotionDirective.rules.map(item => item.id === rule.id
-                          ? { ...item, outcome: e.target.value as DRCEPromotionOutcome }
+                          ? { ...item, outcome: v as DRCEPromotionOutcome }
                           : item),
-                      })}
-                      className="w-full mt-1 px-2 py-1.5 rounded-md bg-gray-100 dark:bg-slate-800 text-xs outline-none"
-                    >
-                      <option value="promoted">{t('drce.promotionDirective.promoted', 'Promoted to the next class')}</option>
-                      <option value="repeat">{t('drce.promotionDirective.repeat', 'Advised to repeat the current class')}</option>
-                      <option value="probation">{t('drce.promotionDirective.probation', 'Promoted on probation')}</option>
-                    </select>
-                  </label>
+                      })} />
+                  </div>
                 </div>
               ))}
               <button
@@ -1846,8 +1753,8 @@ function InheritancePanel({ doc }: { doc: DRCEDocument }) {
       .then(data => {
         const docs = Array.isArray(data?.documents) ? data.documents : (Array.isArray(data) ? data : []);
         setOptions(docs
-          .filter((d: { id: number }) => Number(d.id) !== docId)
-          .map((d: { id: number; name: string }) => ({ id: Number(d.id), name: d.name })));
+          .filter((d: { id?: number | string; name?: string; meta?: { id?: number | string; name?: string } }) => Number((d.id ?? d.meta?.id)) !== docId)
+          .map((d: { id?: number | string; name?: string; meta?: { id?: number | string; name?: string } }) => ({ id: Number((d.id ?? d.meta?.id)), name: (d.name ?? d.meta?.name) })));
       })
       .finally(() => setLoading(false));
   }, [docId, hasDbId]);
@@ -1978,26 +1885,10 @@ function HeaderBlockPanel({ section, onMutate }: { section: DRCESection & { type
     <div className="p-3 space-y-3 text-xs">
       <div className="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Header block</div>
 
-      <label className="block">
+      <div className="block">
         <span className="text-[10px] uppercase tracking-wide text-gray-500">Kind</span>
-        <select
-          value={section.kind}
-          onChange={e => setKind(e.target.value)}
-          className="w-full mt-1 px-2 py-1.5 rounded-md bg-gray-100 dark:bg-slate-800 text-xs outline-none"
-        >
-          <option value="logo">Logo (image)</option>
-          <option value="school_name">School name</option>
-          <option value="arabic_name">Arabic name</option>
-          <option value="address">Address</option>
-          <option value="contact">Contact</option>
-          <option value="center_no">Center number</option>
-          <option value="registration_no">Registration number</option>
-          <option value="motto">Motto</option>
-          <option value="qr">QR code</option>
-          <option value="custom_text">Custom text</option>
-          <option value="custom_image">Custom image</option>
-        </select>
-      </label>
+        <Chips<string> value={section.kind} options={[['logo', 'Logo (image)'], ['school_name', 'School name'], ['arabic_name', 'Arabic name'], ['address', 'Address'], ['contact', 'Contact'], ['center_no', 'Center number'], ['registration_no', 'Registration number'], ['motto', 'Motto'], ['qr', 'QR code'], ['custom_text', 'Custom text'], ['custom_image', 'Custom image']]} onChange={v => setKind(v)} />
+      </div>
 
       {showText && (
         <label className="block">
@@ -2044,13 +1935,10 @@ function HeaderBlockPanel({ section, onMutate }: { section: DRCESection & { type
         </label>
       </div>
 
-      <label className="block">
+      <div className="block">
         <span className="text-[10px] uppercase tracking-wide text-gray-500">Align</span>
-        <select value={s.align ?? 'left'} onChange={e => setStyle('align', e.target.value)}
-          className="w-full mt-1 px-2 py-1.5 rounded-md bg-gray-100 dark:bg-slate-800 text-xs outline-none">
-          <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
-        </select>
-      </label>
+        <Chips<string> value={s.align ?? 'left'} options={[['left', 'Left'], ['center', 'Center'], ['right', 'Right']]} onChange={v => setStyle('align', v)} />
+      </div>
 
       <label className="block">
         <span className="text-[10px] uppercase tracking-wide text-gray-500">Font size (px)</span>
@@ -2085,19 +1973,10 @@ function ContainerPanel({ section, onMutate }: { section: DRCESection & { type: 
       <div className="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Container</div>
       <p className="text-[11px] text-gray-500">Holds {childCount} section{childCount === 1 ? '' : 's'}. Drag more sections into it on the page.</p>
 
-      <label className="block">
+      <div className="block">
         <span className="text-[10px] uppercase tracking-wide text-gray-500">Layout</span>
-        <select
-          value={(s.layout as string) ?? 'stack'}
-          onChange={e => set('layout', e.target.value)}
-          className="w-full mt-1 px-2 py-1.5 rounded-md bg-gray-100 dark:bg-slate-800 text-xs outline-none"
-        >
-          <option value="stack">Stack (vertical)</option>
-          <option value="row">Row (horizontal)</option>
-          <option value="grid">Grid</option>
-          <option value="absolute">Absolute (free positioning)</option>
-        </select>
-      </label>
+        <Chips<string> value={(s.layout as string) ?? 'stack'} options={[['stack', 'Stack (vertical)'], ['row', 'Row (horizontal)'], ['grid', 'Grid'], ['absolute', 'Absolute (free positioning)']]} onChange={v => set('layout', v)} />
+      </div>
 
       <label className="block">
         <span className="text-[10px] uppercase tracking-wide text-gray-500">Gap (px)</span>
@@ -2329,6 +2208,10 @@ function ThemePanel({ doc, onMutate }: { doc: DRCEDocument; onMutate: (m: DRCEMu
             { label: 'Landscape', value: 'landscape' },
           ]} />
         </Row>
+        <label className="flex items-start gap-2 mb-2 text-xs text-gray-700 dark:text-gray-200">
+          <input type="checkbox" className="mt-0.5" checked={!!t.fitPage} onChange={e => set('fitPage', e.target.checked || undefined)} />
+          <span>Fit each report on one sheet<span className="block text-[11px] text-gray-500 dark:text-gray-400">A longer report prints a little smaller instead of using a second sheet.</span></span>
+        </label>
         <Row label="Background"><ColorInput value={t.pageBackground} onChange={v => set('pageBackground', v)} /></Row>
         <Row label="Padding"><TextInput value={t.pagePadding} onChange={v => set('pagePadding', v)} /></Row>
       </PanelSection>
@@ -2712,6 +2595,7 @@ export function PropertiesPanel({ doc, selectedSectionId, onMutate, activeTab, o
         {activeTab === 'rules'     && <RulesPanel     doc={doc} onMutate={onMutate} />}
         {activeTab === 'section'   && (
           <>
+            {selectedSection && <PartPanel key={selectedSection.id} section={selectedSection} onMutate={onMutate} />}
             {renderSectionPanel()}
             {selectedSection && <FramePanel section={selectedSection} onMutate={onMutate} />}
             {selectedSection && (

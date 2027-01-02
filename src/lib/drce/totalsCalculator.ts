@@ -169,7 +169,7 @@ export function calculateColumnAverages(
   ctx: DRCEDataContext,
 ): Record<string, number> {
   const totals = calculateColumnTotals(results, columns, ctx);
-  const count = results.length;
+  const defs = typeof columns[0] === 'string' ? undefined : (columns as TotalsColumnLike[]);
 
   const averages: Record<string, number> = {};
   const colIds = Array.isArray(columns) && columns.length > 0 && typeof columns[0] === 'string'
@@ -177,6 +177,9 @@ export function calculateColumnAverages(
     : (columns as TotalsColumnLike[]).map(col => col.id);
 
   colIds.forEach(colId => {
+    // A subject with no mark is left out of the average, never counted as zero.
+    const binding = (defs?.find(c => c.id === colId) ?? ctx.columns?.find(c => c.id === colId))?.binding ?? '';
+    const count = binding ? results.filter(row => !isNaN(parseFloat(resolveBinding(binding, ctx, row)))).length : 0;
     averages[colId] = count > 0 ? totals[colId] / count : 0;
   });
 

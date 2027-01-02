@@ -20,6 +20,7 @@
  * just before render.
  */
 import type { DRCEDocument, DRCESection } from './schema';
+import { mapSectionAnywhere } from './pages';
 
 export type OverrideKind =
   | 'hide_section'
@@ -128,7 +129,7 @@ export function selectOverridesForStudent(
 ): RenderOverride[] {
   const out: RenderOverride[] = [];
   for (const o of all) {
-    if (o.studentDbId === null || o.studentDbId === studentDbId) {
+    if (o.studentDbId === null || Number(o.studentDbId) === Number(studentDbId)) {
       out.push(o.override);
     }
   }
@@ -169,17 +170,20 @@ export function applyOverrides(
   let next: DRCEDocument = doc;
 
   if (hiddenSectionIds.size > 0) {
+    // Sections can sit on any page or inside a box, not only at the top level.
+    const drop = (list: DRCESection[] | undefined): DRCESection[] => (list ?? [])
+      .filter(s => !hiddenSectionIds.has(s.id))
+      .map(s => (s.type === 'container' ? { ...s, children: drop((s as { children?: DRCESection[] }).children) } as DRCESection : s));
     next = {
       ...next,
-      sections: next.sections.filter(s => !hiddenSectionIds.has(s.id)),
+      sections: drop(next.sections),
+      ...(next.pages ? { pages: next.pages.map(p => ({ ...p, sections: drop(p.sections) })) } : {}),
     };
   }
 
   // Apply column hiding to results table sections
   if (hiddenColumnIds.size > 0) {
-    next = {
-      ...next,
-      sections: next.sections.map(s => {
+    next = mapSectionAnywhere(next, s => {
         if (s.type === 'results_table') {
           const tableSection = s as DRCESection & { columns?: Array<{ id: string; visible?: boolean }> };
           if (tableSection.columns) {
@@ -194,8 +198,7 @@ export function applyOverrides(
           }
         }
         return s;
-      }),
-    };
+      });
   }
 
   // Pass 2 — style patches. Deep-merge the partial style into the matched
@@ -205,10 +208,7 @@ export function applyOverrides(
     (o): o is Extract<RenderOverride, { kind: 'style_patch' }> => o.kind === 'style_patch',
   );
   if (stylePatches.length > 0) {
-    next = {
-      ...next,
-      sections: next.sections.map(s => applyStylePatchesTo(s, stylePatches)),
-    };
+    next = mapSectionAnywhere(next, s => applyStylePatchesTo(s, stylePatches));
   }
 
   // Pass 3 — subject filters propagate via the data context, not the
@@ -216,17 +216,20 @@ export function applyOverrides(
   // `__hiddenSubjectIds` hint we attach below; the data context layer
   // honours it. This keeps the document tree pristine for editor reuse.
   if (hiddenSubjectIds.size > 0) {
+    if (next === doc) next = { ...doc }; // the caller's document stays as it was
     (next as DRCEDocument & { __hiddenSubjectIds?: string[] }).__hiddenSubjectIds =
       Array.from(hiddenSubjectIds);
   }
 
-  // Pass 4 — cell content edits. Store them in the document for the renderer to apply.
+  // Pass 4 — cell content edits, handed to the table they belong to.
   const cellContentEdits = overrides.filter(
     (o): o is Extract<RenderOverride, { kind: 'cell_content_edit' }> => o.kind === 'cell_content_edit',
   );
   if (cellContentEdits.length > 0) {
-    (next as DRCEDocument & { __cellContentEdits?: Array<Extract<RenderOverride, { kind: 'cell_content_edit' }>> }).__cellContentEdits =
-      cellContentEdits;
+    next = mapSectionAnywhere(next, s => {
+      const mine = cellContentEdits.filter(e => e.targetId === s.id);
+      return mine.length ? { ...s, __cellContentEdits: mine } as unknown as DRCESection : s;
+    });
   }
 
   return next;

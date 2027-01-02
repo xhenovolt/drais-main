@@ -1,5 +1,6 @@
 /**
  * GET /api/verify-token/mint?snapshot_id=&student_id=
+ * GET /api/verify-token/mint?snapshot_id=&student_ids=1,2,3   (staff: { urls })
  *
  * Mints a signed verification token for (snapshot, optional learner).
  * Accepts EITHER a staff session (getSessionSchoolId) or a parent
@@ -39,8 +40,14 @@ export async function GET(req: NextRequest) {
     if (schoolRows.length === 0) {
       return NextResponse.json({ error: 'Snapshot not found' }, { status: 404 });
     }
-    if (schoolRows[0].school_id !== staff.schoolId) {
+    if (Number(schoolRows[0].school_id) !== Number(staff.schoolId)) {
       return NextResponse.json({ error: 'Snapshot not in your school' }, { status: 403 });
+    }
+    // A class at a time: ?student_ids=1,2,3 answers with one link per learner.
+    const many = (sp.get('student_ids') ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0).slice(0, 500);
+    if (many.length) {
+      const urls = Object.fromEntries(many.map(u => [u, buildVerifyUrl(req.nextUrl.origin, { s: snapshotId, c: staff.schoolId, u, v: 1 })]));
+      return NextResponse.json({ success: true, urls });
     }
     const payload = { s: snapshotId, c: staff.schoolId, ...(studentId ? { u: studentId } : {}), v: 1 as const };
     const url = buildVerifyUrl(req.nextUrl.origin, payload);

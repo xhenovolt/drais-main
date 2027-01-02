@@ -16,8 +16,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyVerifyToken } from '@/lib/snapshots/verify-token';
 import { query } from '@/lib/db';
+import { loadActiveReportDocument, loadSetupDocuments } from '@/lib/snapshots/active-document.server';
+import { pruneToLearners } from '@/lib/snapshots/prune';
 
 interface SnapshotShape {
+  setup?:         unknown;
   classes?:        Array<{ students?: Array<{ studentDbId?: number }> }>;
   customValues?:   Record<string, unknown>;
   genericSkills?:  Record<string, unknown>;
@@ -25,37 +28,12 @@ interface SnapshotShape {
   [k: string]:     unknown;
 }
 
-/** Same prune logic as /api/portal/snapshots/[id] — keep only the
- *  studentDbId claimed by the token. When `u` is absent, the whole
- *  snapshot is allowed (class transcripts use case). */
-function pruneSnapshotForVerify(snapshot: SnapshotShape, studentDbId: number | undefined): void {
-  if (typeof studentDbId !== 'number') return;
-  if (Array.isArray(snapshot.classes)) {
-    const kept = snapshot.classes
-      .map(cls => {
-        const students = Array.isArray(cls.students) ? cls.students : [];
-        const filtered = students.filter(s => Number(s.studentDbId) === studentDbId);
-        return filtered.length > 0 ? { ...cls, students: filtered } : null;
-      })
-      .filter((c): c is NonNullable<typeof c> => c !== null);
-    snapshot.classes = kept;
-  }
-  for (const key of ['customValues', 'genericSkills', 'projects'] as const) {
-    const m = snapshot[key];
-    if (m && typeof m === 'object') {
-      const pruned: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(m)) {
-        if (Number(k) === studentDbId) pruned[k] = v;
-      }
-      snapshot[key] = pruned;
-    }
-  }
-}
-
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const payload = verifyVerifyToken(token);
   if (!payload) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  // A link for a whole class proves the report is real; it does not open every learner's marks to whoever scans it.
+  if (!payload.u) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const rows = (await query(
     `SELECT snapshot_json FROM report_snapshots
@@ -69,9 +47,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   }
 
   const snapshot = JSON.parse(rows[0].snapshot_json) as SnapshotShape;
-  pruneSnapshotForVerify(snapshot, payload.u);
+  pruneToLearners(snapshot, new Set([payload.u]), { fees: false });
   if (Array.isArray(snapshot.classes) && snapshot.classes.length === 0) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
-  return NextResponse.json({ snapshot });
+  const document = payload.c ? await loadActiveReportDocument(payload.c) : null;
+  const documents = payload.c ? await loadSetupDocuments(payload.c, snapshot) : {};
+  return NextResponse.json({ snapshot, document, documents });
 }
